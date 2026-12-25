@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { currency, price } from "./lib/validators.ts";
+import { currency, offer, price } from "./lib/validators.ts";
 
 export default defineSchema({
   accounts: defineTable({
@@ -47,6 +47,8 @@ export default defineSchema({
     /** What sets it apart. Empty if the wish has only this one option and no more to say. */
     label: v.string(),
     price: v.union(price, v.null()),
+    /** At most five, so they are kept here instead of being looked up for every option shown. */
+    offers: v.array(offer),
     order: v.number(),
   }).index("by_wish_and_order", ["wishId", "order"]),
 
@@ -80,6 +82,8 @@ export default defineSchema({
     wishId: v.id("wishes"),
     /** Options this link may show and reserve, already filtered by the link's rules. */
     optionIds: v.array(v.id("options")),
+    /** Shop links of those options that it may show. */
+    offerIds: v.array(v.string()),
     /** Random value that changes when what this link shows for this wish changes. */
     view: v.string(),
   })

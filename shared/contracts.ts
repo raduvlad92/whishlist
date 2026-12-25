@@ -65,10 +65,14 @@ export const servicePaths = {
 // Responses. Guest and recipient views are separate types on purpose: a recipient view has no
 // field that could carry a gift's status.
 
-export type OptionView = { id: string; label: string; price: Price | null };
+/** A shop that sells an option. Without a price, the option's own price applies. */
+export type OfferView = { id: string; url: string; price: Price | null };
+
+export type OptionView = { id: string; label: string; price: Price | null; offers: OfferView[] };
 
 export type Receipt = {
   id: string;
+  optionId: string;
   wishTitle: string;
   optionLabel: string;
   price: Price | null;

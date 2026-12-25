@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { LIMITS, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
-import { price } from "../lib/validators.ts";
+import { offer, price } from "../lib/validators.ts";
 import { insertWish, refreshLinks, removeFromLinks, saveOptions } from "../lib/wishes.ts";
 import { requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
@@ -16,6 +16,7 @@ const wishFields = v.object({
       id: v.union(v.string(), v.null()),
       label: v.string(),
       price: v.union(price, v.null()),
+      offers: v.array(offer.omit("id").extend({ id: v.union(v.string(), v.null()) })),
     }),
   ),
 });
@@ -57,7 +58,8 @@ export const update = mutation({
       if (shared) throw refuse("kind_locked");
     }
     await ctx.db.patch("wishes", wish._id, { ...fields, revision: wish.revision + 1 });
-    await refreshLinks(ctx, wish._id, await saveOptions(ctx, wish._id, options));
+    await saveOptions(ctx, wish._id, options);
+    await refreshLinks(ctx, wish._id);
     return null;
   },
 });

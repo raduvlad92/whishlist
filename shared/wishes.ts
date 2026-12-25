@@ -1,10 +1,18 @@
 import { z } from "zod";
 import { CURRENCIES } from "./money.ts";
+import { parseShopLink } from "./shopLink.ts";
 
 /** What an organiser may enter. Forms check it for quick feedback, and Convex checks it again. */
 
 /** Pilot limits per organiser, from PRD section 9.5. */
-export const LIMITS = { profiles: 10, lists: 25, wishesPerList: 200, optionsPerWish: 10, linksPerList: 10 };
+export const LIMITS = {
+  profiles: 10,
+  lists: 25,
+  wishesPerList: 200,
+  optionsPerWish: 10,
+  offersPerOption: 5,
+  linksPerList: 10,
+};
 
 const line = (max: number) => z.string().trim().min(1).max(max);
 
@@ -13,12 +21,30 @@ const priceInput = z.strictObject({
   currency: z.enum(CURRENCIES),
 });
 
+/** One shop that sells an option. */
+const offerInput = z.strictObject({
+  /** Null for an offer that does not exist yet. */
+  id: z.string().nullable(),
+  url: z.string().transform((text, ctx) => {
+    const link = parseShopLink(text);
+    if (link) return link;
+    ctx.addIssue("Not a link to a shop");
+    return z.NEVER;
+  }),
+  /** Null if the option's own price applies here too. */
+  price: priceInput.nullable(),
+});
+
 const optionInput = z.strictObject({
   /** Null for an option that does not exist yet. */
   id: z.string().nullable(),
   /** What sets this option apart. May be empty when it is the only one. */
   label: z.string().trim().max(120),
   price: priceInput.nullable(),
+  offers: z
+    .array(offerInput)
+    .max(LIMITS.offersPerOption)
+    .refine((offers) => new Set(offers.map(({ url }) => url)).size === offers.length),
 });
 
 const wishFields = {

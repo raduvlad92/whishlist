@@ -8,3 +8,12 @@ export const currency = v.union(
 );
 
 export const price = v.object({ amountMinor: v.number(), currency });
+
+/** One shop that sells an option. */
+export const offer = v.object({
+  id: v.string(),
+  /** Already checked, and without tracking. */
+  url: v.string(),
+  /** Null if the option's own price applies here too. */
+  price: v.union(price, v.null()),
+});

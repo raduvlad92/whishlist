@@ -6,6 +6,7 @@ import {
   type LinkKeys,
   type LinkVersion,
 } from "../../shared/linkCopy.ts";
+import type { Selection } from "../../shared/selection.ts";
 import { LIMITS, linkLabel } from "../../shared/wishes.ts";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -19,7 +20,8 @@ import {
   query,
   type QueryCtx,
 } from "../_generated/server";
-import { insertShare, selectOptions, type SelectedWish } from "../lib/shares.ts";
+import { existing, insertShare, selectOptions, type SelectedWish } from "../lib/shares.ts";
+import { optionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
 
@@ -75,7 +77,7 @@ export const get = query({
     if (!share) return null;
     const { _id, listId, label, role, state, version } = share;
     const rows = await selectionOf(ctx, share);
-    const selection = Object.fromEntries(rows.map(({ wishId, optionIds }) => [wishId, optionIds]));
+    const selection: Selection = rows.flatMap((row) => [...row.optionIds, ...row.offerIds]);
     return { id: _id, listId, label, role, state, version, selection };
   },
 });
@@ -85,12 +87,17 @@ const approval = {
   /** Versions of everything the organiser saw in the preview. */
   listRevision: v.number(),
   wishes: v.array(
-    v.object({ wishId: v.string(), revision: v.number(), optionIds: v.array(v.string()) }),
+    v.object({
+      wishId: v.string(),
+      revision: v.number(),
+      optionIds: v.array(v.string()),
+      offerIds: v.array(v.string()),
+    }),
   ),
 };
 type Approval = {
   listRevision: number;
-  wishes: { wishId: string; revision: number; optionIds: string[] }[];
+  wishes: { wishId: string; revision: number; optionIds: string[]; offerIds: string[] }[];
 };
 
 /** What the organiser approved, provided that nothing changed since they previewed it. */
@@ -104,18 +111,17 @@ async function checkApproval(
   if (wishes.length > LIMITS.wishesPerList) throw refuse("limit");
   if (list.revision !== listRevision) throw refuse("conflict");
   return Promise.all(
-    wishes.map(async ({ wishId, revision, optionIds }) => {
+    wishes.map(async ({ wishId, revision, optionIds, offerIds }) => {
       const id = ctx.db.normalizeId("wishes", wishId);
       const wish = id && (await ctx.db.get("wishes", id));
       const usable = wish?.listId === list._id && wish.state === "listed";
       if (!usable || wish.revision !== revision) throw refuse("conflict");
-      const options = await ctx.db
-        .query("options")
-        .withIndex("by_wish_and_order", (q) => q.eq("wishId", wish._id))
-        .collect();
-      const approved = options.map(({ _id }) => _id).filter((option) => optionIds.includes(option));
-      if (approved.length === 0 || approved.length !== optionIds.length) throw refuse("invalid");
-      return { wishId: wish._id, optionIds: approved };
+      const approved = existing(await optionsOf(ctx, wish._id), { optionIds, offerIds });
+      const complete =
+        approved.optionIds.length === optionIds.length &&
+        approved.offerIds.length === offerIds.length;
+      if (optionIds.length === 0 || !complete) throw refuse("invalid");
+      return { wishId: wish._id, ...approved };
     }),
   );
 }

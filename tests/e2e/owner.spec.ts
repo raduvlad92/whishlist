@@ -6,9 +6,11 @@ import {
   button,
   expectAccessible,
   heading,
+  holdEnter,
   openAddress,
   openLeosList,
   returnToTab,
+  shop,
   signIn,
   someone,
   startList,
@@ -88,8 +90,9 @@ test("ideas can be added, edited and removed", async ({ page }) => {
   await expect(page.getByText("Red · €12.50")).toBeVisible();
   await expect(page.getByText("Blue", { exact: true })).toBeVisible();
 
-  await button(page, "Remove A football").click();
-  await expect(button(page, "Yes, remove it")).toBeFocused();
+  // A key held too long must not also confirm.
+  await holdEnter(button(page, "Remove A football"));
+  await expect(page.getByText("Remove this idea?")).toBeFocused();
   await expectAccessible(page);
   await button(page, "Keep it").click();
   await expect(button(page, "Remove A football")).toBeFocused();
@@ -98,6 +101,47 @@ test("ideas can be added, edited and removed", async ({ page }) => {
   await expect(heading(page, "A football")).toHaveCount(0);
   await expect(page.getByRole("status")).toHaveText("A football was removed.");
   await expect(heading(page, "Ideas")).toBeFocused();
+});
+
+test("shop links are checked before they are saved", async ({ page }) => {
+  await openLeosList(page);
+  await page.getByRole("link", { name: "Add an idea" }).click();
+  await page.getByLabel("What is it?").fill("A football");
+  await button(page, "Add a shop link").click();
+  const first = page.getByLabel("Shop link 1", { exact: true });
+  await expect(first).toBeFocused();
+  await first.fill("http://www.example.com/football");
+  await button(page, "Save").click();
+  await expect(page.getByText("Paste the whole link. It starts with https://.")).toBeVisible();
+  await expect(first).toBeFocused();
+  await expectAccessible(page);
+
+  await first.fill("https://www.example.com/football?size=5&utm_source=chat");
+  await button(page, "Add a shop link").click();
+  const second = page.getByLabel("Shop link 2", { exact: true });
+  await second.fill("https://www.example.com/football?size=5");
+  await button(page, "Save").click();
+  await expect(page.getByText("You already added this link.")).toBeVisible();
+  await second.fill("https://toys.example.org/football");
+  await page.getByLabel("Price there (EUR)").last().fill("9,50");
+  // One that was added and left empty does not get in the way.
+  await button(page, "Add a shop link").click();
+  await button(page, "Save").click();
+  const football = page.getByRole("article", { name: "A football" });
+  await expect(shop(football, "example.com")).toHaveAttribute(
+    "href",
+    "https://www.example.com/football?size=5",
+  );
+  await expect(football.getByText("€9.50")).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("link", { name: "Edit A football" }).click();
+  await button(page, "Remove shop link 1").click();
+  await expect(button(page, "Add a shop link")).toBeFocused();
+  await expect(first).toHaveValue("https://toys.example.org/football");
+  await button(page, "Save").click();
+  await expect(shop(football, "toys.example.org")).toBeVisible();
+  await expect(shop(football, "example.com")).toHaveCount(0);
 });
 
 test("list details can be edited", async ({ page }) => {
@@ -171,7 +215,7 @@ test("a guest hears about a removed idea, and the organiser learns nothing", asy
 });
 
 test("an idea without any details can be chosen by its name", async ({ browser }) => {
-  const options = [{ label: "", price: null }];
+  const options = [{ label: "", price: null, offers: [] }];
   const { links } = await seedLeo({
     wishes: [{ kind: "exact", title: "A football", note: null, options }],
     shares: { ...leo.shares, class: { ...leo.shares.class, optionLabels: [""] } },

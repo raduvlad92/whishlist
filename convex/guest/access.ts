@@ -148,8 +148,8 @@ async function openGrant(
 }
 
 export function toReceipt(
-  { _id, snapshot, state, revision }: Doc<"commitments">,
+  { _id, optionId, snapshot, state, revision }: Doc<"commitments">,
   circumstances: Pick<Receipt, "readOnly" | "withdrawn">,
 ): Receipt {
-  return { id: _id, ...snapshot, state, revision, ...circumstances };
+  return { id: _id, optionId, ...snapshot, state, revision, ...circumstances };
 }

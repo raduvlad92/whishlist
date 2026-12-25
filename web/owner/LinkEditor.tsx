@@ -4,12 +4,13 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { formatPrice } from "../../shared/money.ts";
 import { selectedWishes, type Selection } from "../../shared/selection.ts";
+import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Field } from "../ui/Field.tsx";
-import { Options } from "../ui/Options.tsx";
+import { Options, PriceSource } from "../ui/Options.tsx";
 import { Choice } from "./FormParts.tsx";
 import type { OwnShare } from "./LinkPage.tsx";
 import type { Role } from "./Links.tsx";
@@ -47,7 +48,7 @@ function Editor({ list, share }: { list: OwnList; share: OwnShare | null }) {
   const [draftKey] = useState(() => crypto.randomUUID());
   const [fields, setFields] = useState<Fields>(
     // Nothing is selected at first. Sharing is always a choice.
-    () => share ?? { label: "", role: "guest", selection: {} },
+    () => share ?? { label: "", role: "guest", selection: [] },
   );
   const [search] = useSearchParams();
   const shown = selectedWishes(list.wishes, fields.selection);
@@ -76,11 +77,11 @@ function Choices({
     setSearch({ preview: "" }),
   );
   const { selection } = fields;
-  const select = (wishId: string, optionIds: string[]) =>
-    onChange({ selection: { ...selection, [wishId]: optionIds } });
-  const everything = Object.fromEntries(
-    list.wishes.map(({ id, options }) => [id, options.map((option) => option.id)]),
-  );
+  const select = (ids: string[], chosen: boolean) => {
+    const others = selection.filter((id) => !ids.includes(id));
+    onChange({ selection: chosen ? [...others, ...ids] : others });
+  };
+  const everything = list.wishes.flatMap(({ options }) => options.flatMap(withShops));
   const problem = showErrors ? errors.selection : undefined;
 
   return (
@@ -139,9 +140,9 @@ function Choices({
               <li key={wish.id}>
                 <WishChoice
                   wish={wish}
-                  selected={selection[wish.id] ?? []}
+                  selection={selection}
                   invalid={problem !== undefined}
-                  onSelect={(optionIds) => select(wish.id, optionIds)}
+                  onSelect={select}
                 />
               </li>
             ))}
@@ -168,29 +169,50 @@ function Choices({
 
 type WishChoiceProps = {
   wish: OwnWish;
-  selected: string[];
+  selection: Selection;
   invalid: boolean;
-  onSelect: (optionIds: string[]) => void;
+  onSelect: (ids: string[], chosen: boolean) => void;
 };
 
+/** Selecting an option also selects its shop links, which can then be left out one by one. */
+const withShops = ({ id, offers }: OwnWish["options"][number]) => [id, ...offers.map((o) => o.id)];
+
 /** One idea to tick, or one box for each of its options if there are several. */
-function WishChoice({ wish, selected, invalid, onSelect }: WishChoiceProps) {
-  const boxes = wish.options.map(({ id, label, price }) => {
+function WishChoice({ wish, selection, invalid, onSelect }: WishChoiceProps) {
+  const boxes = wish.options.map((option) => {
+    const { id, label, price, offers } = option;
+    const selected = selection.includes(id);
     const amount = price && formatPrice(price, getLocale());
     const details = [label, amount].filter(Boolean).join(" · ");
     const alone = wish.options.length === 1;
     return (
-      <Choice
-        key={id}
-        type="checkbox"
-        title={alone ? wish.title : label}
-        hint={(alone ? details : amount) || undefined}
-        checked={selected.includes(id)}
-        invalid={invalid}
-        onChange={() =>
-          onSelect(selected.includes(id) ? selected.filter((o) => o !== id) : [...selected, id])
-        }
-      />
+      <div key={id}>
+        <Choice
+          type="checkbox"
+          title={alone ? wish.title : label}
+          hint={(alone ? details : amount) || undefined}
+          checked={selected}
+          invalid={invalid}
+          onChange={() => onSelect(withShops(option), !selected)}
+        />
+        {selected && offers.length > 0 && (
+          <fieldset className="mt-2 pl-4">
+            <legend className="text-sm text-muted">{m.shops_to_show()}</legend>
+            <div className="mt-1 grid gap-2">
+              {offers.map((offer) => (
+                <Choice
+                  key={offer.id}
+                  type="checkbox"
+                  title={shopHost(offer.url)}
+                  hint={(offer.price && formatPrice(offer.price, getLocale())) || undefined}
+                  checked={selection.includes(offer.id)}
+                  onChange={() => onSelect([offer.id], !selection.includes(offer.id))}
+                />
+              ))}
+            </div>
+          </fieldset>
+        )}
+      </div>
     );
   });
   if (boxes.length === 1) return boxes[0];
@@ -212,6 +234,7 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
       wishId: id,
       revision,
       optionIds: options.map((option) => option.id),
+      offerIds: options.flatMap(({ offers }) => offers.map((offer) => offer.id)),
     }));
     const approval = { label: fields.label, listRevision: list.revision, wishes };
     const shareId = share
@@ -224,6 +247,7 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
     <Screen key="preview" title={m.preview_title()} intro={m.preview_intro()}>
       <div className="mt-6 rounded-3xl border-2 border-dashed border-muted p-4 sm:p-6">
         <h2 className="text-3xl font-bold text-balance">{list.title}</h2>
+        <PriceSource wishes={shown} />
         <div className="mt-6 grid gap-4">
           {shown.map(({ id, title, note, options }) => (
             <Card key={id} title={title} note={note} level={3}>

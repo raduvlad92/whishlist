@@ -6,6 +6,7 @@ const euro = (amount: number) => ({ amountMinor: amount * 100, currency: "EUR" a
 /**
  * Leo's birthday, from section 3.1 of the PRD. Used by every kind of check and by the local demo.
  * It holds the puzzle for now. The book, planetarium and telescope arrive with their wish types.
+ * Two shops sell Moon, one of them for less. Only one is known to sell Galaxy, and none Mars.
  */
 export const leo = {
   profileName: "Leo",
@@ -16,9 +17,20 @@ export const leo = {
       title: "One space puzzle",
       note: "Any of these would make his day.",
       options: [
-        { label: "Moon", price: euro(12) },
-        { label: "Mars", price: euro(15) },
-        { label: "Galaxy", price: euro(28) },
+        {
+          label: "Moon",
+          price: euro(12),
+          offers: [
+            { url: "https://www.example.com/puzzles/moon?colour=blue", price: null },
+            { url: "https://toys.example.org/moon", price: euro(11) },
+          ],
+        },
+        { label: "Mars", price: euro(15), offers: [] },
+        {
+          label: "Galaxy",
+          price: euro(28),
+          offers: [{ url: "https://www.example.net/galaxy", price: null }],
+        },
       ],
     },
   ],

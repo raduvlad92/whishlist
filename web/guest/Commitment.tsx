@@ -1,17 +1,20 @@
 import { useState } from "react";
 import type { CommitmentAction } from "../../shared/commitments.ts";
-import type { ChangeRequest, Receipt } from "../../shared/contracts.ts";
+import type { ChangeRequest, OfferView, Receipt } from "../../shared/contracts.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { changeReceipt } from "./api.ts";
 import { Button } from "../ui/Button.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
+import { Shops } from "../ui/Shops.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
 
 type Props = {
   receipt: Receipt;
+  /** Where to buy it. Unknown away from the list, because the link may no longer show it. */
+  offers?: OfferView[] | undefined;
   disabled?: boolean;
   onChanged: (receipt: Receipt) => void;
   onOutdated: () => Promise<void>;
@@ -20,7 +23,14 @@ type Props = {
 };
 
 /** A gift this guest has taken on, and what they can do with it. */
-export function Commitment({ receipt, disabled = false, onChanged, onOutdated, onAnswer }: Props) {
+export function Commitment({
+  receipt,
+  offers = [],
+  disabled = false,
+  onChanged,
+  onOutdated,
+  onAnswer,
+}: Props) {
   const { asking, opener, ask, close } = useQuestion();
   const [problem, setProblem] = useState<string | null>(null);
   const { pending, start, retry } = useWrite(
@@ -54,6 +64,7 @@ export function Commitment({ receipt, disabled = false, onChanged, onOutdated, o
       <p className="font-semibold">{bought ? m.bought_title() : m.reserved_title()}</p>
       {details && <p className="mt-1">{details}</p>}
       <p className="mt-1">{nextStep(receipt)}</p>
+      {!bought && <Shops offers={offers} />}
       {problem && <p className="mt-3 font-medium">{problem}</p>}
 
       {receipt.readOnly ? (

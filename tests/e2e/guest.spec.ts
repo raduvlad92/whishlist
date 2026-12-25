@@ -1,9 +1,9 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { internal } from "../../convex/_generated/api.js";
 import { randomSecret } from "../../shared/crypto.ts";
 import { runMutation, runQuery, seedLeo } from "../backend.ts";
 import type { Link } from "../fixtures/leo.ts";
-import { addressOf, expectAccessible, returnToTab } from "./page.ts";
+import { addressOf, button, expectAccessible, heading, holdEnter, returnToTab, shop } from "./page.ts";
 
 const choose = (page: Page, option: string) =>
   page.getByRole("button", { name: `I’ll get this: ${option}` });
@@ -81,6 +81,66 @@ test("the guest page contacts no other site", async ({ browser, baseURL }) => {
   await choose(page, "Mars").click();
   await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
   expect([...hosts]).toEqual([new URL(baseURL!).host]);
+});
+
+/** Answers for every shop, and notes what the shop was told about its visitor. */
+async function standInForShops(context: BrowserContext) {
+  const referrers: (string | undefined)[] = [];
+  await context.route(/^https:\/\/[\w.]*example\.(com|org|net)\//, async (route) => {
+    referrers.push((await route.request().allHeaders()).referer);
+    await route.fulfill({ contentType: "text/html", body: "<title>Shop</title>" });
+  });
+  return referrers;
+}
+
+test("a guest is asked once whether to reserve before leaving for a shop", async ({ browser }) => {
+  const { links, wish } = await seedLeo();
+  const { page, context } = await visit(browser, links.class);
+  const referrers = await standInForShops(context);
+
+  await holdEnter(shop(page, "example.com"));
+  const question = page.getByText("Reserve “Moon” first?");
+  await expect(question).toBeFocused();
+  await expectAccessible(page);
+  const { commitments } = await runQuery(internal.testing.inspectWish, { wishId: wish.id });
+  expect(commitments).toEqual([]);
+
+  let opened = context.waitForEvent("page");
+  await page.getByRole("link", { name: /^Just look at the shop/ }).click();
+  const visited = await opened;
+  await expect(visited).toHaveTitle("Shop");
+  expect(visited.url()).toBe("https://www.example.com/puzzles/moon?colour=blue");
+  expect(await visited.evaluate(() => window.opener)).toBeNull();
+  await expect(heading(page, "One space puzzle")).toBeFocused();
+  await expect(question).toHaveCount(0);
+
+  opened = context.waitForEvent("page");
+  await shop(page, "toys.example.org").click();
+  await expect(await opened).toHaveTitle("Shop");
+  await expect(choose(page, "Moon")).toBeVisible();
+  expect(referrers).toEqual([undefined, undefined]);
+});
+
+test("whoever reserves before leaving still finds the shop", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const { page, context } = await visit(browser, links.class);
+  await standInForShops(context);
+  await expect(page.getByText("Prices were entered by the organiser.")).toBeVisible();
+
+  await shop(page, "toys.example.org").click();
+  await button(page, "I’ll get this").click();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText(
+    "Moon is reserved for you. You still need to buy it.",
+  );
+  await expectAccessible(page);
+  const opened = context.waitForEvent("page");
+  await shop(page, "example.com").click();
+  await expect(await opened).toHaveTitle("Shop");
+
+  await button(page, "I bought it").click();
+  await expect(page.getByText("You bought this")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^View shop/ })).toHaveCount(0);
 });
 
 test("Leo's own view looks the same before and after", async ({ browser }) => {
@@ -162,7 +222,7 @@ test("a gift can be marked as bought, corrected and released", async ({ browser 
 
   await button("I haven’t bought it after all").click();
   await button("Release").click();
-  await expect(button("Yes, release it")).toBeFocused();
+  await expect(page.getByText("Let someone else choose this instead?")).toBeFocused();
   await expectAccessible(page);
   await button("Keep it").click();
   await expect(button("Release")).toBeFocused();
