@@ -211,6 +211,20 @@ export default defineSchema({
     .index("by_session_and_wish", ["sessionId", "wishId"])
     .index("by_session", ["sessionId"]),
 
+  /**
+   * Private links that let another browser manage one commitment as well. Each works once, and is
+   * deleted when its time is up.
+   */
+  recoveries: defineTable({
+    commitmentId: v.id("commitments"),
+    digest: v.string(),
+    expiresAt: v.number(),
+    /** The request that used it, which may repeat itself if the answer got lost. */
+    usedBy: v.union(v.string(), v.null()),
+  })
+    .index("by_digest", ["digest"])
+    .index("by_commitment", ["commitmentId"]),
+
   /** Exactly one row per wish. Every competing reservation reads and writes this row. */
   wishSlots: defineTable({
     wishId: v.id("wishes"),

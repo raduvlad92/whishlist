@@ -6,6 +6,7 @@ import {
   guestWishes,
   openLink,
   ownerClient,
+  recover,
   runQuery,
   seedLeo,
 } from "../backend.ts";
@@ -139,4 +140,14 @@ test("only the list's own signed-in owner can read it", async () => {
   expect(await read(owner)).toMatchObject({ title: leo.title });
   expect(await read(stranger)).toBeNull();
   await expect(read("never-signed-up")).rejects.toThrow();
+});
+
+test("a private link used by ten browsers at once lets in one of them", async () => {
+  const { links } = await seedLeo();
+  const guest = await openLink(links.family);
+  const { id, view, options } = guestWishes(guest.list)[0]!;
+  const { body } = await guest.reserve(id, options[0]!.id, view);
+  const secret = await guest.issue(body.receipt!);
+  const attempts = await Promise.all(Array.from({ length: 10 }, () => recover(secret)));
+  expect(tally(attempts.map(({ status }) => `${status}`))).toEqual({ "200": 1, "404": 9 });
 });

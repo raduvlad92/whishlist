@@ -1,0 +1,63 @@
+import { useState } from "react";
+import type { PrivateLink } from "../../shared/contracts.ts";
+import { m } from "../paraglide/messages.js";
+import { AddressField } from "../ui/AddressField.tsx";
+import { Button } from "../ui/Button.tsx";
+import { regionalLocale } from "../ui/language.ts";
+import { issueLink } from "./api.ts";
+
+/** A private link always ends within a day, so the day of the week says enough. */
+const timeOf = (moment: number) =>
+  new Intl.DateTimeFormat(regionalLocale(), {
+    weekday: "long",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(moment);
+
+/**
+ * Only this browser can prove that the gift is this guest's. For everyone who may want to continue
+ * somewhere else, there is a private link.
+ */
+export function WayBack({ receiptId }: { receiptId: string }) {
+  const [link, setLink] = useState<PrivateLink | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** Null until there can be something to say, because every gift has one of these. */
+  const [status, setStatus] = useState<string | null>(null);
+
+  async function getLink() {
+    setBusy(true);
+    setStatus("");
+    const result = await issueLink(receiptId);
+    setBusy(false);
+    if (result.ok) {
+      setLink(result.data);
+      if (link) setStatus(m.private_link_replaced());
+    } else setStatus(result.code === "too_many" ? m.too_many() : m.private_link_failed());
+  }
+
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      {link ? (
+        <AddressField
+          label={m.private_link()}
+          hint={m.private_link_ends({ time: timeOf(link.expiresAt) })}
+          url={`${location.origin}/my-gifts#${link.secret}`}
+          isExtra
+          takesFocus
+          onStatus={setStatus}
+        />
+      ) : (
+        <p className="text-muted">{m.same_browser()}</p>
+      )}
+      {status !== null && (
+        <p role="status" className="mt-3 font-medium empty:mt-0">
+          {status}
+        </p>
+      )}
+      {link && <p className="mt-3 text-muted">{m.private_link_advice()}</p>}
+      <Button look="quiet" className="mt-1 -ml-2" busy={busy} onClick={() => void getLink()}>
+        {link ? m.private_link_again() : m.private_link_get()}
+      </Button>
+    </div>
+  );
+}

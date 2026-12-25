@@ -56,13 +56,19 @@ export const changeRequest = z.strictObject({
 });
 export type ChangeRequest = z.infer<typeof changeRequest>;
 
+/** Lets this browser manage the gift that a private link is for. */
+export const recoverRequest = z.strictObject({ secret: digest, requestKey });
+export type RecoverRequest = z.infer<typeof recoverRequest>;
+
 // Worker to Convex. Raw secrets stop at the Worker, so Convex only ever sees digests.
+
+/** A browser that may not have a session yet. */
+const visitor = { sessionDigest: digest.nullable(), freshSessionDigest: digest };
 
 export const exchangeCall = z.strictObject({
   publicId,
   secretDigest: digest,
-  sessionDigest: digest.nullable(),
-  freshSessionDigest: digest,
+  ...visitor,
   ownerDigest: digest.nullable(),
 });
 export const listCall = z.strictObject({
@@ -77,6 +83,12 @@ export const receiptsCall = z.strictObject({ sessionDigest: digest });
 export const changeCall = changeRequest.extend({ receiptId: opaque, sessionDigest: digest });
 export const pledgeCall = pledgeRequest.extend({ sessionDigest: digest });
 export const adjustCall = adjustRequest.extend({ receiptId: opaque, sessionDigest: digest });
+export const issueCall = z.strictObject({
+  receiptId: opaque,
+  sessionDigest: digest,
+  secretDigest: digest,
+});
+export const recoverCall = z.strictObject({ secretDigest: digest, requestKey, ...visitor });
 
 export const servicePaths = {
   exchange: "/service/guest/exchange",
@@ -88,6 +100,8 @@ export const servicePaths = {
   change: "/service/guest/change",
   pledge: "/service/guest/pledge",
   adjust: "/service/guest/adjust",
+  issue: "/service/guest/issue",
+  recover: "/service/guest/recover",
 } as const;
 
 // Responses. Guest and recipient views are separate types on purpose: a recipient view has no
@@ -126,6 +140,9 @@ export type Receipt = {
   /** The organiser took the idea back after the guest chose it. */
   withdrawn: boolean;
 };
+
+/** Goes into the address of a private link, after the #. */
+export type PrivateLink = { secret: string; expiresAt: number };
 
 type WishView = {
   id: string;

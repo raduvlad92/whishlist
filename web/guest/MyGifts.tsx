@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Receipt } from "../../shared/contracts.ts";
 import { DEFAULT_THEME } from "../../shared/themes.ts";
 import { m } from "../paraglide/messages.js";
@@ -8,13 +8,26 @@ import { Icon } from "../ui/Icon.tsx";
 import { Gift } from "./Gift.tsx";
 import { Invitation } from "./Invitation.tsx";
 import { lastList } from "./lastList.ts";
+import { OpenGift } from "./OpenGift.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
 
+/** What a private link has after the #. */
+const secretInAddress = () => location.hash.slice(1);
+
 type State = { status: "loading" | "failed" } | { status: "ready"; receipts: Receipt[] };
 
-/** Everything this browser has taken on, even from links that no longer work. */
+/** Everything this browser can manage, even from links that no longer work. */
 export function MyGifts() {
+  const [secret, setSecret] = useState(secretInAddress);
+  useEffect(() => {
+    // Opening a private link while this page is open only changes the part after the #.
+    const onHashChange = () => setSecret(secretInAddress());
+    addEventListener("hashchange", onHashChange);
+    return () => removeEventListener("hashchange", onHashChange);
+  }, []);
+  const [hasArrived, setHasArrived] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [state, setState] = useState<State>({ status: "loading" });
   const [announcement, setAnnouncement] = useState("");
   const [list] = useState(lastList);
@@ -22,7 +35,13 @@ export function MyGifts() {
     const result = await getReceipts();
     setState(result.ok ? { status: "ready", ...result.data } : { status: "failed" });
   }, []);
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    if (!secret) void load();
+  }, [secret, load]);
+  const isReady = state.status === "ready";
+  useLayoutEffect(() => {
+    if (hasArrived && isReady) heading.current?.focus();
+  }, [hasArrived, isReady]);
 
   const replace = (changed: Receipt) =>
     setState((current) =>
@@ -43,6 +62,22 @@ export function MyGifts() {
       {m.back_to_list()}
     </a>
   );
+  if (secret) {
+    return (
+      <ThemeContext value={theme}>
+        <OpenGift
+          key={secret}
+          secret={secret}
+          onOpened={() => {
+            history.replaceState(null, "", location.pathname);
+            setSecret("");
+            setHasArrived(true);
+            setAnnouncement(m.gift_opened());
+          }}
+        />
+      </ThemeContext>
+    );
+  }
   return (
     <ThemeContext value={theme}>
       {state.status === "failed" ? (
@@ -62,7 +97,9 @@ export function MyGifts() {
             <p className="mt-3 text-lg text-muted">{m.loading_gifts()}</p>
           ) : (
             <>
-              <h1 className="mt-1 text-3xl font-extrabold">{m.my_gifts()}</h1>
+              <h1 ref={heading} tabIndex={-1} className="mt-1 text-3xl font-extrabold">
+                {m.my_gifts()}
+              </h1>
               <p className="mt-1 text-lg text-muted">{m.my_gifts_intro()}</p>
               <div className="mt-6 grid gap-4 xl:grid-cols-2">
                 {state.receipts.map((receipt) => (

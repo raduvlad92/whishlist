@@ -118,6 +118,15 @@ export async function openLink({ publicId, secret }: Link) {
         view,
         requestKey,
       }),
+    /** Makes a private link to the gift, and returns its secret. */
+    issue: async ({ id: receiptId }: Receipt) => {
+      const secret = randomSecret();
+      const secretDigest = await sha256(secret);
+      const input = { sessionDigest, receiptId, secretDigest };
+      const { status } = await callService(servicePaths.issue, input);
+      if (status !== 200) throw new Error(`No private link: ${status}`);
+      return secret;
+    },
     adjust: ({ id, revision }: Receipt, amountMinor: number, requestKey = randomSecret()) =>
       callService<{ receipt?: Receipt; error?: { code: string } }>(servicePaths.adjust, {
         sessionDigest,
@@ -135,6 +144,16 @@ export async function openLink({ publicId, secret }: Link) {
         requestKey,
       }),
   };
+}
+
+/** Uses a private link to a gift, in what amounts to a brand new browser. */
+export async function recover(secret: string) {
+  return callService(servicePaths.recover, {
+    secretDigest: await sha256(secret),
+    requestKey: randomSecret(),
+    sessionDigest: null,
+    freshSessionDigest: await sha256(randomSecret()),
+  });
 }
 
 export type Guest = Awaited<ReturnType<typeof openLink>>;

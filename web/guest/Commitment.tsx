@@ -13,6 +13,7 @@ import { ShopLink, Shops } from "../ui/Shops.tsx";
 import { OwnPledge } from "./OwnPledge.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
+import { WayBack } from "./WayBack.tsx";
 import { announcement, wordsFor } from "./words.ts";
 
 export type OwnProps = {
@@ -115,7 +116,7 @@ function OwnGift({ receipt, offers, disabled = false, onChanged, onOutdated, onA
           )}
         </div>
       )}
-      {!receipt.readOnly && <p className="mt-3 text-muted">{m.same_browser()}</p>}
+      {!receipt.readOnly && <WayBack receiptId={receipt.id} />}
     </div>
   );
 }

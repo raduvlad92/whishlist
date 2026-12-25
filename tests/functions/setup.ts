@@ -109,6 +109,29 @@ export async function setup(fixture: Fixture = leo) {
   const mine = (sessionDigest: string) =>
     t.query(internal.guest.receipts.mine, { sessionDigest, now: Date.now() });
 
+  /** Makes a private link for the gift, and returns its secret. */
+  const issue = async (sessionDigest: string, { id: receiptId }: Receipt) => {
+    const secret = randomSecret();
+    const secretDigest = await sha256(secret);
+    const args = { sessionDigest, receiptId, secretDigest };
+    return (await t.mutation(internal.guest.recovery.issue, args)) && secret;
+  };
+  /** Opens a private link, and returns the session of the browser if that worked. */
+  const recover = async (
+    secret: string,
+    sessionDigest: string | null = null,
+    requestKey = randomSecret(),
+  ) => {
+    const freshSessionDigest = await sha256(randomSecret());
+    const entry = await t.mutation(internal.guest.recovery.recover, {
+      secretDigest: await sha256(secret),
+      requestKey,
+      sessionDigest,
+      freshSessionDigest,
+    });
+    return entry && (entry.usesFreshSession ? freshSessionDigest : sessionDigest!);
+  };
+
   /** What the organiser's own button does. */
   const closeList = () =>
     t
@@ -148,6 +171,8 @@ export async function setup(fixture: Fixture = leo) {
     reserve,
     change,
     mine,
+    issue,
+    recover,
     closeList,
     tablesUpdatedBy,
   };
