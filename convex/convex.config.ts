@@ -1,0 +1,13 @@
+import { defineApp } from "convex/server";
+import { v } from "convex/values";
+
+export default defineApp({
+  env: {
+    APP_ENV: v.union(v.literal("local"), v.literal("test"), v.literal("production")),
+    /** JSON object of key ID to secret, shared with the Worker. */
+    SERVICE_KEYS: v.string(),
+    CLERK_JWT_ISSUER_DOMAIN: v.optional(v.string()),
+    /** Public keys of the test sign-in issuer. Ignored in production. */
+    TEST_AUTH_JWKS: v.optional(v.string()),
+  },
+});
