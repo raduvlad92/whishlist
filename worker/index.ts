@@ -13,6 +13,7 @@ import {
 import { randomSecret, sha256 } from "../shared/crypto.ts";
 import { callConvex, type ConvexReply } from "./convex.ts";
 import type { Env } from "./env.ts";
+import { guestPolicy, ownerPolicy } from "./policy.ts";
 import {
   extendSession,
   forgetOwner,
@@ -27,19 +28,6 @@ type Ctx = Context<App>;
 
 const MAX_BODY_BYTES = 4_096;
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
-
-const contentSecurityPolicy = (connect: string[] = []) =>
-  [
-    "default-src 'none'",
-    "script-src 'self'",
-    "style-src 'self'",
-    "font-src 'self'",
-    "img-src 'self'",
-    `connect-src ${["'self'", ...connect].join(" ")}`,
-    "base-uri 'none'",
-    "form-action 'none'",
-    "frame-ancestors 'none'",
-  ].join("; ");
 
 const app = new Hono<App>();
 
@@ -82,16 +70,15 @@ async function servePage(c: Ctx, asset: string, policy: string) {
  * over itself.
  */
 app.on("GET", ["/g/:publicId", "/my-gifts"], async (c) => {
-  const response = await servePage(c, "/guest", contentSecurityPolicy());
+  const response = await servePage(c, "/guest", guestPolicy);
   response.headers.set("X-Robots-Tag", "noindex");
   return response;
 });
 
-/** The organiser app. It talks to Convex over a WebSocket, so it needs both kinds of address. */
-app.on("GET", ["/", "/lists", "/lists/*", "/private", "/private/*", "/sign-in"], (c) => {
-  const convex = [c.env.CONVEX_URL, c.env.CONVEX_URL.replace(/^http/, "ws")];
-  return servePage(c, "/", contentSecurityPolicy(convex));
-});
+/** The organiser app. */
+app.on("GET", ["/", "/lists", "/lists/*", "/private", "/private/*", "/sign-in"], (c) =>
+  servePage(c, "/", ownerPolicy(c.env.CONVEX_URL, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)),
+);
 
 /**
  * Cookies travel with requests that other sites trigger, so writes must prove they came from our

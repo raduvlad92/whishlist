@@ -4,7 +4,7 @@ import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
-import { SignInForm, signOut } from "./auth.tsx";
+import { SignInForm, useSignOut } from "./auth.tsx";
 import { forgetBrowser, recogniseBrowser } from "./browser.ts";
 import { Archive } from "./Archive.tsx";
 import { CopyListPage } from "./CopyListPage.tsx";
@@ -66,6 +66,7 @@ function Header() {
   const { isAuthenticated } = useConvexAuth();
   const ensure = useMutation(api.owner.account.ensure);
   const register = useMutation(api.owner.account.rememberBrowser);
+  const signOut = useSignOut();
   useEffect(() => {
     if (isAuthenticated) {
       void recogniseBrowser(async (digest) => {
@@ -99,12 +100,14 @@ function Header() {
 }
 
 function SignIn() {
-  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { isAuthenticated } = useConvexAuth();
   const { state } = useLocation() as { state: { next?: string } | null };
-  if (isAuthenticated) return <Navigate to={state?.next ?? "/lists"} replace />;
+  // Remembered, because the steps of signing in are addresses of their own.
+  const [next] = useState(state?.next ?? "/lists");
+  if (isAuthenticated) return <Navigate to={next} replace />;
   return (
     <Screen title={m.sign_in_title()} intro={m.sign_in_body()}>
-      {!isLoading && <SignInForm />}
+      <SignInForm next={next} />
       <Link to="/" className={buttonStyle("quiet", "mt-4 -ml-2")}>
         {m.back_to_start()}
       </Link>

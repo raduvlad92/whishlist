@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 still has to be put online, which waits for the same accounts. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, ticket 1 is done: ideas can also be *Something like this*, *Surprise me* or an experience. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 to 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, ticket 1 is done: ideas can also be *Something like this*, *Surprise me* or an experience. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -24,8 +24,8 @@ Agreed on 25 December 2026.
 
 | Item | Needed by |
 | --- | --- |
-| Access to the Cloudflare account, plus Convex and Clerk accounts. The Convex deployment must be created in the EU region and the R2 buckets with EU jurisdiction. Neither can be changed later | M0 ticket 4 |
-| DNS records on `deletecookies.dev` for Clerk and Resend | Start of M3 |
+| Access to the Cloudflare account, plus Convex and Clerk accounts. *Done.* The Convex deployment is in the EU region. The R2 buckets must be created with EU jurisdiction, which cannot be changed later | M0 ticket 4 |
+| DNS records on `deletecookies.dev` for Resend, and for Clerk's production instance, which also needs our own Google sign-in credentials | Resend: M3. Clerk: before the pilot |
 | Two phones, one iOS and one Android, with WhatsApp | M0 ticket 4 |
 | Permission review for each merchant domain (terms, robots rules, feeds) | M2 track A |
 | Native-speaker review of the German, Italian and Romanian text | End of M3 |
@@ -162,7 +162,7 @@ Each ticket lists what proves it done. IDs in brackets refer to the PRD.
 | 1 | Project skeleton, CI, local Convex backend, test-only sign-in issuer | A fresh clone runs all checks with no accounts. Production ignores the test issuer even if its keys are present | Done |
 | 2 | **Leo's puzzle in Convex.** Three options, two shares, the reservation mutation (RSV-01) | 50 parallel attempts through both shares leave one holder. Replaying the winner returns the same receipt. Reusing its key with another payload fails | Done |
 | 3 | Worker guest path: exchange, session, service token, minimal guest page | Reserving Mars in one browser closes Moon in another. The class response never contains Galaxy | Done |
-| 4 | Deploy to a test environment and try real phones | A results table for WhatsApp, SMS, iMessage and QR scanners on iOS and Android: does the secret survive, and does the cookie persist after reopening | |
+| 4 | Deploy to a test environment and try real phones | A results table for WhatsApp, SMS, iMessage and QR scanners on iOS and Android: does the secret survive, and does the cookie persist after reopening | Online. Phones missing |
 | 5 | Import probe on five merchant domains | Per domain: structured data present, blocked or not, CPU time used, permission status | |
 | 6 | Image probe with the Images binding | Verified handling of a 16-megapixel JPEG, rotated photo, animated WebP and corrupt file. Output confirmed free of metadata | |
 | 7 | Clerk probe | Session ID and re-authentication age readable inside Convex functions | |
@@ -175,7 +175,7 @@ Ticket 6 has a specific concern. By default Cloudflare keeps copyright and conte
 
 | # | Ticket | PRD |
 | --- | --- | --- |
-| 1 | Sign-in, account creation, ownership helper used by every owner function. *Done with a local sign-in, Clerk missing* | ORG-01 |
+| 1 | Sign-in, account creation, ownership helper used by every owner function. *Done* | ORG-01 |
 | 2 | Local draft, 24-hour expiry, exactly-once save after sign-in. *Done* | ORG-01, T01 |
 | 3 | Design foundations: colour and type tokens, core components, focus, announcements, 44 px targets. *Done* | §8 |
 | 4 | Profile, list and wish editing for *Exactly this* and *Any of these*, with revision conflicts. *Done* | ORG-02, ORG-03 |

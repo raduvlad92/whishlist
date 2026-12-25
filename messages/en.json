@@ -87,6 +87,8 @@
   "saving": "Saving…",
   "sign_in_title": "Sign in",
   "sign_in_body": "Only organisers need an account. Guests just open the link you send them.",
+  "sign_in_unavailable": "Signing in isn’t working right now. Check your connection, then reload the page.",
+  "sign_in_refused": "You’re signed in, but we couldn’t open your account. Sign out, then try again.",
   "sign_out": "Sign out",
   "back_to_start": "Back to the start page",
   "my_lists": "My lists",
