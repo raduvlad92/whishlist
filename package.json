@@ -7,6 +7,7 @@
     "node": ">=22.18"
   },
   "dependencies": {
+    "@clerk/react": "6.22.4",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "convex": "1.52.0",
     "hono": "5.0.5",
@@ -37,7 +38,7 @@
     "vitest": "5.1.2"
   },
   "scripts": {
-    "deploy": "cf deploy",
+    "deploy": "node scripts/deploy.mjs",
     "dev": "node scripts/local.mjs vite",
     "build": "vite build",
     "seed": "node scripts/seed.mjs",

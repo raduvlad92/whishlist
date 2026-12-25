@@ -1,0 +1,53 @@
+type Sources = Record<string, string[]>;
+
+const base: Sources = {
+  "default-src": ["'none'"],
+  "script-src": ["'self'"],
+  "style-src": ["'self'"],
+  "font-src": ["'self'"],
+  "img-src": ["'self'"],
+  "connect-src": ["'self'"],
+  "base-uri": ["'none'"],
+  "form-action": ["'none'"],
+  "frame-ancestors": ["'none'"],
+};
+
+/**
+ * What Clerk's sign-in form needs, from https://clerk.com/docs/guides/secure/best-practices/csp-headers.
+ * It adds its styles while running, which only 'unsafe-inline' allows.
+ */
+const clerkSources = (origin: string): Sources => ({
+  "script-src": [origin, "https://challenges.cloudflare.com", "https://*.protect.clerk.com"],
+  "style-src": ["'unsafe-inline'"],
+  "img-src": ["https://img.clerk.com", "data:"],
+  "connect-src": [origin, "https://*.protect.clerk.com:*"],
+  "worker-src": ["'self'", "blob:"],
+  "frame-src": ["https://challenges.cloudflare.com", "https://*.protect.clerk.com"],
+});
+
+function policy(...extras: Sources[]) {
+  const sources = { ...base };
+  for (const extra of extras) {
+    for (const [directive, added] of Object.entries(extra)) {
+      sources[directive] = [...(sources[directive] ?? []), ...added];
+    }
+  }
+  return Object.entries(sources)
+    .map(([directive, allowed]) => `${directive} ${allowed.join(" ")}`)
+    .join("; ");
+}
+
+/** Guests load nothing from anyone else. */
+export const guestPolicy = policy();
+
+/** The organiser app talks to Convex over a WebSocket, so it needs both kinds of address. */
+export function ownerPolicy(convexUrl: string, clerkKey: string | undefined) {
+  const connect = { "connect-src": [convexUrl, convexUrl.replace(/^http/, "ws")] };
+  return clerkKey ? policy(connect, clerkSources(clerkOrigin(clerkKey))) : policy(connect);
+}
+
+/** A publishable key is a prefix followed by Clerk's address for the application, in base64. */
+function clerkOrigin(publishableKey: string) {
+  const host = atob(publishableKey.replace(/^pk_(test|live)_/, "")).replace(/\$$/, "");
+  return new URL(`https://${host}`).origin;
+}
