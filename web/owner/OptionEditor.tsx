@@ -3,9 +3,9 @@ import { flushSync } from "react-dom";
 import type { Currency } from "../../shared/money.ts";
 import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
+import { AmountField } from "../ui/AmountField.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
-import { AmountField } from "./FormParts.tsx";
 import {
   emptyOffer,
   emptyOption,

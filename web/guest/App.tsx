@@ -6,6 +6,7 @@ import { Card } from "../ui/Card.tsx";
 import { Options, PriceSource } from "../ui/Options.tsx";
 import { Message, Page } from "../ui/Page.tsx";
 import { Gift } from "./Gift.tsx";
+import { Ideas } from "./Ideas.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
 
@@ -63,39 +64,39 @@ export function App({ publicId }: { publicId: string }) {
           )}
           <Summary list={state.list} />
           <PriceSource wishes={openWishes(state.list)} />
-          <div className="mt-6 grid gap-4">
-            {state.list.role === "guest" &&
-              state.list.unlistedGifts.map((receipt) => (
+          {state.list.role === "guest" &&
+            state.list.unlistedGifts.map((receipt) => (
+              <div key={receipt.id} className="mt-4">
                 <Gift
-                  key={receipt.id}
                   receipt={receipt}
                   disabled={stale}
                   onChanged={applyUnlisted}
                   onOutdated={refresh}
                   announce={setAnnouncement}
                 />
-              ))}
-            {state.list.role === "guest"
-              ? state.list.wishes.map((wish) => (
-                  <WishCard
-                    key={wish.id}
-                    publicId={publicId}
-                    wish={wish}
-                    disabled={stale}
-                    onReceipt={(receipt) => {
-                      applyReceipt(wish.id, receipt);
-                      void refresh();
-                    }}
-                    onOutdated={refresh}
-                    announce={setAnnouncement}
-                  />
-                ))
-              : state.list.wishes.map(({ id, options, ...wish }) => (
-                  <Card key={id} {...wish}>
-                    <Options options={options} />
-                  </Card>
-                ))}
-          </div>
+              </div>
+            ))}
+          <Ideas list={state.list}>
+            {(wish) =>
+              "status" in wish ? (
+                <WishCard
+                  publicId={publicId}
+                  wish={wish}
+                  disabled={stale}
+                  onReceipt={(receipt) => {
+                    applyReceipt(wish.id, receipt);
+                    void refresh();
+                  }}
+                  onOutdated={refresh}
+                  announce={setAnnouncement}
+                />
+              ) : (
+                <Card title={wish.title} note={wish.note} mostWanted={wish.mostWanted}>
+                  <Options options={wish.options} />
+                </Card>
+              )
+            }
+          </Ideas>
         </>
       )}
     </Page>

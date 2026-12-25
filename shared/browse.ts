@@ -1,0 +1,91 @@
+import type { Currency, Price } from "./money.ts";
+import { shopHost } from "./shopLink.ts";
+import { tagKey } from "./tags.ts";
+
+/**
+ * Searching, sorting and filtering ideas that someone can already see. It runs in the browser on
+ * what is on the page, so it cannot find anything that a link leaves out.
+ */
+
+type Offer = { url: string; price: Price | null };
+export type Idea = {
+  title: string;
+  note: string | null;
+  mostWanted: boolean;
+  options: { label: string; price: Price | null; offers: Offer[] }[];
+  /** Only organisers have these. */
+  tags?: string[];
+  addedAt?: number;
+};
+
+export type Sort = "list" | "wanted" | "newest" | "price";
+export type Filter = {
+  text: string;
+  /** Null for any tag. */
+  tag: string | null;
+  /** The highest price that is still fine. */
+  upTo: Price | null;
+};
+
+/** Makes "Büro", "buro" and "BÜRO" the same. */
+const simplified = (text: string) =>
+  text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/ß/g, "ss");
+
+const pricesOf = ({ options }: Idea): Price[] =>
+  options
+    .flatMap(({ price, offers }) => [price, ...offers.map((offer) => offer.price)])
+    .filter((price) => price !== null);
+
+/** Every word has to appear somewhere, in any order. */
+function hasWords({ title, note, options, tags = [] }: Idea, text: string): boolean {
+  const labels = options.map(({ label }) => label);
+  const shops = options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url)));
+  const content = simplified([title, note, ...labels, ...shops, ...tags].join("\n"));
+  return simplified(text)
+    .split(/\s+/)
+    .every((word) => content.includes(word));
+}
+
+export function matches(idea: Idea, { text, tag, upTo }: Filter): boolean {
+  if (tag !== null && !idea.tags?.some((other) => tagKey(other) === tagKey(tag))) return false;
+  // Amounts in another currency say nothing about this limit, and neither does a missing one.
+  if (upTo && !(cheapest(idea, upTo.currency) <= upTo.amountMinor)) return false;
+  return hasWords(idea, text);
+}
+
+/** Infinite if there is no price in this currency. */
+const cheapest = (idea: Idea, currency: Currency): number =>
+  Math.min(
+    ...pricesOf(idea)
+      .filter((price) => price.currency === currency)
+      .map(({ amountMinor }) => amountMinor),
+  );
+
+/** Whatever is equal keeps the order of the list. */
+export function sorted<T extends Idea>(ideas: T[], sort: Sort, currency: Currency | null): T[] {
+  const rank = (idea: T): number => {
+    switch (sort) {
+      case "wanted":
+        return idea.mostWanted ? 0 : 1;
+      case "newest":
+        return -(idea.addedAt ?? 0);
+      case "price":
+        return currency ? cheapest(idea, currency) : 0;
+      case "list":
+        return 0;
+    }
+  };
+  return ideas
+    .map((idea) => ({ idea, rank: rank(idea) }))
+    .sort((a, b) => (a.rank === b.rank ? 0 : a.rank - b.rank))
+    .map(({ idea }) => idea);
+}
+
+/** The currencies of all prices, the most common one first. */
+export function currenciesOf(ideas: Idea[]): Currency[] {
+  const counts = new Map<Currency, number>();
+  for (const { currency } of ideas.flatMap(pricesOf)) {
+    counts.set(currency, (counts.get(currency) ?? 0) + 1);
+  }
+  return [...counts].sort(([, a], [, b]) => b - a).map(([currency]) => currency);
+}

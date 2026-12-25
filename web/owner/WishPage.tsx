@@ -5,6 +5,7 @@ import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Field } from "../ui/Field.tsx";
 import { Choice, CurrencyField, FormFooter } from "./FormParts.tsx";
+import { showWholeList } from "./Ideas.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { OptionEditor } from "./OptionEditor.tsx";
 import { Loading, Screen } from "./Screen.tsx";
@@ -42,6 +43,7 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
         await update({ wishId: wish.id, revision: base, wish: input });
       } else {
         await add({ listId: list.id, wish: input });
+        showWholeList(list.id);
       }
       void navigate(`/lists/${list.id}`);
     },
