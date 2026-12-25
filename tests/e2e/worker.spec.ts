@@ -60,8 +60,12 @@ test("responses carry the expected protections", async ({ request }) => {
     "x-content-type-options": "nosniff",
     "x-robots-tag": "noindex",
   });
-  // The page is generic. Not even the title depends on the list.
-  expect(await page.text()).not.toContain("Leo");
+  // The page is generic, and so is the preview that chats build from it.
+  const text = await page.text();
+  expect(text).toContain('<meta property="og:title" content="A wishlist for you" />');
+  for (const publicId of [links.leo.publicId, "never-existed"]) {
+    expect(await (await request.get(`/g/${publicId}`)).text()).toBe(text);
+  }
 
   const list = await send(request, "/api/guest/exchange", links.class);
   expect(list.headers()).toMatchObject({

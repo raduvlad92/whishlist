@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { api } from "../../convex/_generated/api.js";
 import { LIMITS } from "../../shared/wishes.ts";
-import { refused, simpleWish, withOwners } from "./owners.ts";
+import { plainLink, refused, simpleWish, withOwners } from "./owners.ts";
 
 /** Leo's organiser, with what the pasting screens do. */
 async function withImports() {
@@ -250,6 +250,7 @@ async function withFootball() {
       draftKey: "football",
       role: "guest",
       label: "Team",
+      ...plainLink,
       listRevision,
       wishes: [{ wishId, revision, optionIds: [options[0]!.id], offerIds: [] }],
     });

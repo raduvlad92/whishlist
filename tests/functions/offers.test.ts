@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { api } from "../../convex/_generated/api.js";
 import type { ListView } from "../../shared/contracts.ts";
 import { LIMITS } from "../../shared/wishes.ts";
-import { type OwnWish, refused, withOwners } from "./owners.ts";
+import { type OwnWish, plainLink, refused, withOwners } from "./owners.ts";
 
 type Offer = { id: string | null; url: string; price: OwnWish["options"][number]["price"] };
 
@@ -35,6 +35,7 @@ async function withOffers() {
     return owner.mutation(api.owner.shares.update, {
       shareId: classLink!.id,
       label: classLink!.label,
+      ...plainLink,
       listRevision: 1,
       wishes: [{ wishId, revision, optionIds, offerIds }],
     });

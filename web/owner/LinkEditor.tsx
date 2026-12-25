@@ -6,17 +6,20 @@ import { publicKind } from "../../shared/kinds.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { selectedWishes, type Selection } from "../../shared/selection.ts";
 import { shopHost } from "../../shared/shopLink.ts";
+import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Field } from "../ui/Field.tsx";
+import { Greeting } from "../ui/Greeting.tsx";
 import { Options, PriceSource } from "../ui/Options.tsx";
 import { Terms } from "../ui/Terms.tsx";
 import { chooseText, kindText, priceText } from "../ui/words.ts";
+import { endOf, lastDayBefore, today } from "./dates.ts";
 import { Choice } from "./FormParts.tsx";
 import type { OwnShare } from "./LinkPage.tsx";
-import type { Role } from "./Links.tsx";
+import { hasEnded, type Role, worksUntil } from "./Links.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
@@ -33,7 +36,13 @@ export function LinkEditor() {
   return <Editor list={list} share={share} />;
 }
 
-type Fields = { label: string; role: Role; selection: Selection };
+type Fields = {
+  label: string;
+  role: Role;
+  greeting: string;
+  expiresAt: number | null;
+  selection: Selection;
+};
 
 type StepProps = {
   list: OwnList;
@@ -50,14 +59,18 @@ type StepProps = {
 function Editor({ list, share }: { list: OwnList; share: OwnShare | null }) {
   const [draftKey] = useState(() => crypto.randomUUID());
   const [fields, setFields] = useState<Fields>(
-    // Nothing is selected at first. Sharing is always a choice.
-    () => share ?? { label: "", role: "guest", selection: [] },
+    () =>
+      share
+        ? { ...share, greeting: share.greeting ?? "" }
+        : // Nothing is selected at first. Sharing is always a choice.
+          { label: "", role: "guest", greeting: "", expiresAt: null, selection: [] },
   );
   const [search] = useSearchParams();
   const shown = selectedWishes(list.wishes, fields.selection);
   const step = { list, share, fields, shown };
   // After a reload the choices are gone, so there is nothing to preview.
-  return search.has("preview") && fields.label.trim() && shown.length > 0 ? (
+  const complete = fields.label.trim() && shown.length > 0 && !hasEnded(fields);
+  return search.has("preview") && complete ? (
     <Preview {...step} draftKey={draftKey} />
   ) : (
     <Choices {...step} onChange={(changed) => setFields({ ...fields, ...changed })} />
@@ -74,10 +87,12 @@ function Choices({
   const [, setSearch] = useSearchParams();
   const errors = {
     label: fields.label.trim() ? undefined : m.link_label_missing(),
+    expiresAt: hasEnded(fields) ? m.link_expiry_past() : undefined,
     selection: shown.length > 0 ? undefined : m.selection_missing(),
   };
-  const { form, submit, showErrors } = useForm(!errors.label && !errors.selection, async () =>
-    setSearch({ preview: "" }),
+  const { form, submit, showErrors } = useForm(
+    !errors.label && !errors.expiresAt && !errors.selection,
+    async () => setSearch({ preview: "" }),
   );
   const { selection } = fields;
   const select = (ids: string[], chosen: boolean) => {
@@ -128,6 +143,34 @@ function Choices({
             </div>
           </fieldset>
         )}
+        <Field label={m.greeting()} hint={m.greeting_hint()}>
+          {(control) => (
+            <textarea
+              {...control}
+              rows={2}
+              value={fields.greeting}
+              maxLength={LIMITS.greetingLength}
+              onChange={(event) => onChange({ greeting: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field
+          label={m.link_expiry()}
+          hint={m.link_expiry_hint()}
+          error={showErrors ? errors.expiresAt : undefined}
+        >
+          {(control) => (
+            <input
+              {...control}
+              type="date"
+              min={today()}
+              value={fields.expiresAt === null ? "" : lastDayBefore(fields.expiresAt)}
+              onChange={({ target: { value } }) =>
+                onChange({ expiresAt: value ? endOf(value) : null })
+              }
+            />
+          )}
+        </Field>
         <fieldset aria-describedby={problem && "selection-error"}>
           <legend className="font-semibold">{m.selection_question()}</legend>
           <p className="text-sm text-muted">{m.selection_hint()}</p>
@@ -239,7 +282,8 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
       optionIds: options.map((option) => option.id),
       offerIds: options.flatMap(({ offers }) => offers.map((offer) => offer.id)),
     }));
-    const approval = { label: fields.label, listRevision: list.revision, wishes };
+    const { label, greeting, expiresAt } = fields;
+    const approval = { label, greeting, expiresAt, listRevision: list.revision, wishes };
     const shareId = share
       ? (await update({ shareId: share.id, ...approval }), share.id)
       : await publish({ listId: list.id, draftKey, role: fields.role, ...approval });
@@ -250,6 +294,7 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
     <Screen key="preview" title={m.preview_title()} intro={m.preview_intro()}>
       <div className="mt-6 rounded-3xl border-2 border-dashed border-muted p-4 sm:p-6">
         <h2 className="text-3xl font-bold text-balance">{list.title}</h2>
+        <Greeting>{fields.greeting.trim()}</Greeting>
         <PriceSource wishes={shown} />
         <div className="mt-6 grid gap-4">
           {shown.map(({ id, title, note, mostWanted, terms, options, ...wish }) => {
@@ -269,6 +314,7 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
           })}
         </div>
       </div>
+      {fields.expiresAt !== null && <p className="mt-4">{worksUntil(fields.expiresAt)}</p>}
       <form onSubmit={submit}>
         {problem && <Notice>{problem}</Notice>}
         {conflict && <Notice>{m.preview_outdated()}</Notice>}

@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 to 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, ticket 1 is done: ideas can also be *Something like this*, *Surprise me* or an experience. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 to 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1 and 4 are done: ideas can also be *Something like this*, *Surprise me* or an experience, and a link can have a greeting, a last day and a QR code. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -220,7 +220,7 @@ The two tracks are independent and can run in parallel.
 | 1 | Remaining wish types: something like this, surprise me, experience. *Done* | ORG-03 |
 | 2 | Contribution pledges | PLG-01, T09 |
 | 3 | Budget caps, exclusion reasons and approval of material edits (D4) | SHR-01, T04, T12 |
-| 4 | QR code, native share, expiry, greeting, generic link preview | SHR-01 |
+| 4 | QR code, native share, expiry, greeting, generic link preview. *Done* | SHR-01 |
 | 5 | Themes and covers | ORG-02 |
 | 6 | German, Italian and Romanian text, dates, plurals, currency precision | SHR-03, T12 |
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details | RSV-02, T08 |

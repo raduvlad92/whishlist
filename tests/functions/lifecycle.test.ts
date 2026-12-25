@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { api } from "../../convex/_generated/api.js";
 import { LIMITS } from "../../shared/wishes.ts";
-import { editable, party, refused, simpleWish, withOwners } from "./owners.ts";
+import { editable, party, plainLink, refused, simpleWish, withOwners } from "./owners.ts";
 
 const { lists, wishes, shares, imports } = api.owner;
 
@@ -44,7 +44,7 @@ test("a closed list can be read, but nothing about it can be changed", async () 
   expect(await t.run((ctx) => ctx.db.query("shareSecrets").collect())).toEqual([]);
 
   const shareId = links[0]!.id;
-  const approval = { label: "Class", listRevision: after.revision, wishes: [] };
+  const approval = { label: "Class", ...plainLink, listRevision: after.revision, wishes: [] };
   const attempts = [
     () => owner.mutation(lists.update, { listId, revision: after.revision, list: party }),
     () => owner.mutation(wishes.add, { listId, wish }),

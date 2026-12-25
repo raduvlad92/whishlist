@@ -7,15 +7,17 @@ import { selectedWishes } from "../../shared/selection.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
+import { Greeting } from "../ui/Greeting.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Missing, type OwnList } from "./ListPage.tsx";
-import { audience } from "./Links.tsx";
+import { audience, endedOn, hasEnded, worksUntil } from "./Links.tsx";
+import { QrCode } from "./QrCode.tsx";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 
 export type OwnShare = NonNullable<FunctionReturnType<typeof api.owner.shares.get>>;
 
-/** One link: copying it, what it shows, replacing it and turning it off. */
+/** One link: passing it on, what it shows, replacing it and turning it off. */
 export function LinkPage() {
   const { listId, shareId } = useParams();
   const list = useQuery(api.owner.lists.get, { listId: listId! });
@@ -38,21 +40,34 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
   const [status, setStatus] = useState("");
   const shown = selectedWishes(list.wishes, share.selection);
   const name = list.profileName;
+  const { expiresAt } = share;
+  const ended = hasEnded(share);
   return (
     <Screen title={share.label} intro={audience(share.role, list)}>
-      {/* A new version is a new link, so everything about the old one is forgotten. */}
-      <Address key={share.version} share={share} onStatus={setStatus} />
-      <p role="status" className="mt-2 min-h-6 font-medium">
-        {status}
-      </p>
-      <p className="mt-2 text-muted">
-        {share.role === "guest" ? m.guest_link_advice({ name }) : m.recipient_link_advice()}
-      </p>
+      {ended ? (
+        <div className="mt-6 rounded-xl border border-line bg-surface p-4">
+          <p className="font-semibold">{endedOn(expiresAt!)}</p>
+          <p>{m.link_ended_hint()}</p>
+        </div>
+      ) : (
+        <>
+          {/* A new version is a new link, so everything about the old one is forgotten. */}
+          <Address key={share.version} share={share} onStatus={setStatus} />
+          <p role="status" className="mt-2 min-h-6 font-medium">
+            {status}
+          </p>
+          {expiresAt !== null && <p className="mt-2 font-medium">{worksUntil(expiresAt)}</p>}
+          <p className="mt-2 text-muted">
+            {share.role === "guest" ? m.guest_link_advice({ name }) : m.recipient_link_advice()}
+          </p>
+        </>
+      )}
 
       <section aria-labelledby="shows" className="mt-8">
         <h2 id="shows" className="text-2xl font-semibold">
           {m.link_shows()}
         </h2>
+        <Greeting>{share.greeting}</Greeting>
         {shown.length === 0 && <p className="mt-2 text-muted">{m.link_shows_nothing()}</p>}
         <ul className="mt-2 grid gap-1">
           {shown.map(({ id, title, options }) => {
@@ -70,7 +85,7 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
         </Link>
       </section>
 
-      <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />
+      {!ended && <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />}
       <TurnOff share={share} />
       <Link to={`/lists/${list.id}`} className={buttonStyle("quiet", "mt-8 -ml-2")}>
         {m.back_to_list()}
@@ -81,9 +96,13 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
 
 type AddressState = "loading" | "failed" | "unreadable" | { url: string };
 
+/** Phones have a menu for passing things on to other apps. Most desktop browsers do not. */
+const canShare = "share" in navigator;
+
 function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: string) => void }) {
   const reveal = useAction(api.owner.shares.reveal);
   const [address, setAddress] = useState<AddressState>("loading");
+  const [showsCode, setShowsCode] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -119,24 +138,51 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
       onStatus(m.copy_by_hand());
     }
   }
+  async function passOn() {
+    try {
+      // Nothing about the list, because some apps show the title to whoever gets the message.
+      await navigator.share({ title: m.share_title(), url });
+    } catch (error) {
+      // Closing the menu without choosing an app also ends up here.
+      if (!(error instanceof DOMException && error.name === "AbortError")) onStatus(m.share_failed());
+    }
+  }
   return (
-    <div className="mt-6 flex flex-wrap items-end gap-2">
-      <div className="min-w-60 flex-1">
-        <Field label={m.link_address()}>
-          {(control) => (
-            <input
-              {...control}
-              ref={input}
-              readOnly
-              value={url || m.loading_page()}
-              onFocus={(event) => event.target.select()}
-            />
-          )}
-        </Field>
+    <div className="mt-6">
+      <Field label={m.link_address()}>
+        {(control) => (
+          <input
+            {...control}
+            ref={input}
+            readOnly
+            value={url || m.loading_page()}
+            onFocus={(event) => event.target.select()}
+          />
+        )}
+      </Field>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {canShare && (
+          <Button disabled={!url} onClick={() => void passOn()}>
+            {m.share()}
+          </Button>
+        )}
+        <Button
+          look={canShare ? "secondary" : "primary"}
+          disabled={!url}
+          onClick={() => void copy()}
+        >
+          {m.copy_link()}
+        </Button>
+        <Button
+          look="secondary"
+          disabled={!url}
+          aria-expanded={showsCode}
+          onClick={() => setShowsCode(!showsCode)}
+        >
+          {m.qr_code()}
+        </Button>
       </div>
-      <Button disabled={!url} onClick={() => void copy()}>
-        {m.copy_link()}
-      </Button>
+      {showsCode && url && <QrCode url={url} />}
     </div>
   );
 }

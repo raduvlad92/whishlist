@@ -63,3 +63,21 @@ export async function openLeosList(page: Page, more: string[] = []) {
   await expect(heading(page, "Leo's birthday")).toBeVisible();
   return seeded;
 }
+
+/** The address on the page of a link, once it has loaded. */
+export async function addressOn(page: Page) {
+  const field = page.getByLabel("Link", { exact: true });
+  await expect(field).toHaveValue(/\/g\/.+#.{43}$/);
+  return field.inputValue();
+}
+
+/** Creates a link to some options of the puzzle on Leo's list, and returns its address. */
+export async function createLink(page: Page, name: string, options: string[]) {
+  await page.getByRole("link", { name: "Create a link" }).click();
+  await page.getByLabel("Name of the link").fill(name);
+  for (const label of options) await page.getByRole("checkbox", { name: label }).check();
+  await button(page, "Preview").click();
+  await button(page, "Create a link").click();
+  await expect(heading(page, name)).toBeVisible();
+  return addressOn(page);
+}

@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api.js";
 import { LIMITS } from "../../shared/wishes.ts";
 import { copyable } from "../../web/owner/privateIdea.ts";
 import { fieldsFrom, readFields } from "../../web/owner/wishForm.ts";
-import { party, refused, simpleWish, withOwners } from "./owners.ts";
+import { party, plainLink, refused, simpleWish, withOwners } from "./owners.ts";
 import { DAY } from "./setup.ts";
 
 type Fields = FunctionArgs<typeof api.owner.privateIdeas.add>["idea"];
@@ -202,6 +202,7 @@ test("a copy on a list takes only what was reviewed, and the source stays as it 
     await owner.mutation(api.owner.shares.update, {
       shareId,
       label,
+      ...plainLink,
       listRevision: (await list()).revision,
       wishes: [
         {

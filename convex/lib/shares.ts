@@ -55,14 +55,14 @@ export function existing(
   };
 }
 
-type NewShare = Omit<WithoutSystemFields<Doc<"shares">>, "state" | "version" | "expiresAt">;
+type NewShare = Omit<WithoutSystemFields<Doc<"shares">>, "state" | "version">;
 
 export async function insertShare(
   ctx: MutationCtx,
   share: NewShare,
   wishes: SelectedWish[],
 ): Promise<Id<"shares">> {
-  const fields = { ...share, state: "active" as const, version: 1, expiresAt: null };
+  const fields = { ...share, state: "active" as const, version: 1 };
   const shareId = await ctx.db.insert("shares", fields);
   await selectOptions(ctx, shareId, wishes);
   return shareId;
