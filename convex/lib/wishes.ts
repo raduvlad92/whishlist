@@ -8,7 +8,7 @@ import { addSlot } from "./slots.ts";
 export async function insertWish(
   ctx: MutationCtx,
   listId: Id<"lists">,
-  { options, kind, title, note }: WishInput,
+  { options, ...wish }: WishInput,
 ): Promise<Id<"wishes">> {
   const last = await ctx.db
     .query("wishes")
@@ -16,7 +16,7 @@ export async function insertWish(
     .order("desc")
     .first();
   const order = last ? last.order + 1 : 0;
-  const fields = { kind, title, note, state: "listed" as const, order, revision: 1 };
+  const fields = { ...wish, state: "listed" as const, order, revision: 1 };
   const wishId = await ctx.db.insert("wishes", { listId, ...fields });
   await addSlot(ctx, wishId);
   await saveOptions(ctx, wishId, options);
@@ -78,6 +78,13 @@ export async function refreshLinks(ctx: MutationCtx, wishId: Id<"wishes">): Prom
   for (const selection of await selectionsOf(ctx, wishId)) {
     if (selection.optionIds.length === 0) continue;
     await setSelected(ctx, selection, existing(options, selection));
+  }
+}
+
+/** Tells everyone who sees this wish that it has a new place. What they can choose is the same. */
+export async function announceMove(ctx: MutationCtx, wishId: Id<"wishes">): Promise<void> {
+  for (const { optionIds, shareId } of await selectionsOf(ctx, wishId)) {
+    if (optionIds.length > 0) await changeMarker(ctx, shareId);
   }
 }
 

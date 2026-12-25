@@ -27,6 +27,8 @@ export const seedList = internalMutation({
         kind: wishFields.kind,
         title: wishFields.title,
         note: wishFields.note,
+        mostWanted: wishFields.mostWanted,
+        tags: wishFields.tags,
         options: v.array(
           v.object({
             label: optionFields.label,

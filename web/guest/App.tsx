@@ -90,8 +90,8 @@ export function App({ publicId }: { publicId: string }) {
                     announce={setAnnouncement}
                   />
                 ))
-              : state.list.wishes.map(({ id, title, note, options }) => (
-                  <Card key={id} title={title} note={note}>
+              : state.list.wishes.map(({ id, options, ...wish }) => (
+                  <Card key={id} {...wish}>
                     <Options options={options} />
                   </Card>
                 ))}

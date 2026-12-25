@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { api } from "../../convex/_generated/api.js";
 import { LIMITS } from "../../shared/wishes.ts";
-import { plain, refused, withOwners } from "./owners.ts";
+import { refused, simpleWish, withOwners } from "./owners.ts";
 
 /** Leo's organiser, with what the pasting screens do. */
 async function withImports() {
@@ -239,7 +239,7 @@ async function withFootball() {
   const { owner, listId, list } = context;
   await owner.mutation(api.owner.wishes.add, {
     listId,
-    wish: { kind: "exact", title: "A football", note: null, options: [plain] },
+    wish: simpleWish("A football"),
   });
   /** Puts the football on a link of its own. */
   const approveFootball = async () => {
@@ -261,8 +261,7 @@ test("a full list takes no part of a batch", async () => {
   const { owner, listId, paste, addAll, ideas, statuses } = await withImports();
   const batchId = await paste(shops(3).join("\n"));
   for (let i = 1; i < LIMITS.wishesPerList - 2; i++) {
-    const wish = { kind: "exact" as const, title: `Full ${i}`, note: null, options: [plain] };
-    await owner.mutation(api.owner.wishes.add, { listId, wish });
+    await owner.mutation(api.owner.wishes.add, { listId, wish: simpleWish(`Full ${i}`) });
   }
   await expect(addAll(batchId)).rejects.toMatchObject(refused("limit"));
   expect(await ideas()).toHaveLength(LIMITS.wishesPerList - 2);

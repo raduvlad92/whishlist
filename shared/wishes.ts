@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CURRENCIES } from "./money.ts";
 import { parseShopLink } from "./shopLink.ts";
+import { uniqueTags } from "./tags.ts";
 
 /** What an organiser may enter. Forms check it for quick feedback, and Convex checks it again. */
 
@@ -12,6 +13,8 @@ export const LIMITS = {
   optionsPerWish: 10,
   offersPerOption: 5,
   linksPerList: 10,
+  tagsPerWish: 10,
+  tagLength: 30,
   /** Pasted at once. More than that waits for the next round. */
   rowsPerBatch: 30,
   /** Not finished yet. */
@@ -61,6 +64,13 @@ const wishFields = {
     .max(1_000)
     .transform((note) => note || null)
     .nullable(),
+  /** Everyone who sees the idea sees this too. */
+  mostWanted: z.boolean(),
+  /** The organiser's own way to find ideas again. Nobody else sees them. */
+  tags: z
+    .array(line(LIMITS.tagLength).refine((tag) => !tag.includes(",")))
+    .max(LIMITS.tagsPerWish)
+    .refine((tags) => uniqueTags(tags).length === tags.length),
 };
 
 export const wishInput = z.discriminatedUnion("kind", [

@@ -17,7 +17,7 @@ test("each link shows only its own options, and nothing hints at the rest", asyn
 
   expect(list?.wishes[0]?.options.map(({ label }) => label)).toEqual(["Moon", "Mars"]);
   const payload = JSON.stringify(list);
-  for (const secret of ["Galaxy", "galaxy", '"amountMinor":2800', "Class parents", "Family"]) {
+  for (const secret of ["Galaxy", "galaxy", '"amountMinor":2800', "Class parents", "Family", "Grandma"]) {
     expect(payload).not.toContain(secret);
   }
   expect(await view(links.family, session)).toBeNull();

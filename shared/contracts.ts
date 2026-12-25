@@ -89,6 +89,7 @@ export type GuestWish = {
   view: string;
   title: string;
   note: string | null;
+  mostWanted: boolean;
   options: OptionView[];
 } & ({ status: "available" | "covered" } | { status: "mine"; receipt: Receipt });
 
@@ -102,7 +103,13 @@ export type GuestView = {
   unlistedGifts: Receipt[];
 };
 
-export type RecipientWish = { id: string; title: string; note: string | null; options: OptionView[] };
+export type RecipientWish = {
+  id: string;
+  title: string;
+  note: string | null;
+  mostWanted: boolean;
+  options: OptionView[];
+};
 
 export type RecipientView = {
   role: "recipient";

@@ -12,12 +12,23 @@ type WishFields = FunctionArgs<typeof api.owner.wishes.update>["wish"];
 export const refused = (code: Refusal) => ({ data: { code } });
 /** An option with nothing filled in. */
 export const plain = { id: null, label: "", price: null, offers: [] };
+/** An idea that is only a title. */
+export const simpleWish = (title: string) => {
+  const kind = "exact" as const;
+  return { kind, title, note: null, mostWanted: false, tags: [], options: [plain] };
+};
 export const party: ListFields = {
   title: "Party",
   profileName: "Leo",
   currency: "EUR",
   occasionDate: null,
 };
+
+/** The part of an idea that its form saves. */
+export function editable(wish: Omit<OwnWish, "id" | "revision">) {
+  const { kind, title, note, mostWanted, tags, options } = wish;
+  return { kind, title, note, mostWanted, tags, options };
+}
 
 /** Leo's list, its organiser, and a second organiser who has nothing to do with it. */
 export async function withOwners() {
@@ -32,8 +43,8 @@ export async function withOwners() {
   /** Saves the puzzle the way the form does: everything as it is, except for what changed. */
   const editPuzzle = async (change: (wish: OwnWish) => Partial<WishFields>) => {
     const wish = await puzzle();
-    const { id: wishId, revision, kind, title, note, options } = wish;
-    const edited = { kind, title, note, options, ...change(wish) };
+    const { id: wishId, revision } = wish;
+    const edited = { ...editable(wish), ...change(wish) };
     return owner.mutation(api.owner.wishes.update, { wishId, revision, wish: edited });
   };
   const withdrawPuzzle = async () => {

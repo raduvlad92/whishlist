@@ -1,9 +1,11 @@
 import { v } from "convex/values";
+import { moveBefore } from "../../shared/order.ts";
 import { LIMITS, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
 import { offer, price } from "../lib/validators.ts";
 import {
+  announceMove,
   insertWish,
   isShared,
   listedWishes,
@@ -18,6 +20,8 @@ const wishFields = v.object({
   kind: v.union(v.literal("exact"), v.literal("any_one")),
   title: v.string(),
   note: v.union(v.string(), v.null()),
+  mostWanted: v.boolean(),
+  tags: v.array(v.string()),
   options: v.array(
     v.object({
       id: v.union(v.string(), v.null()),
@@ -37,12 +41,17 @@ export const add = mutation({
   },
 });
 
-async function requireWish(ctx: QueryCtx, wishId: string, revision: number): Promise<Doc<"wishes">> {
+async function requireWish(
+  ctx: QueryCtx,
+  wishId: string,
+  /** The version the organiser was looking at, if it matters. */
+  revision?: number,
+): Promise<Doc<"wishes">> {
   const id = ctx.db.normalizeId("wishes", wishId);
   const wish = id && (await ctx.db.get("wishes", id));
   if (!wish || wish.state !== "listed") throw refuse("not_found");
   await requireEditableList(ctx, wish.listId);
-  if (wish.revision !== revision) throw refuse("conflict");
+  if (revision !== undefined && wish.revision !== revision) throw refuse("conflict");
   return wish;
 }
 
@@ -55,6 +64,28 @@ export const update = mutation({
     await ctx.db.patch("wishes", wish._id, { ...fields, revision: wish.revision + 1 });
     await saveOptions(ctx, wish._id, options);
     await refreshLinks(ctx, wish._id);
+    return null;
+  },
+});
+
+/**
+ * Puts a wish directly in front of another one, or at the end. Its place is not part of what the
+ * form edits, so this neither needs a revision nor changes it.
+ */
+export const move = mutation({
+  args: { wishId: v.string(), before: v.union(v.string(), v.null()) },
+  handler: async (ctx, { wishId, before }): Promise<null> => {
+    const wish = await requireWish(ctx, wishId);
+    const wishes = await listedWishes(ctx, wish.listId);
+    const old = wishes.map(({ _id }): string => _id);
+    if (before !== null && !old.includes(before)) throw refuse("not_found");
+    const ids = moveBefore(old, wish._id, before);
+    if (ids.every((id, index) => id === old[index])) return null;
+    for (const { _id, order } of wishes) {
+      const place = ids.indexOf(_id);
+      if (order !== place) await ctx.db.patch("wishes", _id, { order: place });
+    }
+    await announceMove(ctx, wish._id);
     return null;
   },
 });

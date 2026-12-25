@@ -8,6 +8,7 @@ import { Choice, CurrencyField, FormFooter } from "./FormParts.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { OptionEditor } from "./OptionEditor.tsx";
 import { Loading, Screen } from "./Screen.tsx";
+import { TagsField } from "./TagsField.tsx";
 import { useForm } from "./useForm.ts";
 import { fieldsOf, readFields, type WishFields, withKind } from "./wishForm.ts";
 
@@ -85,6 +86,19 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
             />
           )}
         </Field>
+        <Choice
+          type="checkbox"
+          title={m.most_wanted()}
+          hint={m.most_wanted_hint()}
+          checked={fields.mostWanted}
+          onChange={() => change({ mostWanted: !fields.mostWanted })}
+        />
+        <TagsField
+          value={fields.tags}
+          known={list.wishes.flatMap(({ tags }) => tags)}
+          error={showErrors ? errors.tags : undefined}
+          onChange={(tags) => change({ tags })}
+        />
         <FormFooter {...status} onReload={reload} back={`/lists/${list.id}`} />
       </form>
     </Screen>
