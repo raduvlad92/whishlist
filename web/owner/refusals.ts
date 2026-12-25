@@ -15,6 +15,8 @@ export function explain(error: unknown): string {
       return m.gone();
     case "kind_locked":
       return m.kind_locked();
+    case "target_locked":
+      return m.edit_conflict();
     case "other_currency":
       return m.other_currency();
     default:

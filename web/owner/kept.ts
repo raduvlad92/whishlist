@@ -44,5 +44,10 @@ export function useKept<T>(form: string, initial: () => T) {
   };
 }
 
+/** For a change that was made elsewhere and that the form does not have to warn about. */
+export function amendKept<T>(form: string, amend: (value: T) => T): void {
+  if (kept.has(form)) kept.set(form, amend(kept.get(form) as T));
+}
+
 /** The next person to sign in here must not find what this one typed. */
 export const forgetForms = () => kept.clear();

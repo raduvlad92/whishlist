@@ -153,6 +153,8 @@ export const inspectWish = internalQuery({
       .query("commitments")
       .withIndex("by_wish", (q) => q.eq("wishId", wishId))
       .collect();
-    return { holders: slots.map((slot) => slot.commitmentId), commitments };
+    const [slot] = slots;
+    const holders = slots.map(({ commitmentId }) => commitmentId);
+    return { holders, pledged: slot?.pledged ?? 0, commitments };
   },
 });

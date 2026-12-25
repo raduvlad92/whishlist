@@ -20,6 +20,8 @@ export function kindText(kind: Kind): string | null {
       return m.surprise();
     case "experience":
       return m.experience();
+    case "contribution":
+      return m.contribution();
   }
 }
 
@@ -29,6 +31,7 @@ export const kindIcon: Record<Kind, IconName> = {
   similar: "similar",
   surprise: "dice",
   experience: "ticket",
+  contribution: "coins",
 };
 
 export function termText(name: TermName): string {
@@ -57,6 +60,8 @@ export function chooseText(kind: PublicKind): string {
       return m.choose_surprise();
     case "experience":
       return m.choose_experience();
+    case "contribution":
+      return m.choose_contribution();
   }
 }
 
@@ -65,6 +70,7 @@ export const amountOf = (price: Price) => formatPrice(price, regionalLocale());
 /** With nothing specific to buy, an amount is what the organiser has in mind and not a price. */
 export function priceText(kind: Kind, price: Price): string {
   const amount = amountOf(price);
+  if (kind === "contribution") return m.target({ amount });
   return kind === "surprise" ? m.budget({ amount }) : amount;
 }
 

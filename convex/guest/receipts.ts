@@ -1,9 +1,18 @@
 import { v } from "convex/values";
 import { nextState } from "../../shared/commitments.ts";
-import type { ConflictCode, Receipt } from "../../shared/contracts.ts";
+import type { Receipt } from "../../shared/contracts.ts";
 import { internalMutation, internalQuery } from "../_generated/server";
+import { changeTotal, getGoal } from "../lib/pledges.ts";
 import { freeSlot } from "../lib/slots.ts";
-import { findSession, heldGifts, openReceipt } from "./access.ts";
+import { findSession, heldGifts } from "./access.ts";
+import {
+  amend,
+  amended,
+  beginChange,
+  changeArgs,
+  type ChangeResult,
+  conflict,
+} from "./attempts.ts";
 
 /** Gifts this browser has taken on, newest first. Works even after their links were turned off. */
 export const mine = internalQuery({
@@ -15,60 +24,29 @@ export const mine = internalQuery({
   },
 });
 
-export type ChangeResult =
-  | { outcome: "changed"; receipt: Receipt }
-  | { outcome: "conflict"; code: ConflictCode }
-  | { outcome: "unavailable" };
-
-const unavailable: ChangeResult = { outcome: "unavailable" };
-const conflict = (code: ConflictCode): ChangeResult => ({ outcome: "conflict", code });
-
-/** Confirms, undoes or releases one gift. Only the receipt gives permission, never a list link. */
+/** Confirms, undoes or releases one gift, or takes a pledge back. */
 export const change = internalMutation({
   args: {
-    sessionDigest: v.string(),
-    receiptId: v.string(),
+    ...changeArgs,
     action: v.union(v.literal("confirm"), v.literal("undo"), v.literal("release")),
-    revision: v.number(),
-    requestKey: v.string(),
   },
-  handler: async (ctx, args): Promise<ChangeResult> => {
-    const now = Date.now();
-    const session = await findSession(ctx, args.sessionDigest, now);
-    const commitmentId = ctx.db.normalizeId("commitments", args.receiptId);
-    if (!session || !commitmentId) return unavailable;
-    const receipt = await openReceipt(ctx, session, commitmentId, now);
-    if (!receipt) return unavailable;
+  handler: async (ctx, { action, ...args }): Promise<ChangeResult> => {
+    const begun = await beginChange(ctx, args, action);
+    if ("answer" in begun) return begun.answer;
+    const { receipt, commitment } = begun.edit;
+    const { wishId, pledged } = commitment;
+    const state = nextState(receipt.state, action);
+    // Nobody buys a part of something. Whether it was paid is not for this app to know.
+    const isPossible = pledged === undefined || action === "release";
+    if (!state || !isPossible) return conflict("receipt_changed");
 
-    const payload = JSON.stringify([args.action, args.receiptId, args.revision]);
-    const earlier = await ctx.db
-      .query("operations")
-      .withIndex("by_session_and_key", (q) =>
-        q.eq("sessionId", session._id).eq("requestKey", args.requestKey),
-      )
-      .unique();
-    if (earlier) {
-      return earlier.payload === payload
-        ? { outcome: "changed", receipt }
-        : conflict("request_key_reused");
-    }
-
-    if (receipt.readOnly) return conflict("read_only");
-    const state = nextState(receipt.state, args.action);
-    if (!state || receipt.revision !== args.revision) return conflict("receipt_changed");
-
-    const revision = receipt.revision + 1;
-    const commitment = await ctx.db.get("commitments", commitmentId);
-    await ctx.db.patch("commitments", commitmentId, { state, revision });
-    await ctx.db.insert("operations", {
-      sessionId: session._id,
-      requestKey: args.requestKey,
-      payload,
-      commitmentId,
-    });
+    await amend(ctx, begun.edit, { state });
     // Other guests see "covered" for a bought gift and a reserved one alike, so only a release is
     // news to them. Telling them about the rest would give away that something happened.
-    if (state === "released") await freeSlot(ctx, commitment!.wishId, commitmentId);
-    return { outcome: "changed", receipt: { ...receipt, state, revision } };
+    if (state === "released") {
+      if (pledged === undefined) await freeSlot(ctx, wishId, commitment._id);
+      else await changeTotal(ctx, await getGoal(ctx, wishId), -pledged);
+    }
+    return amended(ctx, begun.edit);
   },
 });

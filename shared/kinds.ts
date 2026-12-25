@@ -1,6 +1,6 @@
 /** The type of an idea decides what the organiser can say about it and what a guest agrees to. */
 
-export type Kind = "exact" | "any_one" | "similar" | "surprise" | "experience";
+export type Kind = "exact" | "any_one" | "similar" | "surprise" | "experience" | "contribution";
 
 /**
  * What people with a link are told. An idea with several options looks like any other product to
@@ -21,4 +21,5 @@ export const TERMS: Record<Kind, TermName[]> = {
   similar: ["must"],
   surprise: ["likes", "avoid"],
   experience: ["where", "when"],
+  contribution: [],
 };

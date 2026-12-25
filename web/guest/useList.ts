@@ -73,9 +73,10 @@ export function useList(publicId: string) {
       if (current.status !== "ready" || current.list.role !== "guest") return current;
       const wishes = current.list.wishes.map((wish) => {
         if (wish.id !== wishId) return wish;
+        const progress = receipt.pledge?.progress ?? wish.progress;
         return receipt.state === "released"
-          ? { ...wish, status: "available" as const }
-          : { ...wish, status: "mine" as const, receipt };
+          ? { ...wish, progress, status: "available" as const }
+          : { ...wish, progress, status: "mine" as const, receipt };
       });
       return { status: "ready", list: { ...current.list, wishes } };
     });

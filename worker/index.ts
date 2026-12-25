@@ -1,11 +1,13 @@
 import { type Context, Hono } from "hono";
 import type { z } from "zod";
 import {
+  adjustRequest,
   type ErrorBody,
   type ErrorCode,
   changeRequest,
   exchangeRequest,
   type ListView,
+  pledgeRequest,
   type Receipt,
   reserveRequest,
   servicePaths,
@@ -192,19 +194,18 @@ async function write<T extends object>(
   return passOn(c, reply, succeed);
 }
 
-app.post("/api/guest/reservations", async (c) => {
-  const input = await readBody(c, reserveRequest);
+/** Takes on a gift, or a part of one. */
+async function take(c: Ctx, path: string, schema: typeof reserveRequest | typeof pledgeRequest) {
+  const input = await readBody(c, schema);
   if (!input) return fail(c, 400, "invalid");
-  return write<{ receipt: Receipt; sessionExpiresAt: number }>(
-    c,
-    servicePaths.reserve,
-    input,
-    ({ receipt, sessionExpiresAt }) => {
-      extendSession(c, sessionExpiresAt);
-      return { receipt };
-    },
-  );
-});
+  type Taken = { receipt: Receipt; sessionExpiresAt: number };
+  return write<Taken>(c, path, input, ({ receipt, sessionExpiresAt }) => {
+    extendSession(c, sessionExpiresAt);
+    return { receipt };
+  });
+}
+app.post("/api/guest/reservations", (c) => take(c, servicePaths.reserve, reserveRequest));
+app.post("/api/guest/pledges", (c) => take(c, servicePaths.pledge, pledgeRequest));
 
 app.get("/api/receipts", async (c) => {
   const digest = await sessionDigest(c);
@@ -214,12 +215,14 @@ app.get("/api/receipts", async (c) => {
   return passOn(c, reply, (body) => body);
 });
 
-app.post("/api/receipts/:receiptId/change", async (c) => {
-  const input = await readBody(c, changeRequest);
+async function edit(c: Ctx, path: string, schema: typeof changeRequest | typeof adjustRequest) {
+  const input = await readBody(c, schema);
   if (!input) return fail(c, 400, "invalid");
   const change = { ...input, receiptId: c.req.param("receiptId") };
-  return write<{ receipt: Receipt }>(c, servicePaths.change, change, (body) => body);
-});
+  return write<{ receipt: Receipt }>(c, path, change, (body) => body);
+}
+app.post("/api/receipts/:receiptId/change", (c) => edit(c, servicePaths.change, changeRequest));
+app.post("/api/receipts/:receiptId/pledge", (c) => edit(c, servicePaths.adjust, adjustRequest));
 
 app.notFound(async (c) => {
   // Someone who mistyped an address gets a page that says so, and everything else gets an error.

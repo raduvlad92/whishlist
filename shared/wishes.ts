@@ -34,8 +34,9 @@ export const LIMITS = {
 const line = (max: number) => z.string().trim().min(1).max(max);
 const optionalLine = z.string().trim().max(120);
 
+export const amountInput = z.int().positive();
 const priceInput = z.strictObject({
-  amountMinor: z.int().positive(),
+  amountMinor: amountInput,
   currency: z.enum(CURRENCIES),
 });
 
@@ -102,6 +103,7 @@ const termsOf = (kind: Kind) =>
 
 /** The only option of an idea whose title and terms already say everything. */
 const unnamed = optionInput.extend({ label: z.literal("") });
+const withoutShops = unnamed.extend({ offers: z.array(offerInput).length(0) });
 
 export const wishInput = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -122,13 +124,20 @@ export const wishInput = z.discriminatedUnion("kind", [
     ...wishFields,
     terms: termsOf("surprise"),
     // A shop would say what to get, and that is up to the guest.
-    options: z.array(unnamed.extend({ offers: z.array(offerInput).length(0) })).length(1),
+    options: z.array(withoutShops).length(1),
   }),
   z.strictObject({
     kind: z.literal("experience"),
     ...wishFields,
     terms: termsOf("experience"),
     options: z.array(unnamed).length(1),
+  }),
+  z.strictObject({
+    kind: z.literal("contribution"),
+    ...wishFields,
+    terms: termsOf("contribution"),
+    // The price is the target that everyone reaches together, so it cannot be left open.
+    options: z.array(withoutShops.extend({ price: priceInput })).length(1),
   }),
   z.strictObject({
     kind: z.literal("any_one"),
@@ -203,4 +212,6 @@ export type Refusal =
   | "conflict"
   | "limit"
   | "kind_locked"
+  /** The target of a contribution that has been shared. It has its own page, see TargetPage. */
+  | "target_locked"
   | "other_currency";

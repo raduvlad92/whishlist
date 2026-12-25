@@ -105,6 +105,27 @@ export async function openLink({ publicId, secret }: Link) {
         view,
         requestKey,
       }),
+    pledge: (
+      wishId: string,
+      amountMinor: number,
+      view: string,
+      requestKey = randomSecret(),
+    ) =>
+      callService<{ receipt?: Receipt; error?: { code: string } }>(servicePaths.pledge, {
+        ...session,
+        wishId,
+        amountMinor,
+        view,
+        requestKey,
+      }),
+    adjust: ({ id, revision }: Receipt, amountMinor: number, requestKey = randomSecret()) =>
+      callService<{ receipt?: Receipt; error?: { code: string } }>(servicePaths.adjust, {
+        sessionDigest,
+        receiptId: id,
+        amountMinor,
+        revision,
+        requestKey,
+      }),
     change: ({ id, revision }: Receipt, action: CommitmentAction, requestKey = randomSecret()) =>
       callService<{ receipt?: Receipt; error?: { code: string } }>(servicePaths.change, {
         sessionDigest,

@@ -90,9 +90,18 @@ export async function selectOptions(
   for (const wish of wishes) {
     if (old.some(({ wishId }) => wishId === wish.wishId)) continue;
     changed = true;
-    await ctx.db.insert("shareSelections", { shareId, ...wish, view: newOpaqueValue() });
+    await addSelection(ctx, shareId, wish);
   }
   if (changed) await changeMarker(ctx, shareId);
+}
+
+async function addSelection(
+  ctx: MutationCtx,
+  shareId: Id<"shares">,
+  wish: SelectedWish,
+): Promise<void> {
+  await ctx.db.insert("shareSelections", { shareId, ...wish, view: newOpaqueValue() });
+  await ctx.db.patch("wishes", wish.wishId, { wasShared: true });
 }
 
 const isSame = (a: Selected, b: Selected) =>
@@ -113,7 +122,7 @@ export async function selectWish(
   if (old ? isSame(old, selected) : selected.optionIds.length === 0) return;
   if (old && selected.optionIds.length > 0) return setSelected(ctx, old, selected);
   if (old) await ctx.db.delete("shareSelections", old._id);
-  else await ctx.db.insert("shareSelections", { shareId, wishId, ...selected, view: newOpaqueValue() });
+  else await addSelection(ctx, shareId, { wishId, ...selected });
   await changeMarker(ctx, shareId);
 }
 

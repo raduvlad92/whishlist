@@ -91,6 +91,13 @@ export async function openIdea(page: Page, title: string) {
   await expect(heading(page, "Edit idea")).toBeVisible();
 }
 
+/** Goes from the list to a new idea of a certain type. */
+export async function startIdea(page: Page, title: string, kind: string) {
+  await page.getByRole("link", { name: "Add with details" }).click();
+  await page.getByLabel("What is it?").fill(title);
+  await page.getByRole("radio", { name: new RegExp(`^${kind}`) }).check();
+}
+
 /** The address on the page of a link, once it has loaded. */
 export async function addressOn(page: Page) {
   const field = page.getByLabel("Address of the link");

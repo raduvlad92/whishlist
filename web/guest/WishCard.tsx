@@ -9,11 +9,11 @@ import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
 import { chooseText } from "../ui/words.ts";
 import { BeforeYouGo } from "./BeforeYouGo.tsx";
-import { announcement, Commitment, ideaOf, Progress } from "./Commitment.tsx";
+import { Commitment, ideaOf, Progress } from "./Commitment.tsx";
 import { SinceThen } from "./SinceThen.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
-import { wordsFor } from "./words.ts";
+import { announcement, wordsFor } from "./words.ts";
 
 type Props = {
   publicId: string;

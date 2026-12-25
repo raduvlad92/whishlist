@@ -25,12 +25,14 @@ export const kind = v.union(
   v.literal("similar"),
   v.literal("surprise"),
   v.literal("experience"),
+  v.literal("contribution"),
 );
 export const publicKind = v.union(
   v.literal("exact"),
   v.literal("similar"),
   v.literal("surprise"),
   v.literal("experience"),
+  v.literal("contribution"),
 );
 export const terms = v.array(
   v.object({

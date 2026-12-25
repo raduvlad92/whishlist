@@ -1,9 +1,11 @@
 import { httpRouter } from "convex/server";
 import type { z } from "zod";
 import {
+  adjustCall,
   changeCall,
   exchangeCall,
   listCall,
+  pledgeCall,
   receiptsCall,
   reserveCall,
   revealCall,
@@ -12,6 +14,7 @@ import {
 import { verifyServiceToken } from "../shared/serviceToken.ts";
 import { internal } from "./_generated/api";
 import { type ActionCtx, env, httpAction } from "./_generated/server";
+import type { ChangeResult, TakeResult } from "./guest/attempts.ts";
 
 /**
  * Guest traffic enters here, and only from our Worker. The functions behind these routes are
@@ -79,22 +82,33 @@ serviceRoute(servicePaths.reveal, revealCall, async (ctx, input) =>
   (await ctx.runMutation(internal.guest.reveals.confirm, input)) ? ok({}) : unavailable,
 );
 
-serviceRoute(servicePaths.reserve, reserveCall, async (ctx, input) => {
-  const result = await ctx.runMutation(internal.guest.reservations.reserve, input);
+/** Everything but the outcome, which the status already says. */
+function answerOf(result: TakeResult | ChangeResult): Reply {
   if (result.outcome === "unavailable") return unavailable;
   if (result.outcome === "conflict") return failed(409, result.code);
-  return ok({ receipt: result.receipt, sessionExpiresAt: result.sessionExpiresAt });
-});
+  const { outcome: _, ...answer } = result;
+  return ok(answer);
+}
+
+serviceRoute(servicePaths.reserve, reserveCall, async (ctx, input) =>
+  answerOf(await ctx.runMutation(internal.guest.reservations.reserve, input)),
+);
+
+serviceRoute(servicePaths.pledge, pledgeCall, async (ctx, input) =>
+  answerOf(await ctx.runMutation(internal.guest.pledges.make, input)),
+);
 
 serviceRoute(servicePaths.receipts, receiptsCall, async (ctx, input) => {
   const args = { ...input, now: Date.now() };
   return ok({ receipts: await ctx.runQuery(internal.guest.receipts.mine, args) });
 });
 
-serviceRoute(servicePaths.change, changeCall, async (ctx, input) => {
-  const result = await ctx.runMutation(internal.guest.receipts.change, input);
-  if (result.outcome === "unavailable") return unavailable;
-  return result.outcome === "conflict" ? failed(409, result.code) : ok({ receipt: result.receipt });
-});
+serviceRoute(servicePaths.change, changeCall, async (ctx, input) =>
+  answerOf(await ctx.runMutation(internal.guest.receipts.change, input)),
+);
+
+serviceRoute(servicePaths.adjust, adjustCall, async (ctx, input) =>
+  answerOf(await ctx.runMutation(internal.guest.pledges.adjust, input)),
+);
 
 export default http;

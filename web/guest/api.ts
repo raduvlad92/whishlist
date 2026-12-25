@@ -1,8 +1,10 @@
 import type {
+  AdjustRequest,
   ChangeRequest,
   ErrorBody,
   ErrorCode,
   ListView,
+  PledgeRequest,
   Receipt,
   ReserveRequest,
 } from "../../shared/contracts.ts";
@@ -39,6 +41,10 @@ export const reveal = (publicId: string) =>
   call<object>(`/api/guest/lists/${publicId}/reveal`, {});
 export const reserve = (request: ReserveRequest) =>
   call<{ receipt: Receipt }>("/api/guest/reservations", request);
+export const pledge = (request: PledgeRequest) =>
+  call<{ receipt: Receipt }>("/api/guest/pledges", request);
 export const getReceipts = () => call<{ receipts: Receipt[] }>("/api/receipts");
 export const changeReceipt = (receiptId: string, request: ChangeRequest) =>
   call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/change`, request);
+export const adjustPledge = (receiptId: string, request: AdjustRequest) =>
+  call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/pledge`, request);

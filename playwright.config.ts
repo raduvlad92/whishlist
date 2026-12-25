@@ -27,6 +27,7 @@ export default defineConfig({
     command: `npx vite preview --host ${HOST} --port ${PORT} --strictPort`,
     url: `${ORIGIN}/healthz`,
   },
+  // A new one also belongs in .github/workflows/check.yml, which divides them between machines.
   projects: [
     { name: "iphone", use: devices["iPhone 15"] },
     { name: "android", use: devices["Pixel 7"] },

@@ -38,11 +38,12 @@ export function optionsOf(ctx: QueryCtx, wishId: Id<"wishes">): Promise<Doc<"opt
     .collect();
 }
 
-/** Guests may have acted on a shared wish, so its type can no longer change. */
-export async function isShared(ctx: QueryCtx, wishId: Id<"wishes">): Promise<boolean> {
+/** Guests may have acted on a wish that was on a link, so its type can no longer change. */
+export async function wasShared(ctx: QueryCtx, wish: Doc<"wishes">): Promise<boolean> {
+  if (wish.wasShared) return true;
   const selection = await ctx.db
     .query("shareSelections")
-    .withIndex("by_wish", (q) => q.eq("wishId", wishId))
+    .withIndex("by_wish", (q) => q.eq("wishId", wish._id))
     .first();
   return selection !== null;
 }

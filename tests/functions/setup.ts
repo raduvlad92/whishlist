@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
+import type { FunctionArgs } from "convex/server";
 import { afterEach, beforeEach, vi } from "vitest";
 import { api, internal } from "../../convex/_generated/api.js";
-import type { ReserveResult } from "../../convex/guest/reservations.ts";
+import type { TakeResult } from "../../convex/guest/attempts.ts";
 import schema from "../../convex/schema.ts";
 import type { CommitmentAction } from "../../shared/commitments.ts";
 import type { Receipt } from "../../shared/contracts.ts";
@@ -23,15 +24,20 @@ afterEach(() => {
 });
 
 /** What a guest who reserved something still has once they can't open the list any more. */
-export function withoutList(result: ReserveResult) {
+export function withoutList(result: TakeResult) {
   if (result.outcome !== "reserved") throw new Error("Could not reserve");
   return { ...result.receipt, offers: [], listTitle: null };
 }
 
+type Fixture = {
+  wishes: FunctionArgs<typeof internal.testing.seedList>["wishes"];
+  shares: typeof leo.shares;
+};
+
 /** Leo's list in a simulated backend, and what guests can do with it. */
-export async function setup() {
+export async function setup(fixture: Fixture = leo) {
   const t = convexTest(schema, modules);
-  const { shares, ...list } = leo;
+  const { shares, ...list } = { ...leo, ...fixture };
   const { links, rows } = await issueLinks(shares);
   const { listId, wishes } = await t.mutation(internal.testing.seedList, {
     ...list,
@@ -134,6 +140,7 @@ export async function setup() {
     links,
     listId,
     wishId,
+    wishes,
     options,
     exchange,
     read,

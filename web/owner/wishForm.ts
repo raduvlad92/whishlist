@@ -79,6 +79,10 @@ export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFiel
   };
 }
 
+/** What the page of an idea keeps until it is saved. `revision` is what it was based on. */
+export type Draft = { fields: WishFields; revision: number };
+export const draftOf = (wish: OwnWish) => `idea ${wish.id}`;
+
 /** A new idea that starts with what was taken from a private one. */
 export function fieldsFrom({ title, details, url, price }: Copied, listCurrency: Currency): WishFields {
   const option = {
@@ -99,14 +103,17 @@ export function withKind(fields: WishFields, kind: Kind): WishFields {
   return { ...fields, kind, options, terms: { ...fields.terms, must } };
 }
 
+/** Whether an idea of this type leaves open what to buy, or is not about buying at all. */
+export const hasNoShops = (kind: Kind) => kind === "surprise" || kind === "contribution";
+
 /**
- * The rows that count for the current type. Only "Any one of these" has several, and a surprise has
- * no shops. The rest stays in the form in case they switch back.
+ * The rows that count for the current type. Only "Any one of these" has several, and some types
+ * have no shops. The rest stays in the form in case they switch back.
  */
 export function rowsOf({ kind, options }: WishFields): OptionRow[] {
   if (kind === "any_one") return options;
   const first = options[0]!;
-  return [kind === "surprise" ? { ...first, offers: [] } : first];
+  return [hasNoShops(kind) ? { ...first, offers: [] } : first];
 }
 
 /** Whether an option of this type has a name or details of its own. */
@@ -140,7 +147,8 @@ export function readFields(fields: WishFields): { wish: WishInput | null; errors
         key,
         {
           label: kind === "any_one" && !label.trim() ? m.option_label_missing() : undefined,
-          amount: amountProblem(amount),
+          amount:
+            kind === "contribution" && !amount.trim() ? m.target_missing() : amountProblem(amount),
           offers: Object.fromEntries(
             offers.map((offer, index) => [
               offer.key,

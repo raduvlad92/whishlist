@@ -8,6 +8,7 @@ import {
   openIdea,
   openLeosList,
   openPreview,
+  startIdea,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -18,12 +19,6 @@ const field = (page: Page, name: string) => page.getByLabel(name, { exact: true 
 const card = (page: Page, name: string) => page.getByRole("article", { name });
 const website = (within: Locator, host: string) =>
   within.getByRole("link", { name: `View website · ${host} (opens in a new tab)` });
-
-async function startIdea(page: Page, title: string, kind: string) {
-  await page.getByRole("link", { name: "Add with details" }).click();
-  await field(page, "What is it?").fill(title);
-  await page.getByRole("radio", { name: new RegExp(`^${kind}`) }).check();
-}
 
 test("ideas can leave room for whoever chooses them", async ({ page, browser }) => {
   await openLeosList(page);

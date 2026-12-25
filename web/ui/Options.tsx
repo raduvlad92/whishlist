@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 import type { OfferView, OptionView } from "../../shared/contracts.ts";
-import type { PublicKind } from "../../shared/kinds.ts";
+import type { Kind, PublicKind } from "../../shared/kinds.ts";
 import { m } from "../paraglide/messages.js";
 import { PriceTag } from "./Labels.tsx";
 import { Shops } from "./Shops.tsx";
@@ -17,7 +17,8 @@ type Props = {
 
 /**
  * The options of an idea, as people with a link see them. Prices always start on the left and
- * buttons always end on the right, so that a long list can be read down its two edges.
+ * buttons always end on the right, so that a long list can be read down its two edges. Shop names
+ * can't be broken: a button that would cover one goes below it, which is what the basis is for.
  */
 export function Options({ kind, options, action, onVisit }: Props) {
   const [only] = options;
@@ -28,7 +29,7 @@ export function Options({ kind, options, action, onVisit }: Props) {
     if (!button && !price && only.offers.length === 0) return null;
     return (
       <div className="mt-auto flex flex-wrap items-end gap-x-3 gap-y-2 pt-3">
-        <div className="flex-1 basis-20">
+        <div className="min-w-0 flex-1 basis-[min-content]">
           {price && <PriceTag>{price}</PriceTag>}
           <Shops
             kind={kind}
@@ -51,8 +52,8 @@ export function Options({ kind, options, action, onVisit }: Props) {
         {options.map((option) => {
           const price = priceSummary(kind, [option]);
           return (
-            <li key={option.id} className="flex items-center gap-x-3 py-2">
-              <div className="min-w-0 flex-1">
+            <li key={option.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+              <div className="min-w-0 flex-1 basis-[min-content]">
                 <p className="flex flex-wrap items-baseline gap-x-2.5">
                   {option.label && <span className="font-bold wrap-anywhere">{option.label}</span>}
                   {price && <span className="font-medium">{price}</span>}
@@ -65,7 +66,7 @@ export function Options({ kind, options, action, onVisit }: Props) {
                   className="flex-col"
                 />
               </div>
-              {action && action(option, "choice")}
+              {action && <div className="ml-auto">{action(option, "choice")}</div>}
             </li>
           );
         })}
@@ -75,9 +76,11 @@ export function Options({ kind, options, action, onVisit }: Props) {
 }
 
 /** Says once for the whole list where its prices come from. */
-export function PriceSource({ wishes }: { wishes: { options: OptionView[] }[] }) {
-  const priced = wishes.some(({ options }) =>
-    options.some(({ price, offers }) => price || offers.some((offer) => offer.price)),
+export function PriceSource({ wishes }: { wishes: { kind: Kind; options: OptionView[] }[] }) {
+  const priced = wishes.some(
+    ({ kind, options }) =>
+      kind !== "contribution" &&
+      options.some(({ price, offers }) => price || offers.some((offer) => offer.price)),
   );
   return priced ? <p className="text-sm text-muted">{m.price_source()}</p> : null;
 }

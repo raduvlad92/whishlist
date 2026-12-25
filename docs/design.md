@@ -6,7 +6,7 @@ How Wishlist looks and behaves, and why. Read this before adding a screen. The [
 
 A wishlist is about presents, so it looks like one. Each list is a wrapped gift: paper, a ribbon and a tag that says who it is for. The tag holds the title and the greeting, and everything below it is calm paper with dark text.
 
-One rule keeps this from becoming decoration: **around an idea, wrapping means that somebody has it.** An idea that is still available is an open card. As soon as a guest chooses it, the card gets wrapped in front of them. That is the only animation of its kind, and it stands still for people who asked their device for less motion. What others have chosen is a small parcel. The row of squares on the tag fills with parcels in the same way.
+One rule keeps this from becoming decoration: **around an idea, wrapping means that somebody has it.** An idea that is still available is an open card. As soon as a guest chooses it, the card gets wrapped in front of them. That is the only animation of its kind, and it stands still for people who asked their device for less motion. What others have chosen is a small parcel. A contribution has a ribbon that grows with every pledge. Its card gets wrapped for those who pledged, and for everyone else once nothing is missing. The row of squares on the tag fills with parcels in the same way.
 
 The organiser's screens never show a parcel around an idea, whatever happened. A cover of paper on their pages stands for the whole list.
 
@@ -27,7 +27,7 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 **For guests**
 
 1. The next step is one press away. The price stands on the left and the button on the right, so a long list can be read down its two edges.
-2. The button says what the guest takes on: "I'll get this", "I'll arrange this", "I'll choose something".
+2. The button says what the guest takes on: "I'll get this", "I'll arrange this", "I'll choose something", "I'll chip in".
 3. Say what others learn, before anyone has to ask. Other guests see that a gift is taken, not by whom, and the organiser isn't told.
 4. Nothing jumps. Where an idea belongs is decided when the page opens. A gift that is taken later stays where it is and says so.
 5. Your own gifts come first when you return.

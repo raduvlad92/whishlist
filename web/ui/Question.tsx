@@ -53,19 +53,20 @@ export function Ask({ question, consequence, onCancel, children }: AskProps) {
 
 type Props = Omit<AskProps, "children" | "onCancel"> & {
   yes: string;
+  no?: string;
   busy: boolean;
   onYes: () => void;
   onNo: () => void;
 };
 
-export function Question({ yes, busy, onYes, onNo, ...ask }: Props) {
+export function Question({ yes, no = m.keep_it(), busy, onYes, onNo, ...ask }: Props) {
   return (
     <Ask {...ask} onCancel={onNo}>
       <Button disabled={busy} onClick={onYes}>
         {yes}
       </Button>
       <Button look="secondary" disabled={busy} onClick={onNo}>
-        {m.keep_it()}
+        {no}
       </Button>
     </Ask>
   );
