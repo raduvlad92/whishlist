@@ -56,7 +56,7 @@ The PRD fixes Cloudflare Workers, Convex and R2, and proposes Clerk and Resend. 
 | Tests | Vitest 5, `convex-test`, Playwright, axe | The Workers test pool is left out. It pins an old Vitest and brings in packages with known vulnerabilities. Browser tests run the built Worker in its real runtime instead |
 
 ```
-docs/        PRD.md, implementation-plan.md
+docs/        PRD.md, implementation-plan.md, design.md, deployment.md
 shared/      Pure logic: money, URL cleaning, eligibility and caps, state transitions, API contracts
 convex/
   schema.ts  auth.config.ts  convex.config.ts  http.ts  crons.ts
@@ -177,7 +177,7 @@ Ticket 6 has a specific concern. By default Cloudflare keeps copyright and conte
 | --- | --- | --- |
 | 1 | Sign-in, account creation, ownership helper used by every owner function. *Done* | ORG-01 |
 | 2 | Local draft, 24-hour expiry, exactly-once save after sign-in. *Done* | ORG-01, T01 |
-| 3 | Design foundations: colour and type tokens, core components, focus, announcements, 44 px targets. *Done* | §8 |
+| 3 | Design foundations: colour and type tokens, core components, focus, announcements, 44 px targets. *Done, and redesigned after M3 ticket 5, see [design.md](design.md)* | §8 |
 | 4 | Profile, list and wish editing for *Exactly this* and *Any of these*, with revision conflicts. *Done* | ORG-02, ORG-03 |
 | 5 | Share creation: select wishes and options, preview, publish, copy, rotate, revoke. *Done* | SHR-01, T07 |
 | 6 | Guest list and commitment screens: reserve, release, bought, undo, **My gifts**, request limits on guest routes. *Done* | RSV-01, RSV-02, T08 in part |
@@ -225,7 +225,7 @@ The two tracks are independent and can run in parallel.
 | 6 | German, Italian and Romanian text, dates, plurals, currency precision. *Done. Chats still show the preview of a link in English, because the page is the same for every link* | SHR-03, T12 |
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5, except that deleting the data after 30 days comes with ticket 10* | T13 |
-| 9 | Gift coordination reveal, stale flags, void | SHR-02, RSV-01 |
+| 9 | Gift coordination reveal, stale flags, void. Guests read “The organiser isn’t told” in two places (`choose_hint`, `bought_next_step`), which then needs to mention the reveal | SHR-02, RSV-01 |
 | 10 | Account export and deletion, retention sweeps, including batches that are finished | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches | §9.5, §11 |
@@ -329,5 +329,7 @@ Resolved as described.
 | Telling guests that an idea is "any of these" could reveal options their link leaves out | A link never says it. Such an idea looks like any other product with the options that the link shows |
 | *Surprise me* has optional offers like every wish | It has a budget but no shop links, because choosing is up to the guest |
 | The guest list endpoint is described with filters and pages | It has neither. A link shows at most 200 ideas, so the page loads all of them, then searches and filters by itself. A search can then never find something the link leaves out |
+| New ideas stay off existing links until selected, and nothing says how an organiser notices | The list names the ideas that came during this visit and that no link shows, and puts them on a link with one press. Every idea says when nobody else, or only part of it, can be seen |
+| A reservation is lost from view in another browser until recovery links exist (RSV-02) | The list tells guests to open the link where they chose the gift. M3 ticket 7 adds the way back from anywhere |
 | Rate limits are described as if global | Cloudflare's limiter counts per location. Use it for traffic spikes, and enforce exact limits for email and imports in Convex |
 | Resend remembers email keys for only 24 hours | Never automatically resend a message of uncertain delivery after that. Mark it for review |
