@@ -32,6 +32,7 @@ type ChoiceProps = {
   checked: boolean;
   isFlat?: boolean;
   invalid?: boolean;
+  disabled?: boolean;
   onChange: () => void;
 };
 
@@ -39,7 +40,7 @@ type ChoiceProps = {
 export function Choice({ title, hint, isFlat = false, invalid = false, ...input }: ChoiceProps) {
   return (
     <label
-      className={`flex cursor-pointer gap-3 p-3 ${isFlat ? "hover:bg-tint" : "rounded-md border-2 border-edge bg-surface hover:border-accent has-checked:border-accent has-checked:bg-tint"}`}
+      className={`flex gap-3 p-3 ${input.disabled ? "" : "cursor-pointer"} ${isFlat ? "has-enabled:hover:bg-tint" : "rounded-md border-2 border-edge bg-surface hover:border-accent has-checked:border-accent has-checked:bg-tint"}`}
     >
       <input
         {...input}
@@ -47,7 +48,9 @@ export function Choice({ title, hint, isFlat = false, invalid = false, ...input 
         className="mt-0.5 size-5 shrink-0 accent-accent"
       />
       <span className="min-w-0 wrap-anywhere">
-        <span className="block font-bold long-words">{title}</span>
+        <span className={`block font-bold long-words ${input.disabled ? "text-muted" : ""}`}>
+          {title}
+        </span>
         {hint && <span className="block text-muted">{hint}</span>}
       </span>
     </label>
@@ -57,17 +60,20 @@ export function Choice({ title, hint, isFlat = false, invalid = false, ...input 
 type SelectedProps = {
   count: number;
   total: number;
+  /** How many of them "Select all" would tick, if not all. */
+  most?: number;
   error?: { id: string; text: string } | undefined;
   onChange: (all: boolean) => void;
 };
 
 /** Above a list of ideas to tick: how many are ticked, and all or none of them at once. */
-export function Selected({ count, total, error, onChange }: SelectedProps) {
+export function Selected({ count, total, most = total, error, onChange }: SelectedProps) {
+  const canAdd = count === 0 || count < most;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-tint py-1.5 pr-1.5 pl-3">
       <p className="font-bold">{m.selected_count({ count, total })}</p>
-      <Button look={count === 0 ? "choice" : "quiet"} onClick={() => onChange(count < total)}>
-        {count < total ? m.select_all() : m.select_none()}
+      <Button look={count === 0 ? "choice" : "quiet"} onClick={() => onChange(canAdd)}>
+        {canAdd ? m.select_all() : m.select_none()}
       </Button>
       {error && (
         <p id={error.id} className="w-full pb-1 font-medium text-danger">

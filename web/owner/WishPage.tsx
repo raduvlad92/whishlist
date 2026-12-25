@@ -9,11 +9,11 @@ import { Field } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { More } from "../ui/More.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
-import { priceSummary } from "../ui/words.ts";
+import { amountOf, priceSummary } from "../ui/words.ts";
 import { Choice, CurrencyField, FormFooter } from "./FormParts.tsx";
 import { useKept } from "./kept.ts";
 import { IdeaPreview } from "./LinkPreview.tsx";
-import { hasEnded, type OwnLink, shownPart, useShowing } from "./Links.tsx";
+import { hasEnded, isLimited, lacksPrice, type OwnLink, shownPart, useShowing } from "./Links.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { startWith } from "./newIdeas.ts";
 import { OptionEditor } from "./OptionEditor.tsx";
@@ -115,7 +115,8 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
   const showing = wish && working.length > 0 && <Showing wish={wish} links={working} />;
   // On a phone it comes after a long form, except for an idea that nobody else can see yet.
   const [isPrivate] = useState(
-    () => wish !== null && working.every((link) => shownPart(link, wish) === "none"),
+    () =>
+      wish !== null && working.every((link) => ["none", "unfit"].includes(shownPart(link, wish))),
   );
   const isFirst = isPrivate && !isWide;
   return (
@@ -239,6 +240,13 @@ function FixedTarget({ wish }: { wish: OwnWish }) {
 function Showing({ wish, links }: { wish: OwnWish; links: OwnLink[] }) {
   const { problem, change } = useShowing();
   const states = { none: m.shown_none(), part: m.shown_part(), all: m.shown_all() };
+  const stateIn = (link: OwnLink, part: ReturnType<typeof shownPart>) => {
+    const amount = link.cap ? amountOf(link.cap) : "";
+    if (part === "unfit") {
+      return lacksPrice(link, wish) ? m.shown_unpriced({ amount }) : m.shown_unfit({ amount });
+    }
+    return part === "all" && isLimited(link, wish) ? m.shown_up_to({ amount }) : states[part];
+  };
   const actions = { none: m.show(), part: m.show_whole(), all: m.hide() };
   return (
     <section
@@ -258,17 +266,19 @@ function Showing({ wish, links }: { wish: OwnWish; links: OwnLink[] }) {
                   {link.label}
                 </h3>
                 <p aria-live="polite" className="text-muted">
-                  {states[part]}
+                  {stateIn(link, part)}
                 </p>
               </div>
-              <Button
-                id={`${link.id}-do`}
-                look={part === "all" ? "plain" : "choice"}
-                aria-labelledby={`${link.id}-do ${link.id}-name`}
-                onClick={() => change(link, [wish], part !== "all")}
-              >
-                {actions[part]}
-              </Button>
+              {part !== "unfit" && (
+                <Button
+                  id={`${link.id}-do`}
+                  look={part === "all" ? "plain" : "choice"}
+                  aria-labelledby={`${link.id}-do ${link.id}-name`}
+                  onClick={() => change(link, [wish], part !== "all")}
+                >
+                  {actions[part]}
+                </Button>
+              )}
             </li>
           );
         })}

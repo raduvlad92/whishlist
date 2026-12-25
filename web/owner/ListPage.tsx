@@ -102,8 +102,8 @@ export function ListPage() {
         <Links list={list} links={links} />
         <div className="min-w-0">{ideas}</div>
       </div>
-      <div className="mt-10 flex flex-wrap items-start gap-x-4 border-t-2 border-line pt-4">
-        <Link to="copy" className={buttonStyle("plain", "-ml-2")}>
+      <div className="mt-10 flex flex-wrap items-start gap-x-6 border-t-2 border-line pt-4 *:[a,button]:-ml-2">
+        <Link to="copy" className={buttonStyle("plain")}>
           {m.copy_list()}
         </Link>
         {!isOver && <CloseList list={list} look="plain" />}

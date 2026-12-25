@@ -120,9 +120,11 @@ A reveal is stored against that cookie, which signing out removes, so a new sign
 
 ### 4.4 Shares and eligibility
 
-- `shareSelections` stores what the owner approved, at option and offer level, with revisions, plus the currently eligible subset.
+- `shareSelections` stores what the owner approved, at option and offer level, with revisions. Its options and shops are what the link shows right now, and `held` is what was approved but is beyond the link's highest price at the moment.
 - The eligible subset is recalculated in the same transaction as any owner edit that affects it. Guest reads and reservations then use simple lookups and cannot disagree.
-- An option excluded by the cap at publication is not approved. A later price drop cannot add it.
+- An option excluded by the cap at publication is not approved. A later price drop cannot add it. One that was approved, got too expensive and fits again comes back by itself.
+- `shared/caps.ts` decides what fits, for the form, the preview, the transaction and once more for every guest read. An option with shops needs one shop that fits. Its own price then goes away if it is above the cap, and so do dearer shops. No price or another currency means that it does not fit. Contributions always fit, because the cap is about what one person pays, but the form leaves them unticked.
+- Guests are never told that a link has a cap. A link that shows nothing of an idea before and after a change gets no new marker, so an open page cannot notice that something happened.
 - The preview is computed with `shared/selection.ts` and drawn with the components guests see. Publishing sends the revision of the list and of every idea on it, and fails if any of them changed since.
 - Link secrets are 256-bit random values created in a Convex action. Only a SHA-256 digest is used for lookup. A separately encrypted copy in `shareSecrets` supports **Copy again**. Its keys are in `LINK_KEYS`, and losing them only means that existing links have to be replaced before they can be copied again.
 
@@ -220,7 +222,7 @@ The two tracks are independent and can run in parallel.
 | --- | --- | --- |
 | 1 | Remaining wish types: something like this, surprise me, experience. *Done* | ORG-03 |
 | 2 | Contribution pledges. *Done, except that the organiser sees single pledges and can void one with ticket 9* | PLG-01, T09 |
-| 3 | Budget caps, exclusion reasons and approval of material edits (D4) | SHR-01, T04, T12 |
+| 3 | Budget caps, exclusion reasons and approval of material edits (D4). *Caps and reasons done* | SHR-01, T04, T12 |
 | 4 | QR code, native share, expiry, greeting, generic link preview. *Done* | SHR-01 |
 | 5 | Themes and covers. *Done, with a drawn cover for each theme. Your own pictures come with B2* | ORG-02 |
 | 6 | German, Italian and Romanian text, dates, plurals, currency precision. *Done. Chats still show the preview of a link in English, because the page is the same for every link* | SHR-03, T12 |
@@ -332,5 +334,7 @@ Resolved as described.
 | The guest list endpoint is described with filters and pages | It has neither. A link shows at most 200 ideas, so the page loads all of them, then searches and filters by itself. A search can then never find something the link leaves out |
 | New ideas stay off existing links until selected, and nothing says how an organiser notices | The list names the ideas that came during this visit and that no link shows, and puts them on a link with one press. Every idea says when nobody else, or only part of it, can be seen |
 | A reservation is lost from view in another browser until recovery links exist (RSV-02) | The list tells guests to open the link where they chose the gift. M3 ticket 7 adds the way back from anywhere |
+| A cap is per link, but nothing says how it treats contributions, ideas without a price or a shop that is cheaper than the others | Contributions pass, but have to be ticked one by one. Without a price in the currency of the list, an idea stays off, and its page says that it needs one. Of several shops, only those that fit are shown |
+| A price can rise above the cap after publication | The option leaves the link at once and comes back when it fits again. The list, the idea and the link all say so to the organiser. Saving the link again approves only what it shows at that moment |
 | Rate limits are described as if global | Cloudflare's limiter counts per location. Use it for traffic spikes, and enforce exact limits for email and imports in Convex |
 | Resend remembers email keys for only 24 hours | Never automatically resend a message of uncertain delivery after that. Mark it for review |

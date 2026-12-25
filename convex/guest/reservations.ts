@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation } from "../_generated/server";
-import { announceAvailability } from "../lib/shares.ts";
+import { announceAvailability, onLink } from "../lib/shares.ts";
 import { getSlot } from "../lib/slots.ts";
 import { openReceipt } from "./access.ts";
 import {
@@ -26,12 +26,13 @@ export const reserve = internalMutation({
   handler: async (ctx, { optionId: chosen, ...args }): Promise<TakeResult> => {
     const begun = await beginTaking(ctx, args, chosen);
     if ("answer" in begun) return begun.answer;
-    const { session, wish, selection, now } = begun.attempt;
+    const { session, share, wish, selection, now } = begun.attempt;
     // Nobody can have all of what everyone can chip in for.
     if (wish.kind === "contribution") return unavailable;
     const optionId = ctx.db.normalizeId("options", chosen);
-    if (!optionId || !selection.optionIds.includes(optionId)) return unavailable;
-    const option = await ctx.db.get("options", optionId);
+    const saved = optionId && (await ctx.db.get("options", optionId));
+    // The receipt keeps what the guest saw, so it must not know more than the link does either.
+    const option = onLink(share, wish.kind, saved, selection);
     if (!option) return unavailable;
 
     const slot = await getSlot(ctx, wish._id);

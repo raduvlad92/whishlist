@@ -1,7 +1,7 @@
 import { LIMITS, type WishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { changeMarker, existing, newOpaqueValue, setSelected } from "./shares.ts";
+import { changeMarker, newOpaqueValue, refreshSelection } from "./shares.ts";
 import { addSlot } from "./slots.ts";
 
 /** The only way to create a wish, so that none can exist without its slot. */
@@ -71,14 +71,15 @@ export async function saveOptions(
 }
 
 /**
- * Brings every link that shows this wish up to date after an edit. Options and shop links can only
- * leave a link here, never join it: a new one stays private until the organiser adds it there.
+ * Brings every link with this wish up to date after an edit. What is no longer within a link's cap
+ * leaves it until it is again. Nothing else can join a link here: a new option or shop link stays
+ * private until the organiser adds it there.
  */
 export async function refreshLinks(ctx: MutationCtx, wishId: Id<"wishes">): Promise<void> {
+  const wish = (await ctx.db.get("wishes", wishId))!;
   const options = await optionsOf(ctx, wishId);
   for (const selection of await selectionsOf(ctx, wishId)) {
-    if (selection.optionIds.length === 0) continue;
-    await setSelected(ctx, selection, existing(options, selection));
+    await refreshSelection(ctx, selection, wish, options);
   }
 }
 
@@ -90,9 +91,9 @@ export async function announceMove(ctx: MutationCtx, wishId: Id<"wishes">): Prom
 }
 
 export async function removeFromLinks(ctx: MutationCtx, wishId: Id<"wishes">): Promise<void> {
-  for (const { _id, shareId } of await selectionsOf(ctx, wishId)) {
+  for (const { _id, shareId, optionIds } of await selectionsOf(ctx, wishId)) {
     await ctx.db.delete("shareSelections", _id);
-    await changeMarker(ctx, shareId);
+    if (optionIds.length > 0) await changeMarker(ctx, shareId);
   }
 }
 

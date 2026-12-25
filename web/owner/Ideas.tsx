@@ -119,8 +119,16 @@ export function Ideas({ list, batches, links }: Props) {
 
 /** What people with a link don't see, unless it is what the organiser expects. */
 function hintAbout(wish: OwnWish, links: OwnLink[]): string | null {
+  const holding = links.find(({ held }) => held.includes(wish.id));
+  if (holding) {
+    const link = holding.label;
+    const isLeft = holding.ideas.some(({ wishId }) => wishId === wish.id);
+    return isLeft ? m.held_part_in({ link }) : m.held_in({ link });
+  }
   const parts = links.map((link) => shownPart(link, wish));
-  if (parts.length > 0 && parts.every((part) => part === "none")) return m.not_in_links();
+  if (parts.length > 0 && !parts.includes("part") && !parts.includes("all")) {
+    return m.not_in_links();
+  }
   return parts.includes("part") ? m.shown_part() : null;
 }
 

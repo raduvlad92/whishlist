@@ -8,7 +8,8 @@ import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { inputStyle } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
-import { hasEnded, type OwnLink, shownPart, useShowing } from "./Links.tsx";
+import { amountOf } from "../ui/words.ts";
+import { hasEnded, lacksPrice, type OwnLink, shownPart, useShowing } from "./Links.tsx";
 import { useKept } from "./kept.ts";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
 import { decideAbout, newIdeas, startWith } from "./newIdeas.ts";
@@ -182,7 +183,13 @@ function NewIdeas({ wishes, links }: NewProps) {
   const { problem, change } = useShowing();
   const [showsAll, setShowsAll] = useState(false);
   const working = links.filter((link) => !hasEnded(link));
-  const isShownBy = (link: OwnLink) => wishes.every((wish) => shownPart(link, wish) === "all");
+  /** Without what costs too much for the link. A contribution then has to be shown by itself. */
+  const fitting = (link: OwnLink) =>
+    wishes.filter(
+      (wish) =>
+        shownPart(link, wish) !== "unfit" &&
+        !(link.cap && wish.kind === "contribution" && wishes.length > 1),
+    );
   return (
     <>
       {/* Always there, because screen readers only notice changes to a region they already know. */}
@@ -192,8 +199,18 @@ function NewIdeas({ wishes, links }: NewProps) {
       {wishes.length > 0 && working.length > 0 && (
         <ul className="mt-2 flex flex-wrap items-center gap-2">
           {working.slice(0, showsAll ? working.length : FEW).map((link) => {
-            const isShown = isShownBy(link);
             const name = { link: link.label };
+            const possible = fitting(link);
+            if (possible.length === 0) {
+              return (
+                <li key={link.id} className="text-muted wrap-anywhere">
+                  {wishes.every((wish) => lacksPrice(link, wish))
+                    ? m.unpriced_in(name)
+                    : m.unfit_in({ ...name, amount: amountOf(link.cap!) })}
+                </li>
+              );
+            }
+            const isShown = possible.every((wish) => shownPart(link, wish) === "all");
             return (
               <li key={link.id} className="flex flex-wrap items-center">
                 {isShown && (
@@ -206,12 +223,12 @@ function NewIdeas({ wishes, links }: NewProps) {
                 <Button
                   look={isShown ? "plain" : "choice"}
                   aria-label={isShown ? m.hide_in(name) : undefined}
-                  onClick={() => change(link, wishes, !isShown)}
+                  onClick={() => change(link, possible, !isShown)}
                 >
                   {isShown
                     ? m.hide()
                     : wishes.length > 1
-                      ? m.show_these_in({ ...name, count: wishes.length })
+                      ? m.show_these_in({ ...name, count: possible.length })
                       : m.show_in(name)}
                 </Button>
               </li>

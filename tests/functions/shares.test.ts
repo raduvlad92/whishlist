@@ -26,7 +26,7 @@ async function withLinks() {
       label,
       ...plainLink,
       listRevision: revision,
-      wishes: selectedWishes(wishes, selection).map(({ id, revision, options }) => ({
+      wishes: selectedWishes(wishes, selection, null).map(({ id, revision, options }) => ({
         wishId: id,
         revision,
         optionIds: options.map((option) => option.id),
@@ -52,7 +52,7 @@ async function withLinks() {
 test("a published link shows exactly what the preview showed", async () => {
   const { list, pick, publish, linkTo, openAs, owner } = await withLinks();
   const selection = await pick("Moon", "Galaxy");
-  const preview = selectedWishes((await list()).wishes, selection);
+  const preview = selectedWishes((await list()).wishes, selection, null);
   const shareId = await publish(selection);
 
   const guest = await openAs(await linkTo(shareId));

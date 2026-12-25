@@ -1,13 +1,16 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
+import { withinCap } from "../../shared/caps.ts";
 import { type Language, LANGUAGES } from "../../shared/languages.ts";
+import { amountText, parseAmount, type Price } from "../../shared/money.ts";
 import { selectedWishes, type Selection } from "../../shared/selection.ts";
 import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
+import { AmountField } from "../ui/AmountField.tsx";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
-import { languageNames } from "../ui/language.ts";
+import { languageNames, regionalLocale } from "../ui/language.ts";
 import { More } from "../ui/More.tsx";
 import { endOf, lastDayBefore, today } from "./dates.ts";
 import { ActionBar, Choice, Selected } from "./FormParts.tsx";
@@ -21,6 +24,7 @@ import { Loading, Notice, Screen, Unsaved } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 import { useIsWide } from "./useIsWide.ts";
 import { WishChoice, withShops } from "./WishChoice.tsx";
+import { amountProblem } from "./wishForm.ts";
 
 /** Creates a link, or changes what the one in the address shows. */
 export function LinkEditor() {
@@ -44,15 +48,25 @@ type Fields = {
   greeting: string;
   expiresAt: number | null;
   language: Language | null;
+  /** The highest price, as it was typed. */
+  cap: string;
+  /** Everything that was ticked, also if the highest price leaves it out. */
   selection: Selection;
 };
 
 function initialFields(share: OwnShare | null): Fields {
   // Nothing is selected at first. Sharing is always a choice.
-  const none = { greeting: "", expiresAt: null, language: null, selection: [] };
+  const none = { greeting: "", expiresAt: null, language: null, cap: "", selection: [] };
   if (!share) return { ...none, label: null, role: "guest" };
-  const { label, role, greeting, expiresAt, language, selection } = share;
-  return { label, role, greeting: greeting ?? "", expiresAt, language, selection };
+  const { label, role, expiresAt, language, selection } = share;
+  const cap = share.cap ? amountText(share.cap, regionalLocale()) : "";
+  return { label, role, greeting: share.greeting ?? "", expiresAt, language, cap, selection };
+}
+
+/** A link for the person themselves never has one. They know what they wish for. */
+function capOf({ role, cap }: Pick<Fields, "role" | "cap">, currency: Price["currency"]) {
+  const amountMinor = role === "guest" ? parseAmount(cap) : null;
+  return amountMinor === null ? null : { amountMinor, currency };
 }
 
 /** Most lists have one link for each side, and thinking of names for those is a chore. */
@@ -69,6 +83,9 @@ type StepProps = {
   share: OwnShare | null;
   fields: Fields;
   label: string;
+  cap: Price | null;
+  /** The currency of the highest price. */
+  currency: Price["currency"];
   /** The selected ideas and options as they are right now. */
   shown: OwnWish[];
   save: () => Promise<void>;
@@ -91,7 +108,9 @@ function Editor({ list, links, share }: EditorProps) {
   }));
   const { fields, draftKey } = kept.value;
   const label = fields.label ?? suggestLabel(fields.role, list, links);
-  const shown = selectedWishes(list.wishes, fields.selection);
+  const currency = share?.cap?.currency ?? list.currency;
+  const cap = capOf(fields, currency);
+  const shown = selectedWishes(list.wishes, fields.selection, cap);
 
   async function save() {
     // Versions of what is on screen right now. If anything changed since, the server refuses.
@@ -102,7 +121,7 @@ function Editor({ list, links, share }: EditorProps) {
       offerIds: options.flatMap(({ offers }) => offers.map((offer) => offer.id)),
     }));
     const { greeting, expiresAt, language, role } = fields;
-    const details = { label, greeting, expiresAt, language };
+    const details = { label, greeting, expiresAt, language, cap };
     const approval = { ...details, listRevision: list.revision, wishes };
     const shareId = share
       ? (await update({ shareId: share.id, ...approval }), share.id)
@@ -113,7 +132,7 @@ function Editor({ list, links, share }: EditorProps) {
     void navigate(`/lists/${list.id}/links/${shareId}`, { replace: true, state });
   }
 
-  const step = { list, share, fields, label, shown, save };
+  const step = { list, share, fields, label, cap, currency, shown, save };
   // After a reload the choices are gone, so there is nothing to preview.
   const complete = label.trim() && shown.length > 0 && !hasEnded(fields);
   return search.has("preview") && complete && !isWide ? (
@@ -138,15 +157,22 @@ type ChoicesProps = StepProps & {
 };
 
 function Choices(props: ChoicesProps) {
-  const { list, share, fields, label, shown, save, isWide, onChange, onCancel, onDiscard } = props;
+  const { list, share, fields, label, cap, currency, shown, save, isWide } = props;
+  const { onChange, onCancel, onDiscard } = props;
   const [, setSearch] = useSearchParams();
   const errors = {
     label: label.trim() ? undefined : m.link_label_missing(),
     expiresAt: hasEnded(fields) ? m.link_expiry_past() : undefined,
-    selection: shown.length > 0 ? undefined : m.selection_missing(),
+    cap: fields.role === "guest" ? amountProblem(fields.cap) : undefined,
+    selection:
+      shown.length > 0
+        ? undefined
+        : cap && fields.selection.length > 0
+          ? m.selection_unfit()
+          : m.selection_missing(),
   };
   const { form, submit, showErrors, saving, problem, conflict } = useForm(
-    !errors.label && !errors.expiresAt && !errors.selection,
+    !Object.values(errors).some(Boolean),
     isWide ? save : async () => setSearch({ preview: "" }),
   );
   const { selection } = fields;
@@ -154,7 +180,18 @@ function Choices(props: ChoicesProps) {
     const others = selection.filter((id) => !ids.includes(id));
     onChange({ selection: chosen ? [...others, ...ids] : others });
   };
-  const everything = list.wishes.flatMap(({ options }) => options.flatMap(withShops));
+  /** Nobody should feel asked for more than the highest price, so that takes an extra tick. */
+  const contributions = list.wishes.filter(({ kind }) => kind === "contribution");
+  const usual = cap ? list.wishes.filter((wish) => !contributions.includes(wish)) : list.wishes;
+  const everything = usual.flatMap(({ options }) => options.flatMap(withShops));
+  const setCap = (text: string) => {
+    const isFirst = !cap && capOf({ role: "guest", cap: text }, currency) !== null;
+    const left: string[] = contributions.flatMap(({ options }) => options.map(({ id }) => id));
+    onChange({
+      cap: text,
+      ...(isFirst && { selection: selection.filter((id) => !left.includes(id)) }),
+    });
+  };
   const missing = showErrors ? errors.selection : undefined;
 
   const page = `/lists/${list.id}`;
@@ -189,6 +226,15 @@ function Choices(props: ChoicesProps) {
               </div>
             </fieldset>
           )}
+          {fields.role === "guest" && (
+            <AmountField
+              label={m.link_cap({ currency })}
+              hint={m.link_cap_hint()}
+              error={showErrors ? errors.cap : undefined}
+              value={fields.cap}
+              onChange={setCap}
+            />
+          )}
           <fieldset aria-describedby={missing && "selection-error"}>
             <legend className="font-bold">{m.selection_question()}</legend>
             <p className="text-muted">{m.selection_hint()}</p>
@@ -196,6 +242,7 @@ function Choices(props: ChoicesProps) {
               <Selected
                 count={shown.length}
                 total={list.wishes.length}
+                most={usual.filter((wish) => fits(wish, cap)).length}
                 error={missing ? { id: "selection-error", text: missing } : undefined}
                 onChange={(all) => onChange({ selection: all ? everything : [] })}
               />
@@ -204,6 +251,7 @@ function Choices(props: ChoicesProps) {
                   key={wish.id}
                   wish={wish}
                   selection={selection}
+                  cap={cap}
                   invalid={missing !== undefined}
                   onSelect={select}
                 />
@@ -303,6 +351,9 @@ function Choices(props: ChoicesProps) {
     </Screen>
   );
 }
+
+const fits = ({ kind, options }: OwnWish, cap: Price | null) =>
+  options.some((option) => withinCap(kind, option, cap));
 
 /** On a phone, the last look before the link exists. */
 function PreviewStep({ list, share, fields, shown, save }: StepProps) {
