@@ -37,10 +37,11 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 
 1. New ideas are private until they are shown. The page says which ones nobody can see yet and offers to show them with one press. It asks once per visit and does not insist.
 2. A half-shown idea is named as such, because a link never shows new options or shops by itself.
-3. The preview uses the same components as the real page. It always looks as if nobody had chosen anything, and says so.
-4. Save is always in reach at the bottom of the screen, and whatever went wrong is said right above it.
-5. What was typed survives leaving the page. Cancel means that it is no longer wanted.
-6. Never hint at a reservation. Warnings use the same words whether or not a gift was chosen.
+3. A link never shows a different gift by itself. If an edit changes what a gift is, the page asks after **Save** which links show it. For notes and prices, nobody is asked.
+4. The preview uses the same components as the real page. It always looks as if nobody had chosen anything, and says so.
+5. Save is always in reach at the bottom of the screen, and whatever went wrong is said right above it.
+6. What was typed survives leaving the page. Cancel means that it is no longer wanted.
+7. Never hint at a reservation. Warnings use the same words whether or not a gift was chosen.
 
 ## Buttons
 
@@ -55,6 +56,7 @@ There are five, in [web/ui/Button.tsx](../web/ui/Button.tsx).
 | `plain` | Ways out, and whatever ends or removes something |
 
 - A button that goes away must not let another one slide into its place. A second press would hit the wrong one.
+- If the next screen has a button in the same place, that one waits for a moment (`isSecondStep` of `ActionBar`). Otherwise a double tap on **Save** would also answer the question behind it.
 - A press on a button that replaces itself keeps the focus on the page. The new button is the same element, or the focus moves to the heading that says what happened.
 - Anything that cannot be undone asks first, in place, with [Question](../web/ui/Question.tsx). There are no dialogs.
 

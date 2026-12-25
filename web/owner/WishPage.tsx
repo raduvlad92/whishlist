@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
-import { useId, useState } from "react";
+import type { FunctionReturnType } from "convex/server";
+import { useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { type Kind, TERMS } from "../../shared/kinds.ts";
@@ -10,6 +11,7 @@ import { Icon } from "../ui/Icon.tsx";
 import { More } from "../ui/More.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { amountOf, priceSummary } from "../ui/words.ts";
+import { answersFrom, ChangedLinks, changedLinks, noChoices } from "./ChangedLinks.tsx";
 import { Choice, CurrencyField, FormFooter } from "./FormParts.tsx";
 import { useKept } from "./kept.ts";
 import { IdeaPreview } from "./LinkPreview.tsx";
@@ -24,6 +26,7 @@ import { TagsField } from "./TagsField.tsx";
 import { TermField } from "./TermField.tsx";
 import { useForm } from "./useForm.ts";
 import { useIsWide } from "./useIsWide.ts";
+import { useStep } from "./useStep.ts";
 import { forgetView } from "./views.ts";
 import {
   type Draft,
@@ -41,24 +44,29 @@ export function WishPage() {
   const { listId, wishId } = useParams();
   const list = useQuery(api.owner.lists.get, { listId: listId! });
   const links = useQuery(api.owner.shares.forList, { listId: listId! });
+  const showing = useQuery(api.owner.shares.forWish, wishId ? { wishId } : "skip");
   const [isRemoving, setIsRemoving] = useState(false);
   if (list === undefined || links === undefined) return <Loading />;
   if (list === null) return <Missing />;
-  if (!wishId) return <WishEditor list={list} links={links} wish={null} />;
+  if (!wishId) return <WishEditor list={list} links={links} showing={[]} wish={null} />;
+  if (showing === undefined) return <Loading />;
   const wish = list.wishes.find(({ id }) => id === wishId);
   // It is gone from the list a moment before the page changes.
   if (!wish) return isRemoving ? <Loading /> : <Missing />;
-  return <WishEditor list={list} links={links} wish={wish} onRemoving={setIsRemoving} />;
+  const all = { list, links, showing, wish };
+  return <WishEditor {...all} onRemoving={setIsRemoving} />;
 }
 
 type EditorProps = {
   list: OwnList;
   links: OwnLink[];
+  /** What was approved for each link that shows this idea. */
+  showing: FunctionReturnType<typeof api.owner.shares.forWish>;
   wish: OwnWish | null;
   onRemoving?: (isRemoving: boolean) => void;
 };
 
-function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
+function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: EditorProps) {
   const navigate = useNavigate();
   const add = useMutation(api.owner.wishes.add);
   const update = useMutation(api.owner.wishes.update);
@@ -95,7 +103,16 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
     if (wish) {
       // Saving again after being told about a conflict means "use mine".
       const base = status.conflict ? wish.revision : revision;
-      await update({ wishId: wish.id, revision: base, wish: input });
+      // If it was changed somewhere else, the server says so before anything is asked.
+      if (changed.current.length > 0 && !question.isOpen && base === wish.revision) {
+        kept.change({ fields, revision: base });
+        dismissConflict();
+        setChoices(noChoices);
+        question.open();
+        return false;
+      }
+      const answers = answersFrom(changed.current, choices);
+      await update({ wishId: wish.id, revision: base, wish: input, links: answers });
       saved = wish.id;
     } else {
       startWith(list);
@@ -103,22 +120,43 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
       forgetView(list.id);
     }
     kept.forget();
-    void navigate(`/lists/${list.id}`, { state: { saved } });
+    void navigate(`/lists/${list.id}`, { state: { saved }, replace: question.isOpen });
   });
   const reload = () => {
     kept.restart();
     dismissConflict();
   };
+  const changedNow = wish && input ? changedLinks(showing, wish, input) : [];
+  // Once the change is saved, it is news to no link any more. The question stays for that moment.
+  const changed = useRef(changedNow);
+  if (!status.saving) changed.current = changedNow;
+  const [choices, setChoices] = useState(noChoices);
+  const question = useStep("links", changed.current.length > 0);
 
   const isWide = useIsWide();
   const working = links.filter((link) => !hasEnded(link));
-  const showing = wish && working.length > 0 && <Showing wish={wish} links={working} />;
+  const shownIn = wish && working.length > 0 && <Showing wish={wish} links={working} />;
   // On a phone it comes after a long form, except for an idea that nobody else can see yet.
   const [isPrivate] = useState(
     () =>
       wish !== null && working.every((link) => ["none", "unfit"].includes(shownPart(link, wish))),
   );
   const isFirst = isPrivate && !isWide;
+  if (question.isOpen && input) {
+    return (
+      <ChangedLinks
+        {...status}
+        list={list}
+        edited={input}
+        links={changed.current}
+        choices={choices}
+        onChange={setChoices}
+        form={element}
+        onSubmit={submit}
+        onReload={reload}
+      />
+    );
+  }
   return (
     <Screen
       title={copied ? m.copy_review_title() : wish ? m.edit_idea_title() : m.add_idea()}
@@ -128,7 +166,7 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
     >
       {kept.wasKept && <Unsaved onDiscard={reload} />}
       <div className="mt-5 grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        {isFirst && showing}
+        {isFirst && shownIn}
         <form ref={element} onSubmit={submit} noValidate className="grid gap-6">
           <Field label={m.idea_title()} error={showErrors ? errors.title : undefined}>
             {(control) => (
@@ -211,13 +249,13 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
               <h2 id="preview" className="font-bold">
                 {m.preview_idea()}
               </h2>
-              {showing && <p className="text-muted">{m.preview_idea_hint()}</p>}
+              {shownIn && <p className="text-muted">{m.preview_idea_hint()}</p>}
               <div className="mt-2">
                 <IdeaPreview idea={previewOf(fields)} role="guest" />
               </div>
             </section>
           )}
-          {!isFirst && showing}
+          {!isFirst && shownIn}
           {wish && <Remove wish={wish} onRemoving={onRemoving} onRemoved={kept.forget} />}
         </div>
       </div>

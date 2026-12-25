@@ -10,6 +10,7 @@ import {
   openIdea,
   openLeosList,
   returnToTab,
+  saveForLinks,
   saveLink,
 } from "./page.ts";
 
@@ -81,11 +82,11 @@ test("new ideas wait together until somebody decides about them", async ({ page,
   await button(page, "Show in Family").click();
   await expect(page.getByText("Shown in Family")).toBeVisible();
 
-  // Links never show new shops by themselves, so the idea is only half there.
+  // Links never show new shops by themselves, so without a tick the idea is only half there.
   await page.getByRole("link", { name: "Add its price or shop" }).click();
   await button(page, "Add a shop link").click();
   await page.getByLabel("Shop link 1").fill("https://shop.example.com/ball");
-  await button(page, "Save").click();
+  await saveForLinks(page);
   await expect(page.getByText("Only part of “A ball” is shown so far.")).toBeVisible();
   await expect(ideaRow(page, "A ball")).toContainText("Only part of it is shown");
   await expectAccessible(page);
@@ -132,7 +133,8 @@ test("the page of an idea says which links show it, and changes that at once", a
   await button(page, "Show Family").click();
   await expect(button(page, "Hide Family")).toBeVisible();
   await expect(page.getByLabel("What is it?")).toHaveValue("A puzzle");
-  await button(page, "Save").click();
+  await saveForLinks(page);
+  await expect(ideaRow(page, "A puzzle")).toContainText("Saved");
   await returnToTab(grandma);
   await expect(heading(grandma, "A puzzle")).toBeVisible();
 });

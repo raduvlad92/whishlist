@@ -126,6 +126,13 @@ export async function saveLink(page: Page) {
   await button(page, "Save").click();
 }
 
+/** Saves a change to an idea that is on a link already, and leaves it there. */
+export async function saveForLinks(page: Page) {
+  await button(page, "Save").click();
+  await expect(heading(page, "Which links show the change?")).toBeFocused();
+  await button(page, "Save").click();
+}
+
 /** From the page of a link or an idea to Leo's list, which they belong to. */
 export async function backToLeosList(page: Page) {
   await page.getByRole("link", { name: "Leo's birthday", exact: true }).click();

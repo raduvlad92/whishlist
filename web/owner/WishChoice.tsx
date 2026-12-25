@@ -22,7 +22,8 @@ type Props = {
   onSelect: (ids: string[], chosen: boolean) => void;
 };
 
-const excessText = (excess: Excess, { currency }: Price) => {
+/** What to say about something that a link leaves out. */
+export const excessText = (excess: Excess, { currency }: Price) => {
   if (excess === "over") return m.excess_over();
   return excess === "unpriced" ? m.excess_unpriced() : m.excess_currency({ currency });
 };

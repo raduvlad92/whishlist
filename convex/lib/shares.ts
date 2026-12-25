@@ -41,6 +41,10 @@ export async function announceEdit(ctx: MutationCtx, listId: Id<"lists">): Promi
 }
 
 /** What a link shows for one wish. */
+/** Whether guests can open it. */
+export const isWorking = ({ state, expiresAt }: Doc<"shares">, now: number) =>
+  state === "active" && (expiresAt === null || expiresAt > now);
+
 export type Selected = Pick<Doc<"shareSelections">, "optionIds" | "offerIds">;
 export type SelectedWish = Selected & { wishId: Id<"wishes"> };
 
@@ -169,19 +173,29 @@ async function place(
 
 /**
  * Works out again what a link shows of a wish that was edited. It invalidates what guests have
- * loaded, unless the link showed nothing of it before and still doesn't.
+ * loaded, unless the link showed nothing of it before and still doesn't. Something new only joins
+ * if it is within the cap. Otherwise it would come later, when nobody expects it any more.
  */
 export async function refreshSelection(
   ctx: MutationCtx,
   selection: Doc<"shareSelections">,
   { kind }: Doc<"wishes">,
   options: Doc<"options">[],
+  added: Selected = nothing,
 ): Promise<void> {
   const share = (await ctx.db.get("shares", selection.shareId))!;
-  const { shown, held } = divide(share, kind, options, approvedBy(selection));
+  const old = approvedBy(selection);
+  const { shown, held } = divide(share, kind, options, {
+    optionIds: [...old.optionIds, ...added.optionIds],
+    offerIds: [...old.offerIds, ...added.offerIds],
+  });
+  const stillHeld: Selected = {
+    optionIds: held.optionIds.filter((id) => old.optionIds.includes(id)),
+    offerIds: held.offerIds.filter((id) => old.offerIds.includes(id)),
+  };
   await ctx.db.patch("shareSelections", selection._id, {
     ...shown,
-    held: shows(held) || held.offerIds.length > 0 ? held : undefined,
+    held: shows(stillHeld) || stillHeld.offerIds.length > 0 ? stillHeld : undefined,
     view: newOpaqueValue(),
   });
   if (shows(selection) || shows(shown)) await changeMarker(ctx, share._id);

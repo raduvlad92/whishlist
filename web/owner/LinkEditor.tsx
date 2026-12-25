@@ -1,5 +1,5 @@
 import { useAction, useMutation, useQuery } from "convex/react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { withinCap } from "../../shared/caps.ts";
 import { type Language, LANGUAGES } from "../../shared/languages.ts";
@@ -23,6 +23,7 @@ import { decideAbout } from "./newIdeas.ts";
 import { Loading, Notice, Screen, Unsaved } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 import { useIsWide } from "./useIsWide.ts";
+import { useStep } from "./useStep.ts";
 import { WishChoice, withShops } from "./WishChoice.tsx";
 import { amountProblem } from "./wishForm.ts";
 
@@ -101,7 +102,6 @@ function Editor({ list, links, share }: EditorProps) {
   const publish = useAction(api.owner.shares.publish);
   const update = useMutation(api.owner.shares.update);
   const isWide = useIsWide();
-  const [search] = useSearchParams();
   const kept = useKept(share ? `link ${share.id}` : `new link ${list.id}`, () => ({
     fields: initialFields(share),
     draftKey: crypto.randomUUID(),
@@ -133,14 +133,15 @@ function Editor({ list, links, share }: EditorProps) {
   }
 
   const step = { list, share, fields, label, cap, currency, shown, save };
-  // After a reload the choices are gone, so there is nothing to preview.
-  const complete = label.trim() && shown.length > 0 && !hasEnded(fields);
-  return search.has("preview") && complete && !isWide ? (
+  const isComplete = label.trim() !== "" && shown.length > 0 && !hasEnded(fields);
+  const preview = useStep("preview", isComplete && !isWide);
+  return preview.isOpen ? (
     <PreviewStep {...step} />
   ) : (
     <Choices
       {...step}
       isWide={isWide}
+      onPreview={preview.open}
       onChange={(changed) => kept.change({ fields: { ...fields, ...changed }, draftKey })}
       onCancel={kept.forget}
       onDiscard={kept.wasKept ? kept.restart : null}
@@ -150,6 +151,7 @@ function Editor({ list, links, share }: EditorProps) {
 
 type ChoicesProps = StepProps & {
   isWide: boolean;
+  onPreview: () => void;
   onChange: (changed: Partial<Fields>) => void;
   onCancel: () => void;
   /** Only if the form opened with something in it that was never saved. */
@@ -158,8 +160,7 @@ type ChoicesProps = StepProps & {
 
 function Choices(props: ChoicesProps) {
   const { list, share, fields, label, cap, currency, shown, save, isWide } = props;
-  const { onChange, onCancel, onDiscard } = props;
-  const [, setSearch] = useSearchParams();
+  const { onPreview, onChange, onCancel, onDiscard } = props;
   const errors = {
     label: label.trim() ? undefined : m.link_label_missing(),
     expiresAt: hasEnded(fields) ? m.link_expiry_past() : undefined,
@@ -173,7 +174,7 @@ function Choices(props: ChoicesProps) {
   };
   const { form, submit, showErrors, saving, problem, conflict } = useForm(
     !Object.values(errors).some(Boolean),
-    isWide ? save : async () => setSearch({ preview: "" }),
+    isWide ? save : async () => onPreview(),
   );
   const { selection } = fields;
   const select = (ids: string[], chosen: boolean) => {
@@ -365,7 +366,7 @@ function PreviewStep({ list, share, fields, shown, save }: StepProps) {
         <LinkPreview list={list} fields={fields} shown={shown} />
       </div>
       <form onSubmit={submit} className="mt-6">
-        <ActionBar notice={noticeFor(problem, conflict)}>
+        <ActionBar isSecondStep notice={noticeFor(problem, conflict)}>
           {!share && <p className="w-full font-medium">{m.not_created_yet()}</p>}
           <Button type="submit" disabled={saving}>
             {saving ? m.saving() : share ? m.save() : m.create_link()}
