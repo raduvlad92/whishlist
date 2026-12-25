@@ -161,10 +161,16 @@ function Status({ wishes }: { wishes: GuestWish[] }) {
   return (
     <div className="mt-4 border-t-2 border-dashed border-line pt-3">
       {total <= COUNTABLE ? (
-        <div aria-hidden className="mb-1.5 grid auto-cols-[minmax(0,1.75rem)] grid-flow-col gap-1.5">
+        <div
+          aria-hidden
+          className="mb-1.5 grid auto-cols-[minmax(0,1.75rem)] grid-flow-col gap-1.5"
+        >
           {inOrder.map(({ id, status }) =>
             status === "available" ? (
-              <span key={id} className="aspect-square rounded-xs border-2 border-dashed border-edge" />
+              <span
+                key={id}
+                className="aspect-square rounded-xs border-2 border-dashed border-edge"
+              />
             ) : (
               <Dot key={id} />
             ),

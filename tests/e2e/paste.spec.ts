@@ -26,7 +26,10 @@ const press = (within: Locator, name: string) => within.getByRole("button", { na
 
 test("a mixed paste keeps every row through a reload and adds each idea once", async ({ page }) => {
   await openLeosList(page);
-  const many = Array.from({ length: 27 }, (_, i) => `Toy ${i + 1} https://example.com/toy/${i + 1}`);
+  const many = Array.from(
+    { length: 27 },
+    (_, i) => `Toy ${i + 1} https://example.com/toy/${i + 1}`,
+  );
   await paste(
     page,
     [
@@ -41,7 +44,9 @@ test("a mixed paste keeps every row through a reload and adds each idea once", a
   await expect(page.getByText("1 more is waiting after these.")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(30);
   await expect(row(page, "2. Lamp")).toContainText("This is the same link as number 1.");
-  await expect(row(page, "3. http://old.example.com/kite")).toContainText("We can’t use this link.");
+  await expect(row(page, "3. http://old.example.com/kite")).toContainText(
+    "We can’t use this link.",
+  );
   await expect(row(page, "4. A football")).toContainText("There is no link here.");
   await expectAccessible(page);
 

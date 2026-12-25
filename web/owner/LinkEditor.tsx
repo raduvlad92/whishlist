@@ -1,5 +1,4 @@
 import { useAction, useMutation, useQuery } from "convex/react";
-import type { ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { type Language, LANGUAGES } from "../../shared/languages.ts";
@@ -11,7 +10,7 @@ import { Field } from "../ui/Field.tsx";
 import { languageNames } from "../ui/language.ts";
 import { More } from "../ui/More.tsx";
 import { endOf, lastDayBefore, today } from "./dates.ts";
-import { Choice } from "./FormParts.tsx";
+import { ActionBar, Choice, Selected } from "./FormParts.tsx";
 import { useKept } from "./kept.ts";
 import type { OwnShare } from "./LinkPage.tsx";
 import { LinkPreview } from "./LinkPreview.tsx";
@@ -154,7 +153,6 @@ function Choices(props: ChoicesProps) {
     onChange({ selection: chosen ? [...others, ...ids] : others });
   };
   const everything = list.wishes.flatMap(({ options }) => options.flatMap(withShops));
-  const isEverything = shown.length === list.wishes.length;
   const missing = showErrors ? errors.selection : undefined;
 
   const page = `/lists/${list.id}`;
@@ -193,22 +191,12 @@ function Choices(props: ChoicesProps) {
             <legend className="font-bold">{m.selection_question()}</legend>
             <p className="text-muted">{m.selection_hint()}</p>
             <div className="mt-2 divide-y divide-line overflow-hidden rounded-md bg-surface shadow-sheet">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-tint py-1.5 pr-1.5 pl-3">
-                <p className="font-bold">
-                  {m.selected_count({ count: shown.length, total: list.wishes.length })}
-                </p>
-                <Button
-                  look={shown.length === 0 ? "choice" : "quiet"}
-                  onClick={() => onChange({ selection: isEverything ? [] : everything })}
-                >
-                  {isEverything ? m.select_none() : m.select_all()}
-                </Button>
-                {missing && (
-                  <p id="selection-error" className="w-full pb-1 font-medium text-danger">
-                    {missing}
-                  </p>
-                )}
-              </div>
+              <Selected
+                count={shown.length}
+                total={list.wishes.length}
+                error={missing ? { id: "selection-error", text: missing } : undefined}
+                onChange={(all) => onChange({ selection: all ? everything : [] })}
+              />
               {list.wishes.map((wish) => (
                 <WishChoice
                   key={wish.id}
@@ -287,15 +275,14 @@ function Choices(props: ChoicesProps) {
               )}
             </Field>
           </More>
-          <Problems problem={problem} conflict={conflict} />
-          <Bar>
+          <ActionBar notice={noticeFor(problem, conflict)}>
             <Button type="submit" disabled={saving}>
               {!isWide ? m.preview() : saving ? m.saving() : share ? m.save() : m.create_link()}
             </Button>
             <Link to={back.to} onClick={onCancel} className={buttonStyle("secondary")}>
               {m.cancel()}
             </Link>
-          </Bar>
+          </ActionBar>
         </form>
         {isWide && (
           <section
@@ -325,8 +312,7 @@ function PreviewStep({ list, share, fields, shown, save }: StepProps) {
         <LinkPreview list={list} fields={fields} shown={shown} />
       </div>
       <form onSubmit={submit} className="mt-6">
-        <Problems problem={problem} conflict={conflict} />
-        <Bar>
+        <ActionBar notice={noticeFor(problem, conflict)}>
           {!share && <p className="w-full font-medium">{m.not_created_yet()}</p>}
           <Button type="submit" disabled={saving}>
             {saving ? m.saving() : share ? m.save() : m.create_link()}
@@ -334,22 +320,13 @@ function PreviewStep({ list, share, fields, shown, save }: StepProps) {
           <Button look="secondary" disabled={saving} onClick={() => void navigate(-1)}>
             {m.back_to_choices()}
           </Button>
-        </Bar>
+        </ActionBar>
       </form>
     </Screen>
   );
 }
 
-function Problems({ problem, conflict }: { problem: string | null; conflict: boolean }) {
+function noticeFor(problem: string | null, conflict: boolean) {
   if (problem) return <Notice>{problem}</Notice>;
-  return conflict ? <Notice>{m.preview_outdated()}</Notice> : null;
-}
-
-/** Always in reach, because a list can be long. */
-function Bar({ children }: { children: ReactNode }) {
-  return (
-    <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap gap-x-3 gap-y-2 border-t-2 border-line bg-canvas px-4 py-3 sm:mx-0 sm:px-0">
-      {children}
-    </div>
-  );
+  return conflict && <Notice>{m.preview_outdated()}</Notice>;
 }

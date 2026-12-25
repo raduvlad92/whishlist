@@ -1,6 +1,7 @@
 import type { ComponentProps, MouseEvent } from "react";
 import type { OfferView } from "../../shared/contracts.ts";
 import type { Kind } from "../../shared/kinds.ts";
+import type { Price } from "../../shared/money.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { buttonStyle } from "./Button.tsx";
@@ -27,6 +28,8 @@ export function ShopLink({ children, ...props }: ComponentProps<"a">) {
 
 type Props = {
   offers: OfferView[];
+  /** What it costs in every shop that has no price of its own. */
+  price?: Price | null;
   /** Experiences have websites rather than shops. */
   kind?: Kind;
   className?: string;
@@ -35,27 +38,28 @@ type Props = {
 };
 
 /** Where an option is sold. Each link says which shop it leads to before anyone presses it. */
-export function Shops({ offers, kind, className = "", onVisit }: Props) {
+export function Shops({ offers, price: usual = null, kind, className = "", onVisit }: Props) {
   if (offers.length === 0) return null;
   return (
     <ul className={`flex flex-wrap gap-x-4 ${className}`}>
-      {offers.map((offer) => (
-        <li key={offer.id} className="flex flex-wrap items-center">
-          <ShopLink
-            href={offer.url}
-            // Longer than what is visible, because a bare address says little out of context.
-            aria-label={`${nameOf(offer, kind)} ${m.new_tab()}`}
-            className={buttonStyle("quiet", `-ml-2 text-left wrap-break-word ${LEAVING}`)}
-            onClick={(event) => onVisit?.(offer, event)}
-          >
-            {shopHost(offer.url)}
-          </ShopLink>
-          {/* With a single shop, its price is the price. */}
-          {offer.price && offers.length > 1 && (
-            <span className="text-muted">{amountOf(offer.price)}</span>
-          )}
-        </li>
-      ))}
+      {offers.map((offer) => {
+        // With a single shop, its price is the price.
+        const price = offers.length > 1 && (offer.price ?? usual);
+        return (
+          <li key={offer.id} className="flex flex-wrap items-center">
+            <ShopLink
+              href={offer.url}
+              // Longer than what is visible, because a bare address says little out of context.
+              aria-label={`${nameOf(offer, kind)} ${m.new_tab()}`}
+              className={buttonStyle("quiet", `-ml-2 text-left wrap-break-word ${LEAVING}`)}
+              onClick={(event) => onVisit?.(offer, event)}
+            >
+              {shopHost(offer.url)}
+            </ShopLink>
+            {price && <span className="text-muted">{amountOf(price)}</span>}
+          </li>
+        );
+      })}
     </ul>
   );
 }

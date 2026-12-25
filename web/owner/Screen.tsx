@@ -8,13 +8,23 @@ import { titleSize } from "../ui/words.ts";
 /** Browsers take care of focus for the first screen themselves. */
 let isFirstScreen = true;
 
+const NOTHING = {};
+
+/**
+ * What the page before this one said about its last step, such as what was saved. After Back or a
+ * reload, that is no news any more.
+ */
+export function useNews<News extends object>(): Partial<News> {
+  const { state } = useLocation() as { state: News | null };
+  return (useNavigationType() !== "POP" && state) || NOTHING;
+}
+
 /** Belongs on the main heading of a screen. Moving to it also moves focus, as loading a page would. */
 export function useScreenHeading(title: string) {
   const heading = useRef<HTMLHeadingElement>(null);
   const wentBack = useNavigationType() === "POP";
   // The page moves focus to the idea that was just saved instead.
-  const { state } = useLocation() as { state: { saved?: string } | null };
-  const isElsewhere = Boolean(state?.saved);
+  const isElsewhere = useNews<{ saved: string }>().saved !== undefined;
   useEffect(() => {
     document.title = `${title} · ${m.app_name()}`;
   }, [title]);
@@ -47,11 +57,7 @@ export function Screen({ title, intro, back, isWide = false, frame, children }: 
   const ref = useScreenHeading(title);
   const heading = (
     <>
-      <h1
-        ref={ref}
-        tabIndex={-1}
-        className={`font-extrabold wrap-anywhere hyphens-auto [hyphenate-limit-chars:12_4_4] ${titleSize(title)}`}
-      >
+      <h1 ref={ref} tabIndex={-1} className={`font-extrabold long-words ${titleSize(title)}`}>
         {title}
       </h1>
       {intro && <p className="mt-1 text-lg text-muted">{intro}</p>}
@@ -94,7 +100,10 @@ export function Loading() {
 
 export function Notice({ children }: { children: ReactNode }) {
   return (
-    <div role="alert" className="mt-6 rounded-md border-2 border-danger bg-surface p-4 font-medium">
+    <div
+      role="alert"
+      className="not-first:mt-6 rounded-md border-2 border-danger bg-surface p-4 font-medium"
+    >
       {children}
     </div>
   );

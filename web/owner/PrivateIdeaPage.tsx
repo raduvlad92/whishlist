@@ -133,7 +133,10 @@ function Editor({ idea, ideas, people }: Props) {
             value={fields.amount}
             onChange={(amount) => change({ amount })}
           />
-          <CurrencyField value={fields.currency} onChange={(value) => change({ currency: value })} />
+          <CurrencyField
+            value={fields.currency}
+            onChange={(value) => change({ currency: value })}
+          />
         </div>
         <Field label={m.occasion_date()}>
           {(control) => (

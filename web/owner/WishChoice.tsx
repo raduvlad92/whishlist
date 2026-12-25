@@ -43,20 +43,23 @@ export function WishChoice({ wish, selection, invalid, onSelect }: Props) {
               {wish.kind === "experience" ? m.websites_to_show() : m.shops_to_show()}
             </legend>
             <div className="flex flex-wrap gap-x-5">
-              {offers.map((offer) => (
-                <label key={offer.id} className="flex min-h-11 cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="size-5 shrink-0 scroll-mb-28 accent-accent"
-                    checked={selection.includes(offer.id)}
-                    onChange={() => onSelect([offer.id], !selection.includes(offer.id))}
-                  />
-                  <span className="min-w-0 font-medium wrap-anywhere">
-                    {shopHost(offer.url)}
-                    {offer.price && ` · ${amountOf(offer.price)}`}
-                  </span>
-                </label>
-              ))}
+              {offers.map((offer) => {
+                const price = offers.length > 1 && (offer.price ?? option.price);
+                return (
+                  <label key={offer.id} className="flex min-h-11 cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="size-5 shrink-0 accent-accent"
+                      checked={selection.includes(offer.id)}
+                      onChange={() => onSelect([offer.id], !selection.includes(offer.id))}
+                    />
+                    <span className="min-w-0 font-medium wrap-anywhere">
+                      {shopHost(offer.url)}
+                      {price && ` · ${amountOf(price)}`}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
           </fieldset>
         )}

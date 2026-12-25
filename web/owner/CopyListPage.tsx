@@ -7,7 +7,7 @@ import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { today } from "./dates.ts";
-import { Choice } from "./FormParts.tsx";
+import { ActionBar, Choice, Selected } from "./FormParts.tsx";
 import { Missing, type OwnList } from "./ListPage.tsx";
 import { useLook } from "./Look.tsx";
 import { Loading, Notice, Screen } from "./Screen.tsx";
@@ -73,15 +73,12 @@ function CopyListForm({ list }: { list: OwnList }) {
           <fieldset>
             <legend className="font-bold">{m.copy_list_ideas()}</legend>
             <p className="text-muted">{m.copy_list_ideas_hint()}</p>
-            <div className="-ml-2 flex flex-wrap">
-              <Button look="quiet" onClick={() => setLeft([])}>
-                {m.select_all()}
-              </Button>
-              <Button look="quiet" onClick={() => setLeft(list.wishes.map(({ id }) => id))}>
-                {m.select_none()}
-              </Button>
-            </div>
-            <div className="mt-1 divide-y divide-line overflow-hidden rounded-md bg-surface shadow-sheet">
+            <div className="mt-2 divide-y divide-line overflow-hidden rounded-md bg-surface shadow-sheet">
+              <Selected
+                count={chosen.length}
+                total={list.wishes.length}
+                onChange={(all) => setLeft(all ? [] : list.wishes.map(({ id }) => id))}
+              />
               {list.wishes.map((wish) => {
                 const labels = wish.options.map(({ label }) => label).filter(Boolean);
                 return (
@@ -105,15 +102,14 @@ function CopyListForm({ list }: { list: OwnList }) {
             </div>
           </fieldset>
         )}
-        {problem && <Notice>{problem}</Notice>}
-        <div className="flex flex-wrap gap-2">
+        <ActionBar notice={problem && <Notice>{problem}</Notice>}>
           <Button type="submit" disabled={saving}>
             {saving ? m.saving() : m.copy_list_save()}
           </Button>
           <Link to={`/lists/${list.id}`} className={buttonStyle("secondary")}>
             {m.cancel()}
           </Link>
-        </div>
+        </ActionBar>
       </form>
     </Screen>
   );

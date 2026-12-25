@@ -21,7 +21,10 @@ test.afterEach(async ({ browser }) => {
 const { lists } = api.owner;
 const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 const card = (page: Page, title: string) =>
-  page.getByRole("main").getByRole("listitem").filter({ has: link(page, title) });
+  page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ has: link(page, title) });
 const status = (page: Page, hasText: string) => page.getByRole("status").filter({ hasText });
 const titles = (page: Page) => page.getByRole("main").getByRole("listitem").getByRole("heading");
 
@@ -152,7 +155,9 @@ test("closing a shared list ends it for guests, who keep their receipt", async (
 
   // Nothing here may say that a gift was chosen.
   await button(page, "Close this list").click();
-  await expect(page.getByText(/^Every link stops working at once\. Guests can look up/)).toBeVisible();
+  await expect(
+    page.getByText(/^Every link stops working at once\. Guests can look up/),
+  ).toBeVisible();
   await expectAccessible(page);
   // A second tab was in the middle of a change.
   const editing = await page.context().newPage();

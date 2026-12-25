@@ -93,7 +93,10 @@ function Shapes() {
       <circle cx="120" cy="72" r="11" className="fill-none stroke-print-a stroke-6" />
       <path d="M10 106A28 28 0 0 1 38 134H10Z" className="fill-print-c" />
       <path d="M74 106V136M59 121H89" className="stroke-print-c stroke-8" />
-      <path d="M106 106A14 14 0 0 0 134 106ZM106 121A14 14 0 0 0 134 121Z" className="fill-print-b" />
+      <path
+        d="M106 106A14 14 0 0 0 134 106ZM106 121A14 14 0 0 0 134 121Z"
+        className="fill-print-b"
+      />
     </>
   );
 }

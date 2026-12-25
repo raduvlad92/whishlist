@@ -28,7 +28,10 @@ export function Dot() {
 /** The top of a card about a gift that is yours. `isNew` wraps it before their eyes. */
 export function Wrapping({ isNew }: { isNew: boolean }) {
   return (
-    <div aria-hidden className={`relative h-15 shrink-0 overflow-hidden ${isNew ? "motion-safe:animate-unroll" : ""}`}>
+    <div
+      aria-hidden
+      className={`relative h-15 shrink-0 overflow-hidden ${isNew ? "motion-safe:animate-unroll" : ""}`}
+    >
       <Paper scale={0.6} />
       <div
         className={`absolute inset-x-0 top-1/2 h-5 -translate-y-1/2 border-y-2 border-ribbon-fold bg-ribbon ${isNew ? "motion-safe:animate-pull" : ""}`}

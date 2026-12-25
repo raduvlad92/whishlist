@@ -221,20 +221,24 @@ function Card({ idea, onGone }: CardProps) {
 
   return (
     <article ref={card} aria-labelledby={headingId}>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <h3
-          id={headingId}
-          tabIndex={-1}
-          className="min-w-0 flex-1 basis-40 text-xl font-extrabold wrap-anywhere"
-        >
-          {name}
-        </h3>
+      <div className="group relative flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 id={headingId} tabIndex={-1} className="text-xl font-extrabold long-words">
+            <Link
+              to={idea.id}
+              className="decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0"
+            >
+              {name}
+            </Link>
+          </h3>
+          <p className="text-muted">
+            {m.for_person({ name: idea.profileName })}
+            {date && ` · ${formatDate(date, regionalLocale())}`}
+          </p>
+        </div>
         {price && <PriceTag>{formatPrice(price, regionalLocale())}</PriceTag>}
+        <Icon name="next" className="size-5 text-accent" />
       </div>
-      <p className="text-muted">
-        {m.for_person({ name: idea.profileName })}
-        {date && ` · ${formatDate(date, regionalLocale())}`}
-      </p>
       {settledAt !== null && (
         <p className="mt-1 font-bold">
           {(status === "bought" ? m.bought_on : m.dismissed_on)({
@@ -267,13 +271,6 @@ function Card({ idea, onGone }: CardProps) {
         />
       ) : (
         <div className="mt-1 -mb-2 -ml-2 flex flex-wrap gap-x-2">
-          <Link
-            to={idea.id}
-            aria-label={m.edit_idea({ title: name })}
-            className={buttonStyle("quiet")}
-          >
-            {m.edit()}
-          </Link>
           <Link
             to={`${idea.id}/copy`}
             aria-label={m.copy_idea({ title: name })}

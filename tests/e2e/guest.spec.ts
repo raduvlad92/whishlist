@@ -3,7 +3,15 @@ import { internal } from "../../convex/_generated/api.js";
 import { randomSecret } from "../../shared/crypto.ts";
 import { runMutation, runQuery, seedLeo } from "../backend.ts";
 import type { Link } from "../fixtures/leo.ts";
-import { addressOf, button, expectAccessible, heading, holdEnter, returnToTab, shop } from "./page.ts";
+import {
+  addressOf,
+  button,
+  expectAccessible,
+  heading,
+  holdEnter,
+  returnToTab,
+  shop,
+} from "./page.ts";
 
 const choose = (page: Page, option: string) =>
   page.getByRole("button", { name: `I’ll get this: ${option}` });
@@ -66,7 +74,9 @@ test("the class link never reveals Galaxy or its price", async ({ browser }) => 
   }
 });
 
-test("the secret leaves the address bar and scripts cannot read the session", async ({ browser }) => {
+test("the secret leaves the address bar and scripts cannot read the session", async ({
+  browser,
+}) => {
   const { links } = await seedLeo();
   const { context, page } = await visit(browser, links.class);
   await expect(page).toHaveURL(`/g/${links.class.publicId}`);
@@ -158,7 +168,9 @@ test("Leo's own view looks the same before and after", async ({ browser }) => {
   expect(await recipient.page.locator("main").innerHTML()).toBe(before);
 });
 
-test("a lost answer is never shown as success, and checking again settles it", async ({ browser }) => {
+test("a lost answer is never shown as success, and checking again settles it", async ({
+  browser,
+}) => {
   const { links, wish } = await seedLeo();
   const { page } = await visit(browser, links.class);
   let lost = false;

@@ -97,7 +97,7 @@ export function QuickAdd({ list, links, onAdded }: Props) {
         <p id={`${id}-hint`} className="text-muted">
           {m.quick_add_hint()}
         </p>
-        <div className="mt-2 flex items-start gap-3">
+        <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2">
           <textarea
             ref={field}
             id={id}
@@ -105,7 +105,7 @@ export function QuickAdd({ list, links, onAdded }: Props) {
             rows={Math.min(6, text.split("\n").length)}
             value={text}
             autoComplete="off"
-            className={`${inputStyle} min-w-0 flex-1 resize-none`}
+            className={`${inputStyle} field-sizing-content max-h-44 min-w-0 flex-1 basis-44 resize-none`}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event: KeyboardEvent) => {
               // Shift and Enter starts another line. Some languages use Enter to finish a character.
@@ -125,9 +125,13 @@ export function QuickAdd({ list, links, onAdded }: Props) {
   );
 }
 
+/** More links than this are only shown when asked for. The newest come first. */
+const FEW = 3;
+
 /** What was just added, and the two things people most often want to do with it next. */
 function Added({ wishes, links }: { wishes: OwnWish[]; links: OwnLink[] }) {
   const { busy, problem, change } = useShowing();
+  const [showsAll, setShowsAll] = useState(false);
   const working = links.filter((link) => !hasEnded(link));
   const [first] = wishes;
   const last = wishes.at(-1);
@@ -150,7 +154,7 @@ function Added({ wishes, links }: { wishes: OwnWish[]; links: OwnLink[] }) {
       </p>
       {first && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {working.map((link) => {
+          {working.slice(0, showsAll ? working.length : FEW).map((link) => {
             const isShown = isShownBy(link);
             return (
               <Button
@@ -166,6 +170,11 @@ function Added({ wishes, links }: { wishes: OwnWish[]; links: OwnLink[] }) {
               </Button>
             );
           })}
+          {working.length > FEW && !showsAll && (
+            <Button look="quiet" onClick={() => setShowsAll(true)}>
+              {m.all_links({ count: working.length })}
+            </Button>
+          )}
           {wishes.length === 1 && (
             <Link to={`wishes/${first.id}`} className={buttonStyle("quiet", "first:-ml-2")}>
               {m.idea_added_details()}

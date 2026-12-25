@@ -151,6 +151,7 @@ function OptionFields(props: OptionFieldsProps) {
           row={offer}
           number={index + 1}
           currency={currency}
+          usualAmount={row.amount}
           errors={errors?.offers[offer.key]}
           onChange={(changed) => onChange({ offers: withChange(row.offers, offer.key, changed) })}
           onRemove={() => shops.remove(offer.key)}
@@ -173,13 +174,14 @@ function OptionFields(props: OptionFieldsProps) {
   );
 }
 
-const columns = "grid gap-4 sm:grid-cols-[1fr_9rem]";
+const columns = "grid gap-4 sm:grid-cols-[1fr_12rem]";
 
 type OfferFieldsProps = {
   kind: Kind;
   row: OfferRow;
   number: number;
   currency: Currency;
+  usualAmount: string;
   errors: OptionErrors["offers"][string] | undefined;
   onChange: (changed: Partial<OfferRow>) => void;
   onRemove: () => void;
@@ -214,6 +216,7 @@ function OfferFields(props: OfferFieldsProps) {
           label={m.shop_price({ currency })}
           hint={isNew ? m.shop_price_hint() : undefined}
           error={errors?.amount}
+          placeholder={props.usualAmount}
           value={row.amount}
           onChange={(amount) => onChange({ amount })}
         />

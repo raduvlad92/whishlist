@@ -28,21 +28,24 @@ const link = (page: Page, name: string) => page.getByRole("link", { name });
 async function scan(page: Page, png: Buffer) {
   // A page of its own, because ours may not load pictures from anywhere else.
   const reader = await page.context().newPage();
-  const { width, height, greys } = await reader.evaluate(async (source) => {
-    const image = new Image();
-    image.src = source;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const pen = canvas.getContext("2d")!;
-    pen.drawImage(image, 0, 0);
-    // One character per pixel. A list with millions of numbers takes far too long to hand over.
-    const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
-    let greys = "";
-    for (let i = 0; i < data.length; i += 4) greys += String.fromCharCode(data[i]!);
-    return { width: canvas.width, height: canvas.height, greys };
-  }, `data:image/png;base64,${png.toString("base64")}`);
+  const { width, height, greys } = await reader.evaluate(
+    async (source) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const pen = canvas.getContext("2d")!;
+      pen.drawImage(image, 0, 0);
+      // One character per pixel. A list with millions of numbers takes far too long to hand over.
+      const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
+      let greys = "";
+      for (let i = 0; i < data.length; i += 4) greys += String.fromCharCode(data[i]!);
+      return { width: canvas.width, height: canvas.height, greys };
+    },
+    `data:image/png;base64,${png.toString("base64")}`,
+  );
   await reader.close();
   const data = new Uint8Array(greys.length * 4);
   for (let i = 0; i < greys.length; i++) data.fill(greys.charCodeAt(i), i * 4, i * 4 + 4);

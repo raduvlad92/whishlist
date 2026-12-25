@@ -35,12 +35,7 @@ export function Card({ idea, look = "open", status, answers = 0, children }: Pro
     if (answers > 0) heading.current?.focus();
   }, [answers]);
   const name = (size: string) => (
-    <h3
-      id={headingId}
-      ref={heading}
-      tabIndex={-1}
-      className={`font-extrabold wrap-anywhere hyphens-auto [hyphenate-limit-chars:12_4_4] ${size}`}
-    >
+    <h3 id={headingId} ref={heading} tabIndex={-1} className={`font-extrabold long-words ${size}`}>
       {title}
     </h3>
   );

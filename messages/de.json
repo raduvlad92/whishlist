@@ -401,7 +401,7 @@
   "remove_option": "Möglichkeit {number} entfernen",
   "price_in": "Preis in {currency}",
   "budget_in": "Budget in {currency}",
-  "price_hint": "Zum Beispiel 12,50.",
+  "price_hint": "Optional, z. B. 12,50.",
   "add_shop": "Link zu einem Shop hinzufügen",
   "shop_link": "Link zum Shop {number}",
   "shop_link_hint": "Kopier ihn von der Seite des Shops.",

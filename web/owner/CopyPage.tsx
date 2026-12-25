@@ -52,7 +52,11 @@ function CopyForm({ idea, lists }: Props) {
     { key: "title", name: m.copy_name(), value: all.title },
     { key: "details", name: m.copy_details(), value: all.details },
     { key: "url", name: m.copy_link_part(), value: all.url && shopHost(all.url) },
-    { key: "price", name: m.copy_price(), value: all.price && formatPrice(all.price, regionalLocale()) },
+    {
+      key: "price",
+      name: m.copy_price(),
+      value: all.price && formatPrice(all.price, regionalLocale()),
+    },
   ] as const;
   const offered = parts.filter(({ value }) => value);
 
@@ -78,11 +82,7 @@ function CopyForm({ idea, lists }: Props) {
           error={showErrors && !listId ? m.copy_list_missing() : undefined}
         >
           {(control) => (
-            <select
-              {...control}
-              value={listId}
-              onChange={(event) => setListId(event.target.value)}
-            >
+            <select {...control} value={listId} onChange={(event) => setListId(event.target.value)}>
               <option value="" disabled>
                 {m.copy_choose_list()}
               </option>
@@ -107,7 +107,9 @@ function CopyForm({ idea, lists }: Props) {
                   checked={taken.includes(key)}
                   onChange={() =>
                     setTaken(
-                      taken.includes(key) ? taken.filter((other) => other !== key) : [...taken, key],
+                      taken.includes(key)
+                        ? taken.filter((other) => other !== key)
+                        : [...taken, key],
                     )
                   }
                 />

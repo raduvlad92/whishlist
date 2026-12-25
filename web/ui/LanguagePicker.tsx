@@ -26,9 +26,7 @@ export function LanguagePicker({ isShort = false }: { isShort?: boolean }) {
           </option>
         ))}
       </select>
-      {!isShort && (
-        <Icon name="down" className="pointer-events-none absolute right-2.5 size-4" />
-      )}
+      {!isShort && <Icon name="down" className="pointer-events-none absolute right-2.5 size-4" />}
     </div>
   );
 }

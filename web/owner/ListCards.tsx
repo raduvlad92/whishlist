@@ -25,7 +25,7 @@ export function ListCards({ lists, level = 2 }: Props) {
           >
             <Present className="w-24 sm:w-32" />
             <div className="min-w-0 flex-1 p-4 sm:p-5">
-              <Title className="text-2xl font-extrabold wrap-anywhere">
+              <Title className="text-2xl font-extrabold long-words">
                 {/* The link covers the whole card, but is read out as just the title. */}
                 <Link to={`/lists/${list.id}`} className="after:absolute after:inset-0">
                   {list.title}
@@ -53,7 +53,7 @@ export function When({ list }: { list: Pick<OwnListSummary, "occasionDate" | "st
       {isOpen(list) && (
         <>
           {" · "}
-          <span className="font-bold text-accent">
+          <span className="inline-block font-bold text-accent">
             {isOver ? m.day_passed() : timeUntil(list.occasionDate, locale)}
           </span>
         </>

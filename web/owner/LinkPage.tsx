@@ -1,7 +1,7 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { selectedWishes } from "../../shared/selection.ts";
 import { m } from "../paraglide/messages.js";
@@ -13,7 +13,7 @@ import { Missing, type OwnList } from "./ListPage.tsx";
 import { audience, endedOn, hasEnded, languageOf, worksUntil } from "./Links.tsx";
 import { QrCode } from "./QrCode.tsx";
 import { explain } from "./refusals.ts";
-import { Loading, Notice, Screen } from "./Screen.tsx";
+import { Loading, Notice, Screen, useNews } from "./Screen.tsx";
 
 export type OwnShare = NonNullable<FunctionReturnType<typeof api.owner.shares.get>>;
 
@@ -38,10 +38,10 @@ export function LinkPage() {
 
 function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
   const [status, setStatus] = useState("");
-  const { state } = useLocation() as { state: { isNew?: boolean; isChanged?: boolean } | null };
+  const { isNew, isChanged } = useNews<{ isNew: boolean; isChanged: boolean }>();
   const [saved, setSaved] = useState("");
   // After the page appeared, because screen readers only notice changes to a region they know.
-  useEffect(() => setSaved(state?.isChanged ? m.saved() : ""), [state]);
+  useEffect(() => setSaved(isChanged ? m.saved() : ""), [isChanged]);
   const shown = selectedWishes(list.wishes, share.selection);
   const name = list.profileName;
   const { expiresAt } = share;
@@ -57,60 +57,58 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
         {saved}
       </p>
       <div className="mt-6 grid items-start gap-x-10 gap-y-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
-      {ended ? (
-        <div className="rounded-md bg-surface p-5 shadow-sheet">
-          <p className="text-xl font-extrabold">{endedOn(expiresAt!)}</p>
-          <p className="mt-1">{m.link_ended_hint()}</p>
-        </div>
-      ) : (
-        <div className="rounded-md bg-surface p-5 shadow-sheet">
-          {state?.isNew && (
-            <p className="mb-4 text-xl font-extrabold text-balance">{m.link_ready()}</p>
-          )}
-          {/* A new version is a new link, so everything about the old one is forgotten. */}
-          <Address key={share.version} share={share} onStatus={setStatus} />
-          <p role="status" className="mt-3 font-bold text-accent empty:mt-0">
-            {status}
-          </p>
-          {expiresAt !== null && <p className="mt-2 font-medium">{worksUntil(expiresAt)}</p>}
-          {share.language && <p className="mt-2 font-medium">{languageOf(share.language)}</p>}
-          <p className="mt-3 text-muted">
-            {share.role === "guest" ? m.guest_link_advice({ name }) : m.recipient_link_advice()}
-          </p>
-        </div>
-      )}
-
-      <section aria-labelledby="shows" className="lg:row-span-2">
-        <h2 id="shows" className="text-2xl font-extrabold">
-          {m.link_shows()}
-        </h2>
-        {share.greeting && (
-          <p className="mt-2 text-lg wrap-anywhere whitespace-pre-line text-muted">
-            {share.greeting}
-          </p>
+        {ended ? (
+          <div className="rounded-md bg-surface p-5 shadow-sheet">
+            <p className="text-xl font-extrabold">{endedOn(expiresAt!)}</p>
+            <p className="mt-1">{m.link_ended_hint()}</p>
+          </div>
+        ) : (
+          <div className="rounded-md bg-surface p-5 shadow-sheet">
+            {isNew && <p className="mb-4 text-xl font-extrabold text-balance">{m.link_ready()}</p>}
+            {/* A new version is a new link, so everything about the old one is forgotten. */}
+            <Address key={share.version} share={share} onStatus={setStatus} />
+            <p role="status" className="mt-3 font-bold text-accent empty:mt-0">
+              {status}
+            </p>
+            {expiresAt !== null && <p className="mt-2 font-medium">{worksUntil(expiresAt)}</p>}
+            {share.language && <p className="mt-2 font-medium">{languageOf(share.language)}</p>}
+            <p className="mt-3 text-muted">
+              {share.role === "guest" ? m.guest_link_advice({ name }) : m.recipient_link_advice()}
+            </p>
+          </div>
         )}
-        {shown.length === 0 && <p className="mt-2 text-muted">{m.link_shows_nothing()}</p>}
-        <ul className="mt-4 divide-y divide-line rounded-md bg-surface shadow-sheet empty:hidden">
-          {shown.map(({ id, title, options }) => {
-            const labels = options.map(({ label }) => label).filter(Boolean);
-            return (
-              <li key={id} className="px-5 py-2.5 wrap-anywhere">
-                <span className="font-bold">{title}</span>
-                {labels.length > 0 && <span className="text-muted"> · {labels.join(", ")}</span>}
-              </li>
-            );
-          })}
-        </ul>
-        <Link to="edit" className={buttonStyle("secondary", "mt-5")}>
-          <Icon name="edit" />
-          {m.change_link()}
-        </Link>
-      </section>
 
-      <div className="divide-y divide-line rounded-md bg-surface shadow-sheet">
-        {!ended && <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />}
-        <TurnOff share={share} />
-      </div>
+        <section aria-labelledby="shows" className="lg:row-span-2">
+          <h2 id="shows" className="text-2xl font-extrabold">
+            {m.link_shows()}
+          </h2>
+          {share.greeting && (
+            <p className="mt-2 text-lg wrap-anywhere whitespace-pre-line text-muted">
+              {share.greeting}
+            </p>
+          )}
+          {shown.length === 0 && <p className="mt-2 text-muted">{m.link_shows_nothing()}</p>}
+          <ul className="mt-4 divide-y divide-line rounded-md bg-surface shadow-sheet empty:hidden">
+            {shown.map(({ id, title, options }) => {
+              const labels = options.map(({ label }) => label).filter(Boolean);
+              return (
+                <li key={id} className="px-5 py-2.5 wrap-anywhere">
+                  <span className="font-bold">{title}</span>
+                  {labels.length > 0 && <span className="text-muted"> · {labels.join(", ")}</span>}
+                </li>
+              );
+            })}
+          </ul>
+          <Link to="edit" className={buttonStyle("secondary", "mt-5")}>
+            <Icon name="edit" />
+            {m.change_link()}
+          </Link>
+        </section>
+
+        <div className="divide-y divide-line rounded-md bg-surface shadow-sheet">
+          {!ended && <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />}
+          <TurnOff share={share} />
+        </div>
       </div>
     </Screen>
   );
@@ -166,7 +164,8 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
       await navigator.share({ title: m.share_title(), url });
     } catch (error) {
       // Closing the menu without choosing an app also ends up here.
-      if (!(error instanceof DOMException && error.name === "AbortError")) onStatus(m.share_failed());
+      if (!(error instanceof DOMException && error.name === "AbortError"))
+        onStatus(m.share_failed());
     }
   }
   return (

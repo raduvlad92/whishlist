@@ -72,24 +72,27 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
   const change = (changed: Partial<WishFields>) => setFields({ ...fields, ...changed });
 
   const { wish: input, errors } = readFields(fields);
-  const { form: element, submit, showErrors, dismissConflict, ...status } = useForm(
-    input !== null,
-    async () => {
-      if (!input) return;
-      let saved: string;
-      if (wish) {
-        // Saving again after being told about a conflict means "use mine".
-        const base = status.conflict ? wish.revision : revision;
-        await update({ wishId: wish.id, revision: base, wish: input });
-        saved = wish.id;
-      } else {
-        saved = await add({ listId: list.id, wish: input });
-        forgetView(list.id);
-      }
-      kept.forget();
-      void navigate(`/lists/${list.id}`, { state: { saved } });
-    },
-  );
+  const {
+    form: element,
+    submit,
+    showErrors,
+    dismissConflict,
+    ...status
+  } = useForm(input !== null, async () => {
+    if (!input) return;
+    let saved: string;
+    if (wish) {
+      // Saving again after being told about a conflict means "use mine".
+      const base = status.conflict ? wish.revision : revision;
+      await update({ wishId: wish.id, revision: base, wish: input });
+      saved = wish.id;
+    } else {
+      saved = await add({ listId: list.id, wish: input });
+      forgetView(list.id);
+    }
+    kept.forget();
+    void navigate(`/lists/${list.id}`, { state: { saved } });
+  });
   const reload = () => {
     kept.restart();
     dismissConflict();
@@ -198,7 +201,10 @@ function Showing({ wish, links }: { wish: OwnWish; links: OwnLink[] }) {
   const states = { none: m.shown_none(), part: m.shown_part(), all: m.shown_all() };
   const actions = { none: m.show(), part: m.show_whole(), all: m.hide() };
   return (
-    <section aria-labelledby="shown-in" className="rounded-md bg-surface px-4 pt-3 pb-1 shadow-sheet">
+    <section
+      aria-labelledby="shown-in"
+      className="rounded-md bg-surface px-4 pt-3 pb-1 shadow-sheet"
+    >
       <h2 id="shown-in" className="text-lg font-extrabold">
         {m.shown_in_title()}
       </h2>

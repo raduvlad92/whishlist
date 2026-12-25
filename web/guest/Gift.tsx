@@ -15,7 +15,14 @@ type Props = {
 };
 
 /** A chosen gift on its own, without the idea it came from. */
-export function Gift({ receipt, showList = false, disabled, onChanged, onOutdated, announce }: Props) {
+export function Gift({
+  receipt,
+  showList = false,
+  disabled,
+  onChanged,
+  onOutdated,
+  announce,
+}: Props) {
   const [answers, setAnswers] = useState(0);
   return (
     <Card

@@ -6,7 +6,6 @@ import {
   createLink,
   expectAccessible,
   heading,
-  ideaRow,
   openAddress,
   openLeosList,
   openPreview,
@@ -97,9 +96,13 @@ test("a link has a language, unless whoever opens it chose one", async ({ page, 
   await speaks(guest, "it");
   await guest.goBack();
   await picker(guest).selectOption("Deutsch");
-  await expect(guest.getByRole("button", { name: "Das schenke ich: One space puzzle" })).toBeVisible();
+  await expect(
+    guest.getByRole("button", { name: "Das schenke ich: One space puzzle" }),
+  ).toBeVisible();
   await guest.reload();
-  await expect(guest.getByRole("button", { name: "Das schenke ich: One space puzzle" })).toBeVisible();
+  await expect(
+    guest.getByRole("button", { name: "Das schenke ich: One space puzzle" }),
+  ).toBeVisible();
 });
 
 test("a link without a language takes that of the browser", async ({ page, browser }) => {
@@ -107,10 +110,14 @@ test("a link without a language takes that of the browser", async ({ page, brows
   const address = await createLink(page, "Neighbours", ["Moon"]);
   const guest = await visitor(browser, "de-AT");
   await guest.goto(address);
-  await expect(guest.getByRole("button", { name: "Das schenke ich: One space puzzle" })).toBeVisible();
+  await expect(
+    guest.getByRole("button", { name: "Das schenke ich: One space puzzle" }),
+  ).toBeVisible();
   const other = await visitor(browser, "fr-FR");
   await other.goto(address);
-  await expect(other.getByRole("button", { name: "I’ll get this: One space puzzle" })).toBeVisible();
+  await expect(
+    other.getByRole("button", { name: "I’ll get this: One space puzzle" }),
+  ).toBeVisible();
 });
 
 for (const locale of ["de-DE", "it-IT", "ro-RO"]) {

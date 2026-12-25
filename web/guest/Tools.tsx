@@ -60,7 +60,9 @@ export function Tools({ view, arranged, isGiver, onlyFree, count, ...props }: Pr
               key={budget.amountMinor}
               label={m.up_to({ amount: amountOf(budget) })}
               isOn={isChosen(budget)}
-              onChange={(isOn) => change({ upTo: isOn ? amountText(budget, regionalLocale()) : "" })}
+              onChange={(isOn) =>
+                change({ upTo: isOn ? amountText(budget, regionalLocale()) : "" })
+              }
             >
               {amountOf(budget)}
             </Toggle>

@@ -1,6 +1,6 @@
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 import type { api } from "../../convex/_generated/api.js";
 import type { Sort } from "../../shared/browse.ts";
 import { publicKind } from "../../shared/kinds.ts";
@@ -17,12 +17,13 @@ import { Finder } from "./Finder.tsx";
 import { type OwnLink, shownPart } from "./Links.tsx";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
+import { useNews } from "./Screen.tsx";
 import { useView } from "./views.ts";
 
 const SORTS: Sort[] = ["list", "wanted", "newest", "price"];
 
 /** What the page for a single idea says when it leads back here. */
-export type FromIdea = { saved?: string; removed?: string } | null;
+export type FromIdea = { saved: string; removed: string };
 
 type Props = {
   /** A closed list can still be read, but offers nothing to change. */
@@ -34,13 +35,13 @@ type Props = {
 
 /** The ideas on a list. Each one opens on a page of its own, where everything can be changed. */
 export function Ideas({ list, batches, links }: Props) {
-  const from = useLocation().state as FromIdea;
+  const { saved, removed } = useNews<FromIdea>();
   const [announcement, setAnnouncement] = useState("");
   // After the page appeared, because screen readers only notice changes to a region they know.
   useEffect(() => {
-    if (from?.removed) setAnnouncement(m.removed({ title: from.removed }));
-    else if (from?.saved) setAnnouncement(m.saved());
-  }, [from]);
+    if (removed) setAnnouncement(m.removed({ title: removed }));
+    else if (saved) setAnnouncement(m.saved());
+  }, [saved, removed]);
   const [view, change] = useView(list.id, wholeList);
   const { wishes } = list;
   const canChange = isOpen(list);
@@ -51,7 +52,7 @@ export function Ideas({ list, batches, links }: Props) {
       <h2 id="ideas" className="text-2xl font-extrabold">
         {m.ideas()}
       </h2>
-      <p role="status" className={from?.removed ? "mt-1 font-medium" : "sr-only"}>
+      <p role="status" className={removed ? "mt-1 font-medium" : "sr-only"}>
         {announcement}
       </p>
       {canChange && (
@@ -93,7 +94,7 @@ export function Ideas({ list, batches, links }: Props) {
               key={wish.id}
               wish={wish}
               isHidden={!shown.has(wish)}
-              isSaved={from?.saved === wish.id}
+              isSaved={saved === wish.id}
               isPrivate={
                 links.length > 0 && links.every((link) => shownPart(link, wish) === "none")
               }
@@ -152,7 +153,7 @@ function Row({ wish, isHidden, isSaved, isPrivate }: RowProps) {
       className={`relative flex min-h-16 items-center gap-3 px-4 py-2.5 hover:bg-tint ${isSaved ? "bg-tint" : ""}`}
     >
       <div className="min-w-0 flex-1">
-        <h3 className="text-lg leading-snug font-bold wrap-anywhere">
+        <h3 className="text-lg leading-snug font-bold long-words">
           <Link ref={link} to={`wishes/${wish.id}`} className="after:absolute after:inset-0">
             {title}
           </Link>

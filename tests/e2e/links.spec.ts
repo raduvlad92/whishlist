@@ -11,7 +11,6 @@ import {
   openAddress,
   openLeosList,
   openPreview,
-  publishLink,
   returnToTab,
   saveLink,
   shop,

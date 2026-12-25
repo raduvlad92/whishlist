@@ -47,7 +47,9 @@ const NINE = [
   { profileName: "Leo", title: "Rain boots" },
 ];
 
-test("an idea for someone without an account can be saved, bought and deleted", async ({ page }) => {
+test("an idea for someone without an account can be saved, bought and deleted", async ({
+  page,
+}) => {
   await page.goto("/private");
   await signIn(page, someone());
   await expect(page.getByText("Nothing saved yet.")).toBeVisible();
@@ -69,10 +71,12 @@ test("an idea for someone without an account can be saved, bought and deleted", 
   // The next one is for the same person, and starts as nothing but a link.
   await link(page, "Save an idea").click();
   await page.getByLabel("Who is it for?").selectOption("Anna");
-  await page.getByLabel("Shop link").fill("https://jeweller.example.com/silver-ring?utm_source=chat");
+  await page
+    .getByLabel("Shop link")
+    .fill("https://jeweller.example.com/silver-ring?utm_source=chat");
   await button(page, "Save").click();
   await expect(names(page)).toHaveText(["Silver ring", "Likes the sea"]);
-  await page.getByRole("link", { name: "Edit Silver ring" }).click();
+  await link(page, "Silver ring").click();
   await page.getByLabel("Details").fill("Size 54");
   await page.getByLabel("Price or budget").fill("80,50");
   await page.getByLabel("Currency").selectOption("EUR");
@@ -128,7 +132,7 @@ test("someone new can be added next to the people already known", async ({ page 
   await button(page, "Save").click();
   await expect(card(page, "Garden shears")).toContainText("For Grandpa Ion");
 
-  await page.getByRole("link", { name: "Edit Garden shears" }).click();
+  await link(page, "Garden shears").click();
   await expect(who.locator("option:checked")).toHaveText("Grandpa Ion");
 });
 
@@ -254,7 +258,12 @@ test("copying needs a list, and asks which one if there are several", async ({ p
 
   const client = await ownerClient(name);
   for (const title of ["Birthday", "Christmas"]) {
-    const fields = { profileName: "Mia", currency: "EUR", occasionDate: null, theme: "calm" } as const;
+    const fields = {
+      profileName: "Mia",
+      currency: "EUR",
+      occasionDate: null,
+      theme: "calm",
+    } as const;
     const list = { title, ...fields };
     await client.mutation(api.owner.lists.create, { draftKey: title, list, wishes: [] });
   }

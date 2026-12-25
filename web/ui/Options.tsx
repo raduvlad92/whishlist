@@ -30,7 +30,13 @@ export function Options({ kind, options, action, onVisit }: Props) {
       <div className="mt-auto flex flex-wrap items-end gap-x-4 gap-y-2 pt-3">
         <div className="flex-1 basis-20">
           {price && <PriceTag>{price}</PriceTag>}
-          <Shops kind={kind} offers={only.offers} onVisit={onVisit} className="-mb-1" />
+          <Shops
+            kind={kind}
+            offers={only.offers}
+            price={only.price}
+            onVisit={onVisit}
+            className="-mb-1"
+          />
         </div>
         {button && <div className="ml-auto">{button}</div>}
       </div>
@@ -46,7 +52,7 @@ export function Options({ kind, options, action, onVisit }: Props) {
               {option.label && <p className="font-bold wrap-anywhere">{option.label}</p>}
               <div className="flex flex-wrap items-center gap-x-3">
                 {price && <p className="font-medium">{price}</p>}
-                <Shops kind={kind} offers={option.offers} onVisit={onVisit} />
+                <Shops kind={kind} offers={option.offers} price={option.price} onVisit={onVisit} />
               </div>
             </div>
             {action?.(option, "choice")}

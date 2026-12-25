@@ -84,11 +84,19 @@ export function PastedRow({ row, batchId, list }: Props) {
         <>
           <div className="flex flex-wrap items-center gap-x-2">
             {link && (
-              <ShopLink href={link} className={buttonStyle("quiet", "-ml-2 gap-1 text-left font-semibold underline wrap-anywhere")}>
+              <ShopLink
+                href={link}
+                className={buttonStyle(
+                  "quiet",
+                  "-ml-2 gap-1 text-left font-semibold underline wrap-anywhere",
+                )}
+              >
                 {m.view_shop({ shop: shopHost(link) })}
               </ShopLink>
             )}
-            {row.price && <span className="text-muted">{formatPrice(row.price, regionalLocale())}</span>}
+            {row.price && (
+              <span className="text-muted">{formatPrice(row.price, regionalLocale())}</span>
+            )}
           </div>
           {status === "bad_link" && row.title && <p className="wrap-anywhere">{row.url}</p>}
           {note && <p className="font-medium">{note}</p>}

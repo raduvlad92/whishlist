@@ -54,8 +54,7 @@ test("ideas can be put in order with the keyboard alone", async ({ page }) => {
 test("an idea can be dragged further than the screen shows", async ({ page }) => {
   // As on a slow phone. The page has to scroll by time, not by how many frames were drawn.
   await page.addInitScript(() => {
-    window.requestAnimationFrame = (draw) =>
-      window.setTimeout(() => draw(performance.now()), 100);
+    window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 100);
   });
   const more = Array.from({ length: 24 }, (_, i) => `Idea ${i + 1}`);
   await openLeosList(page, more);

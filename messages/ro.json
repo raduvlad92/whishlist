@@ -406,7 +406,7 @@
   "remove_option": "Scoate varianta {number}",
   "price_in": "Preț în {currency}",
   "budget_in": "Buget în {currency}",
-  "price_hint": "De exemplu 12,50.",
+  "price_hint": "Opțional, ex. 12,50.",
   "add_shop": "Adaugă linkul unui magazin",
   "shop_link": "Linkul magazinului {number}",
   "shop_link_hint": "Copiază-l de pe pagina magazinului.",

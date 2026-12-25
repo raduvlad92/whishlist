@@ -56,11 +56,17 @@ export function LinkPreview({ list, fields, shown }: Props) {
       <Cover title={list.title} greeting={greeting.trim()} level={2} />
       <div className="p-4">
         {shown.length === 0 && <p className="text-muted">{m.preview_empty()}</p>}
-        <PriceSource wishes={shown} />
-        <div className="mt-3 grid gap-4">
+        <div className="grid gap-4">
           {shown.map((wish) => (
-            <IdeaPreview key={wish.id} idea={{ ...wish, kind: publicKind(wish.kind) }} role={role} />
+            <IdeaPreview
+              key={wish.id}
+              idea={{ ...wish, kind: publicKind(wish.kind) }}
+              role={role}
+            />
           ))}
+        </div>
+        <div className="mt-5 empty:hidden">
+          <PriceSource wishes={shown} />
         </div>
         {expiresAt !== null && <p className="mt-5">{worksUntil(expiresAt)}</p>}
         {language && <p className="mt-2">{languageOf(language)}</p>}

@@ -32,7 +32,7 @@ export function Cover({ title, greeting, level = 1, headingRef, className = "", 
           <Heading
             ref={headingRef}
             tabIndex={headingRef ? -1 : undefined}
-            className={`font-extrabold wrap-anywhere hyphens-auto [hyphenate-limit-chars:12_4_4] ${titleSize(title)}`}
+            className={`font-extrabold long-words ${titleSize(title)}`}
           >
             {title}
           </Heading>

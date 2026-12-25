@@ -91,6 +91,12 @@ test("ideas can be added, edited and removed", async ({ page }) => {
   await expect(row.getByRole("link")).toBeFocused();
   await expectAccessible(page);
 
+  // Coming back later, that is no news any more.
+  await openIdea(page, "One space puzzle");
+  await page.goBack();
+  await expect(row).toBeVisible();
+  await expect(row).not.toContainText("Saved");
+
   await openIdea(page, "A football");
   await page.getByRole("radio", { name: "Any one of these" }).check();
   await page.getByLabel("Option 1", { exact: true }).last().fill("Red");
