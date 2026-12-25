@@ -7,6 +7,7 @@ import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
+import { MostWanted } from "../ui/MostWanted.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
 import { formatDate } from "./dates.ts";
@@ -68,6 +69,11 @@ export function ListPage() {
           {m.unfinished_paste({ count: waiting })}
         </Link>
       ))}
+      {wishes.length > 1 && (
+        <Link to="order" className={buttonStyle("quiet", "mt-2 -ml-2")}>
+          {m.change_order()}
+        </Link>
+      )}
       {wishes.length === 0 && <p className="mt-4 text-muted">{m.no_ideas()}</p>}
       <ul className="mt-4 grid gap-3">
         {wishes.map((wish) => (
@@ -120,9 +126,15 @@ function Wish({ wish, onRemoved }: { wish: OwnWish; onRemoved: () => void }) {
       <h3 id={headingId} className="font-display text-lg font-semibold text-balance">
         {wish.title}
       </h3>
+      {wish.mostWanted && <MostWanted />}
       {wish.note && <p className="mt-1 whitespace-pre-line text-muted">{wish.note}</p>}
       {wish.kind === "any_one" && <p className="mt-2 text-sm font-semibold">{m.any_one()}</p>}
       {options.length > 0 && <ul className="mt-1">{options}</ul>}
+      {wish.tags.length > 0 && (
+        <p className="mt-2 text-sm text-muted">
+          {m.tagged()} {wish.tags.join(", ")}
+        </p>
+      )}
       {problem && <Notice>{problem}</Notice>}
       {asking ? (
         <Question

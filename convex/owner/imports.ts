@@ -171,8 +171,14 @@ export const add = mutation({
     );
     if (ideas.length + ready.length > LIMITS.wishesPerList) throw refuse("limit");
     for (const row of ready) {
-      const options = [asOption(row, "")];
-      const wish = check(wishInput, { kind: "exact", title: row.title, note: null, options });
+      const wish = check(wishInput, {
+        kind: "exact",
+        title: row.title,
+        note: null,
+        mostWanted: false,
+        tags: [],
+        options: [asOption(row, "")],
+      });
       await ctx.db.patch("batchRows", row._id, { wishId: await insertWish(ctx, list._id, wish) });
     }
     await updateDone(ctx, batch._id);
@@ -218,8 +224,8 @@ export const join = mutation({
       ? { kind: wish.kind, options: withShop(current, args.optionId, row) }
       : { kind: "any_one", options: withOption(current, wish, row) };
     if (joined.kind !== wish.kind && (await isShared(ctx, wish._id))) throw refuse("kind_locked");
-    const { title, note } = wish;
-    const { options, ...fields } = check(wishInput, { title, note, ...joined });
+    const { title, note, mostWanted, tags } = wish;
+    const { options, ...fields } = check(wishInput, { title, note, mostWanted, tags, ...joined });
     await ctx.db.patch("wishes", wish._id, { ...fields, revision: wish.revision + 1 });
     await saveOptions(ctx, wish._id, options);
     await ctx.db.patch("batchRows", row._id, { wishId: wish._id, skipped: false });

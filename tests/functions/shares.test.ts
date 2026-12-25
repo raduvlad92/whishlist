@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api.js";
 import { randomSecret } from "../../shared/crypto.ts";
 import { selectedWishes, type Selection } from "../../shared/selection.ts";
 import { LIMITS } from "../../shared/wishes.ts";
-import { party, plain, refused, withOwners } from "./owners.ts";
+import { party, plain, refused, simpleWish, withOwners } from "./owners.ts";
 
 type NewShare = FunctionArgs<typeof api.owner.shares.publish>;
 
@@ -57,7 +57,7 @@ test("a published link shows exactly what the preview showed", async () => {
   const { wishes, title, greeting } = await guest.see();
   expect({ title, greeting }).toEqual({ title: "Leo's birthday", greeting: null });
   expect(wishes).toHaveLength(1);
-  const { kind: _kind, revision: _revision, kindLocked: _locked, ...shown } = preview[0]!;
+  const { kind: _kind, revision: _revision, kindLocked: _locked, tags: _tags, ...shown } = preview[0]!;
   expect(wishes[0]).toMatchObject(shown);
   expect(await owner.query(api.owner.shares.get, { shareId })).toMatchObject({
     label: "Neighbours",
@@ -104,8 +104,7 @@ test("nothing is published that the organiser has not just seen", async () => {
   const moon = await pick("Moon");
   const seen = await approve(moon);
   const puzzle = seen.wishes[0]!;
-  const football = { kind: "exact" as const, title: "A football", note: null };
-  await owner.mutation(api.owner.wishes.add, { listId, wish: { ...football, options: [plain] } });
+  await owner.mutation(api.owner.wishes.add, { listId, wish: simpleWish("A football") });
   const otherOption = (await list()).wishes[1]!.options[0]!.id;
 
   const invalid = [

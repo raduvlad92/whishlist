@@ -249,8 +249,8 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
         <h2 className="text-3xl font-bold text-balance">{list.title}</h2>
         <PriceSource wishes={shown} />
         <div className="mt-6 grid gap-4">
-          {shown.map(({ id, title, note, options }) => (
-            <Card key={id} title={title} note={note} level={3}>
+          {shown.map(({ id, title, note, mostWanted, options }) => (
+            <Card key={id} title={title} note={note} mostWanted={mostWanted} level={3}>
               <Options
                 options={options}
                 // Always as if nothing had been chosen, because the real state would spoil it.

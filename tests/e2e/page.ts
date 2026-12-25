@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 import { randomSecret } from "../../shared/crypto.ts";
 import { seedLeo } from "../backend.ts";
-import type { Link } from "../fixtures/leo.ts";
+import { leo, type Link, simpleWish } from "../fixtures/leo.ts";
 
 /** No accessibility violations, and nothing that scrolls sideways. */
 export async function expectAccessible(page: Page) {
@@ -55,9 +55,9 @@ export async function startList(page: Page) {
   await page.getByLabel("First ideas (optional)").fill("LEGO fire station\n\n  A football ");
 }
 
-/** Leo's list, opened by its organiser. */
-export async function openLeosList(page: Page) {
-  const seeded = await seedLeo();
+/** Leo's list, opened by its organiser. It may have more ideas after the puzzle. */
+export async function openLeosList(page: Page, more: string[] = []) {
+  const seeded = await seedLeo({ wishes: [...leo.wishes, ...more.map(simpleWish)] });
   await page.goto(`/lists/${seeded.listId}`);
   await signIn(page, seeded.owner);
   await expect(heading(page, "Leo's birthday")).toBeVisible();

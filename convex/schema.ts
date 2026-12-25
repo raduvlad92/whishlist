@@ -35,6 +35,9 @@ export default defineSchema({
     kind: v.union(v.literal("exact"), v.literal("any_one")),
     title: v.string(),
     note: v.union(v.string(), v.null()),
+    mostWanted: v.boolean(),
+    /** Only for the organiser. No link may ever show them. */
+    tags: v.array(v.string()),
     state: v.union(v.literal("listed"), v.literal("withdrawn")),
     order: v.number(),
     revision: v.number(),

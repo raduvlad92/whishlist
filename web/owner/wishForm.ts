@@ -1,6 +1,7 @@
 import { amountText, type Currency, parseAmount, type Price } from "../../shared/money.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
-import { type WishInput, wishInput } from "../../shared/wishes.ts";
+import { readTags } from "../../shared/tags.ts";
+import { LIMITS, type WishInput, wishInput } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import type { OwnWish } from "./ListPage.tsx";
 
@@ -17,6 +18,9 @@ export type WishFields = {
   kind: OwnWish["kind"];
   title: string;
   note: string;
+  mostWanted: boolean;
+  /** With commas between them. */
+  tags: string;
   currency: Currency;
   options: OptionRow[];
 };
@@ -33,8 +37,15 @@ const savedRow = ({ id, price }: { id: string; price: Price | null }): Row => ({
 
 export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFields {
   if (!wish) {
-    const options = [emptyOption()];
-    return { kind: "exact", title: "", note: "", currency: listCurrency, options };
+    return {
+      kind: "exact",
+      title: "",
+      note: "",
+      mostWanted: false,
+      tags: "",
+      currency: listCurrency,
+      options: [emptyOption()],
+    };
   }
   // One currency for the whole idea, because that is all the form offers.
   const prices = wish.options.flatMap(({ price, offers }) => [
@@ -45,6 +56,8 @@ export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFiel
     kind: wish.kind,
     title: wish.title,
     note: wish.note ?? "",
+    mostWanted: wish.mostWanted,
+    tags: wish.tags.join(", "),
     currency: prices.find((price) => price !== null)?.currency ?? listCurrency,
     options: wish.options.map((option) => ({
       ...savedRow(option),
@@ -70,14 +83,20 @@ export type OptionErrors = {
   amount: Problem;
   offers: Record<string, { url: Problem; amount: Problem }>;
 };
-export type WishErrors = { title: Problem; options: Record<string, OptionErrors> };
+export type WishErrors = {
+  title: Problem;
+  options: Record<string, OptionErrors>;
+  tags: Problem;
+};
 
 /** What the form says, ready to save, or what still has to be fixed. */
 export function readFields(fields: WishFields): { wish: WishInput | null; errors: WishErrors } {
-  const { kind, title, note, currency } = fields;
+  const { kind, title, note, mostWanted, currency } = fields;
+  const tags = readTags(fields.tags);
   const rows = rowsOf(fields).map((row) => ({ ...row, offers: row.offers.filter(isFilled) }));
   const errors: WishErrors = {
     title: title.trim() ? undefined : m.idea_title_missing(),
+    tags: tagsProblem(tags),
     options: Object.fromEntries(
       rows.map(({ key, label, amount, offers }) => [
         key,
@@ -109,7 +128,7 @@ export function readFields(fields: WishFields): { wish: WishInput | null; errors
     price: priceOf(amount),
     offers: offers.map((offer) => ({ id: offer.id, url: offer.url, price: priceOf(offer.amount) })),
   }));
-  return { wish: wishInput.parse({ kind, title, note, options }), errors };
+  return { wish: wishInput.parse({ kind, title, note, mostWanted, tags, options }), errors };
 }
 
 /** A row that was added and left alone does not count. */
@@ -126,8 +145,15 @@ function linkProblem(url: string, earlier: OfferRow[]): Problem {
   return repeated ? m.shop_link_repeated() : undefined;
 }
 
-const hasProblem = ({ title, options }: WishErrors) =>
+function tagsProblem(tags: string[]): Problem {
+  if (tags.length > LIMITS.tagsPerWish) return m.too_many_tags({ count: LIMITS.tagsPerWish });
+  const long = tags.some((tag) => tag.length > LIMITS.tagLength);
+  return long ? m.tag_too_long({ count: LIMITS.tagLength }) : undefined;
+}
+
+const hasProblem = ({ title, tags, options }: WishErrors) =>
   title !== undefined ||
+  tags !== undefined ||
   Object.values(options).some(
     ({ label, amount, offers }) =>
       label || amount || Object.values(offers).some((offer) => offer.url || offer.amount),

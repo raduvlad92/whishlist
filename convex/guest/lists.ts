@@ -41,8 +41,13 @@ async function marker(ctx: QueryCtx, share: Doc<"shares">): Promise<string> {
   return row.value;
 }
 
+/** The only parts of a wish that leave through a link. */
+const published = ({ _id, title, note, mostWanted }: Doc<"wishes">) => {
+  return { id: _id, title, note, mostWanted };
+};
+
 function forRecipient({ wish, options }: VisibleWish): RecipientWish {
-  return { id: wish._id, title: wish.title, note: wish.note, options };
+  return { ...published(wish), options };
 }
 
 async function forGuest(
@@ -51,7 +56,7 @@ async function forGuest(
   { wish, view, options }: VisibleWish,
   now: number,
 ): Promise<GuestWish> {
-  const base = { id: wish._id, view, title: wish.title, note: wish.note, options };
+  const base = { ...published(wish), view, options };
   const slot = await getSlot(ctx, wish._id);
   if (!slot.commitmentId) return { ...base, status: "available" };
   const receipt = await openReceipt(ctx, session, slot.commitmentId, now);

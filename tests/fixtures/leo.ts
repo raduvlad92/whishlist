@@ -16,6 +16,8 @@ export const leo = {
       kind: "any_one" as const,
       title: "One space puzzle",
       note: "Any of these would make his day.",
+      mostWanted: true,
+      tags: ["Maybe from Grandma"],
       options: [
         {
           label: "Moon",
@@ -55,6 +57,16 @@ export const leo = {
     },
   },
 };
+
+/** An idea that is only a title. */
+export const simpleWish = (title: string) => ({
+  kind: "exact" as const,
+  title,
+  note: null,
+  mostWanted: false,
+  tags: [],
+  options: [{ label: "", price: null, offers: [] }],
+});
 
 export type Link = { publicId: string; secret: string };
 

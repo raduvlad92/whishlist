@@ -1,8 +1,10 @@
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { MostWanted } from "./MostWanted.tsx";
 
 type Props = {
   title: string;
   note?: string | null;
+  mostWanted?: boolean;
   /** Goes up after each answer from the server, which moves focus to the title. */
   answers?: number;
   level?: 2 | 3;
@@ -13,7 +15,7 @@ type Props = {
  * One gift. The button someone pressed is often gone once the answer arrives, and without a new
  * place for focus, keyboard and screen reader users would be thrown back to the top of the page.
  */
-export function Card({ title, note, answers = 0, level = 2, children }: Props) {
+export function Card({ title, note, mostWanted, answers = 0, level = 2, children }: Props) {
   const headingId = useId();
   const Heading = `h${level}` as const;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -31,6 +33,7 @@ export function Card({ title, note, answers = 0, level = 2, children }: Props) {
       >
         {title}
       </Heading>
+      {mostWanted && <MostWanted />}
       {note && <p className="mt-1 text-muted">{note}</p>}
       {children}
     </article>

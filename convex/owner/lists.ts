@@ -62,6 +62,8 @@ async function describeWish(ctx: QueryCtx, wish: Doc<"wishes">) {
     kind: wish.kind,
     title: wish.title,
     note: wish.note,
+    mostWanted: wish.mostWanted,
+    tags: wish.tags,
     revision: wish.revision,
     /** Its type can no longer change, because guests may have acted on it. */
     kindLocked: await isShared(ctx, wish._id),
@@ -121,7 +123,8 @@ export const create = mutation({
     });
     for (const title of titles) {
       const options = [{ id: null, label: "", price: null, offers: [] }];
-      await insertWish(ctx, listId, { kind: "exact", title, note: null, options });
+      const wish = { kind: "exact" as const, title, note: null, mostWanted: false, tags: [], options };
+      await insertWish(ctx, listId, wish);
     }
     return listId;
   },

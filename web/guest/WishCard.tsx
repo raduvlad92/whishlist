@@ -62,7 +62,7 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
     option.offers.filter(({ id }) => id === leavingFor).map((offer) => ({ option, offer })),
   );
   return (
-    <Card title={wish.title} note={wish.note} answers={answers}>
+    <Card title={wish.title} note={wish.note} mostWanted={wish.mostWanted} answers={answers}>
       {wish.status === "mine" && (
         <Commitment
           receipt={wish.receipt}

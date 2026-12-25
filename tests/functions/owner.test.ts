@@ -1,15 +1,24 @@
 import { expect, test } from "vitest";
 import { api } from "../../convex/_generated/api.js";
 import { LIMITS } from "../../shared/wishes.ts";
-import { type ListFields, type OwnWish, party, plain, refused, withOwners } from "./owners.ts";
+import {
+  editable,
+  type ListFields,
+  type OwnWish,
+  party,
+  plain,
+  refused,
+  simpleWish,
+  withOwners,
+} from "./owners.ts";
 
 const labels = (view: { wishes: { options?: { label: string }[] }[] }) =>
   view.wishes[0]?.options?.map(({ label }) => label);
 
 test("someone else's list looks like one that does not exist", async () => {
   const { t, stranger, listId, puzzle } = await withOwners();
-  const { id: wishId, revision, kind, title, note, options } = await puzzle();
-  const wish = { kind, title, note, options };
+  const { id: wishId, revision, ...rest } = await puzzle();
+  const wish = editable(rest);
 
   expect(await stranger.query(api.owner.lists.get, { listId })).toBeNull();
   expect(await stranger.query(api.owner.lists.get, { listId: "nonsense" })).toBeNull();
@@ -18,6 +27,7 @@ test("someone else's list looks like one that does not exist", async () => {
     () => stranger.mutation(api.owner.lists.update, { listId, revision: 1, list: party }),
     () => stranger.mutation(api.owner.wishes.add, { listId, wish }),
     () => stranger.mutation(api.owner.wishes.update, { wishId, revision, wish }),
+    () => stranger.mutation(api.owner.wishes.move, { wishId, before: null }),
     () => stranger.mutation(api.owner.wishes.withdraw, { wishId, revision }),
   ];
   for (const attempt of attempts) {
@@ -56,12 +66,13 @@ test("input that the form would reject is also rejected here", async () => {
     create({}, [""]),
     editPuzzle(({ options }) => ({ options: options.slice(0, 1) })),
     editPuzzle(({ options }) => ({ options: options.map((option) => ({ ...option, label: "" })) })),
+    editPuzzle(() => ({ tags: ["LEGO", "lego"] })),
+    editPuzzle(() => ({ tags: ["x".repeat(LIMITS.tagLength + 1)] })),
+    editPuzzle(() => ({ tags: Array.from({ length: LIMITS.tagsPerWish + 1 }, (_, i) => `Tag ${i}`) })),
     owner.mutation(api.owner.wishes.add, {
       listId,
       wish: {
-        kind: "exact",
-        title: "Free",
-        note: null,
+        ...simpleWish("Free"),
         options: [{ ...plain, price: { amountMinor: -100, currency: "EUR" } }],
       },
     }),
@@ -85,12 +96,13 @@ test("an account cannot grow past the pilot limits", async () => {
 
 test("an edit based on an older version is refused and changes nothing", async () => {
   const { owner, listId, list, puzzle } = await withOwners();
-  const { id: wishId, revision, kind, title, note, options } = await puzzle();
+  const wish = await puzzle();
+  const { id: wishId, revision, title, options } = wish;
   const save = (name: string) =>
     owner.mutation(api.owner.wishes.update, {
       wishId,
       revision,
-      wish: { kind, title: name, note, options },
+      wish: { ...editable(wish), title: name },
     });
   await save("First tab");
   await expect(save("Second tab")).rejects.toMatchObject(refused("conflict"));
@@ -116,7 +128,7 @@ test("the type of an idea is fixed once it has been shared", async () => {
   await expect(editPuzzle(asExact)).rejects.toMatchObject(refused("kind_locked"));
 
   const option = { ...plain, label: "Red" };
-  const wish = { kind: "exact" as const, title: "A football", note: null, options: [option] };
+  const wish = { ...simpleWish("A football"), options: [option] };
   const wishId = await owner.mutation(api.owner.wishes.add, { listId, wish });
   expect((await list()).wishes[1]).toMatchObject({ kindLocked: false });
   const options = [option, { ...option, label: "Blue" }];

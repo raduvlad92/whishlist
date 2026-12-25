@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { seedLeo } from "../backend.ts";
-import { leo } from "../fixtures/leo.ts";
+import { leo, simpleWish } from "../fixtures/leo.ts";
 import {
   addressOf,
   button,
@@ -215,9 +215,8 @@ test("a guest hears about a removed idea, and the organiser learns nothing", asy
 });
 
 test("an idea without any details can be chosen by its name", async ({ browser }) => {
-  const options = [{ label: "", price: null, offers: [] }];
   const { links } = await seedLeo({
-    wishes: [{ kind: "exact", title: "A football", note: null, options }],
+    wishes: [simpleWish("A football")],
     shares: { ...leo.shares, class: { ...leo.shares.class, optionLabels: [""] } },
   });
   const guest = await openAddress(browser, addressOf(links.class));
