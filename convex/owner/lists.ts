@@ -1,37 +1,67 @@
 import { v } from "convex/values";
-import { firstWishes, LIMITS, listInput } from "../../shared/wishes.ts";
+import { isOpen, type ListState } from "../../shared/lists.ts";
+import { firstWishes, LIMITS, type ListInput, listInput, type WishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
-import { mutation, query, type QueryCtx } from "../_generated/server";
+import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { announceEdit } from "../lib/shares.ts";
 import { currency } from "../lib/validators.ts";
 import { insertWish, isShared, listedWishes, optionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
 import { profileFor, tidyProfiles } from "./profiles.ts";
+import { activeShares, turnOffAll } from "./shares.ts";
 
-/** Lists in use, newest first. Closed and archived lists are left out. */
-async function currentLists(ctx: QueryCtx, account: Doc<"accounts">): Promise<Doc<"lists">[]> {
+/** Lists in any of these states, newest first. */
+async function listsIn(
+  ctx: QueryCtx,
+  account: Doc<"accounts">,
+  states: ListState[],
+): Promise<Doc<"lists">[]> {
   const byState = await Promise.all(
-    (["draft", "active"] as const).map((state) =>
+    states.map((state) =>
       ctx.db
         .query("lists")
         .withIndex("by_account_and_state", (q) => q.eq("accountId", account._id).eq("state", state))
-        .take(LIMITS.lists),
+        .take(LIMITS.allLists),
     ),
   );
   return byState.flat().sort((a, b) => b._creationTime - a._creationTime);
 }
 
+async function describeList(ctx: QueryCtx, list: Doc<"lists">) {
+  const { _id, title, state, occasionDate, closedAt, profileId } = list;
+  const profile = await ctx.db.get("profiles", profileId);
+  const hasLinks = (await activeShares(ctx, _id)).length > 0;
+  return {
+    id: _id,
+    title,
+    profileName: profile!.displayName,
+    state,
+    occasionDate,
+    closedAt,
+    hasLinks,
+  };
+}
+
+/** Everything that is not in the archive, newest first. */
 export const mine = query({
   args: {},
   handler: async (ctx) => {
-    const lists = await currentLists(ctx, await requireAccount(ctx));
-    return Promise.all(
-      lists.map(async ({ _id, title, state, occasionDate, profileId }) => {
-        const profile = await ctx.db.get("profiles", profileId);
-        return { id: _id, title, state, occasionDate, profileName: profile!.displayName };
-      }),
-    );
+    const account = await requireAccount(ctx);
+    const lists = await listsIn(ctx, account, ["draft", "active", "closed"]);
+    const archived = await listsIn(ctx, account, ["archived"]);
+    return {
+      lists: await Promise.all(lists.map((list) => describeList(ctx, list))),
+      hasArchive: archived.length > 0,
+    };
+  },
+});
+
+export const archived = query({
+  args: {},
+  handler: async (ctx) => {
+    const lists = await listsIn(ctx, await requireAccount(ctx), ["archived"]);
+    return Promise.all(lists.map((list) => describeList(ctx, list)));
   },
 });
 
@@ -50,6 +80,7 @@ export const get = query({
       currency: list.currency,
       occasionDate: list.occasionDate,
       state: list.state,
+      closedAt: list.closedAt,
       revision: list.revision,
       wishes: await Promise.all(wishes.map((wish) => describeWish(ctx, wish))),
     };
@@ -80,6 +111,45 @@ const listFields = {
   occasionDate: v.union(v.string(), v.null()),
 };
 
+/** The list that was already made from this draft. The browser may not have heard about it. */
+function savedFrom(
+  ctx: QueryCtx,
+  account: Doc<"accounts">,
+  draftKey: string,
+): Promise<Doc<"lists"> | null> {
+  return ctx.db
+    .query("lists")
+    .withIndex("by_account_and_draft_key", (q) =>
+      q.eq("accountId", account._id).eq("draftKey", draftKey),
+    )
+    .unique();
+}
+
+/** A new list starts as a private draft, whatever it is made from. */
+async function insertList(
+  ctx: MutationCtx,
+  account: Doc<"accounts">,
+  draftKey: string,
+  { profileName, ...fields }: ListInput,
+  wishes: WishInput[],
+): Promise<Id<"lists">> {
+  const lists = await listsIn(ctx, account, ["draft", "active", "closed", "archived"]);
+  if (lists.length >= LIMITS.allLists) throw refuse("limit");
+  if (lists.filter(isOpen).length >= LIMITS.lists) throw refuse("limit");
+  const listId = await ctx.db.insert("lists", {
+    accountId: account._id,
+    profileId: await profileFor(ctx, account, profileName),
+    ...fields,
+    draftKey,
+    state: "draft",
+    closedAt: null,
+    revision: 1,
+  });
+  await tidyProfiles(ctx, account);
+  for (const wish of wishes) await insertWish(ctx, listId, wish);
+  return listId;
+}
+
 /**
  * Saves a draft from someone's browser as a new list. The draft's key makes this safe to repeat:
  * however often it arrives, there is one list.
@@ -88,32 +158,89 @@ export const create = mutation({
   args: { draftKey: v.string(), list: v.object(listFields), wishes: v.array(v.string()) },
   handler: async (ctx, { draftKey, ...input }): Promise<Id<"lists">> => {
     const account = await requireAccount(ctx);
-    const existing = await ctx.db
-      .query("lists")
-      .withIndex("by_account_and_draft_key", (q) =>
-        q.eq("accountId", account._id).eq("draftKey", draftKey),
-      )
-      .unique();
-    if (existing) return existing._id;
-
-    const { profileName, ...fields } = check(listInput, input.list);
-    const titles = check(firstWishes, input.wishes);
-    if ((await currentLists(ctx, account)).length >= LIMITS.lists) throw refuse("limit");
-    const listId = await ctx.db.insert("lists", {
-      accountId: account._id,
-      profileId: await profileFor(ctx, account, profileName),
-      ...fields,
-      draftKey,
-      state: "draft",
-      revision: 1,
-    });
-    await tidyProfiles(ctx, account);
-    for (const title of titles) {
+    const saved = await savedFrom(ctx, account, draftKey);
+    if (saved) return saved._id;
+    const wishes = check(firstWishes, input.wishes).map((title): WishInput => {
       const options = [{ id: null, label: "", price: null, offers: [] }];
-      const wish = { kind: "exact" as const, title, note: null, mostWanted: false, tags: [], options };
-      await insertWish(ctx, listId, wish);
-    }
-    return listId;
+      return { kind: "exact", title, note: null, mostWanted: false, tags: [], options };
+    });
+    return insertList(ctx, account, draftKey, check(listInput, input.list), wishes);
+  },
+});
+
+/**
+ * Starts a new list with ideas from another one, such as last year's. Only what the organiser wrote
+ * comes along. Links, guests and what they chose all belong to the old ideas, and these are new.
+ */
+export const copy = mutation({
+  args: {
+    listId: v.string(),
+    draftKey: v.string(),
+    title: v.string(),
+    occasionDate: v.union(v.string(), v.null()),
+    wishIds: v.array(v.string()),
+  },
+  handler: async (ctx, { listId, draftKey, wishIds, ...input }): Promise<Id<"lists">> => {
+    const account = await requireAccount(ctx);
+    const saved = await savedFrom(ctx, account, draftKey);
+    if (saved) return saved._id;
+    const source = await findOwnList(ctx, listId);
+    if (!source) throw refuse("not_found");
+    const profile = await ctx.db.get("profiles", source.profileId);
+    const { currency } = source;
+    const list = check(listInput, { ...input, currency, profileName: profile!.displayName });
+    const chosen = new Set(wishIds);
+    const wishes = (await listedWishes(ctx, source._id)).filter(({ _id }) => chosen.has(_id));
+    return insertList(
+      ctx,
+      account,
+      draftKey,
+      list,
+      await Promise.all(wishes.map((wish) => contentOf(ctx, wish))),
+    );
+  },
+});
+
+/** What the organiser wrote about an idea, without anything that identifies it. */
+async function contentOf(ctx: QueryCtx, wish: Doc<"wishes">): Promise<WishInput> {
+  const { kind, title, note, mostWanted, tags } = wish;
+  const options = (await optionsOf(ctx, wish._id)).map(({ label, price, offers }) => ({
+    id: null,
+    label,
+    price,
+    offers: offers.map((offer) => ({ id: null, url: offer.url, price: offer.price })),
+  }));
+  return { kind, title, note, mostWanted, tags, options };
+}
+
+/**
+ * Ends a list for everyone at once, for good. It says and does the same whether or not anything was
+ * chosen. Guests can look up their own gifts for a while, see convex/guest/access.ts.
+ */
+export const close = mutation({
+  args: { listId: v.string(), archive: v.boolean() },
+  handler: async (ctx, { listId, archive }): Promise<null> => {
+    const list = await findOwnList(ctx, listId);
+    if (!list) throw refuse("not_found");
+    // Pressing it twice must not give anyone more time.
+    if (!isOpen(list)) return null;
+    const state = archive ? "archived" : "closed";
+    await ctx.db.patch("lists", list._id, { state, closedAt: Date.now() });
+    await turnOffAll(ctx, list._id);
+    return null;
+  },
+});
+
+/** Moves a closed list out of sight, or back. */
+export const setArchived = mutation({
+  args: { listId: v.string(), archived: v.boolean() },
+  handler: async (ctx, { listId, archived }): Promise<null> => {
+    const list = await findOwnList(ctx, listId);
+    if (!list) throw refuse("not_found");
+    // Closing has consequences for guests, so it never happens along the way.
+    if (isOpen(list)) throw refuse("invalid");
+    await ctx.db.patch("lists", list._id, { state: archived ? "archived" : "closed" });
+    return null;
   },
 });
 

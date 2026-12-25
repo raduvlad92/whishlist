@@ -6,6 +6,8 @@ import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { SignInForm, signOut } from "./auth.tsx";
 import { forgetBrowser, recogniseBrowser } from "./browser.ts";
+import { Archive } from "./Archive.tsx";
+import { CopyListPage } from "./CopyListPage.tsx";
 import { CopyPage } from "./CopyPage.tsx";
 import { Home } from "./Home.tsx";
 import { LinkEditor } from "./LinkEditor.tsx";
@@ -13,6 +15,7 @@ import { LinkPage } from "./LinkPage.tsx";
 import { ListPage } from "./ListPage.tsx";
 import { ListSettings } from "./ListSettings.tsx";
 import { Lists } from "./Lists.tsx";
+import { OnlyOpen } from "./OnlyOpen.tsx";
 import { PastePage } from "./PastePage.tsx";
 import { PrivateIdeaPage } from "./PrivateIdeaPage.tsx";
 import { PrivateIdeas } from "./PrivateIdeas.tsx";
@@ -31,16 +34,20 @@ export function App() {
         <Route path="/sign-in" element={<SignIn />} />
         <Route element={<SignedIn />}>
           <Route path="/lists" element={<Lists />} />
+          <Route path="/lists/archive" element={<Archive />} />
           <Route path="/lists/:listId" element={<ListPage />} />
-          <Route path="/lists/:listId/edit" element={<ListSettings />} />
-          <Route path="/lists/:listId/links/new" element={<LinkEditor />} />
-          <Route path="/lists/:listId/links/:shareId" element={<LinkPage />} />
-          <Route path="/lists/:listId/links/:shareId/edit" element={<LinkEditor />} />
-          <Route path="/lists/:listId/order" element={<OrderPage />} />
-          <Route path="/lists/:listId/paste" element={<PastePage />} />
-          <Route path="/lists/:listId/paste/:batchId" element={<ReviewPage />} />
-          <Route path="/lists/:listId/wishes/new" element={<WishPage />} />
-          <Route path="/lists/:listId/wishes/:wishId" element={<WishPage />} />
+          <Route path="/lists/:listId/copy" element={<CopyListPage />} />
+          <Route path="/lists/:listId" element={<OnlyOpen />}>
+            <Route path="edit" element={<ListSettings />} />
+            <Route path="links/new" element={<LinkEditor />} />
+            <Route path="links/:shareId" element={<LinkPage />} />
+            <Route path="links/:shareId/edit" element={<LinkEditor />} />
+            <Route path="order" element={<OrderPage />} />
+            <Route path="paste" element={<PastePage />} />
+            <Route path="paste/:batchId" element={<ReviewPage />} />
+            <Route path="wishes/new" element={<WishPage />} />
+            <Route path="wishes/:wishId" element={<WishPage />} />
+          </Route>
           <Route path="/private" element={<PrivateIdeas />} />
           <Route path="/private/new" element={<PrivateIdeaPage />} />
           <Route path="/private/:ideaId" element={<PrivateIdeaPage />} />

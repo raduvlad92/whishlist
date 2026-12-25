@@ -1,8 +1,8 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { internal } from "../../convex/_generated/api.js";
 import type { Receipt } from "../../shared/contracts.ts";
 import { randomSecret } from "../../shared/crypto.ts";
-import { setup } from "./setup.ts";
+import { DAY, setup } from "./setup.ts";
 
 /** Leo's list after a class parent has reserved Mars. */
 async function withMarsReserved() {
@@ -89,11 +89,18 @@ test("a gift stays manageable after its link is turned off", async () => {
   expect((await view(links.family, grandma))?.wishes[0]).toMatchObject({ status: "available" });
 });
 
-test("closing the list makes receipts read-only", async () => {
-  const { t, listId, parent, receipt, change, mine } = await withMarsReserved();
-  await t.mutation(internal.testing.setListState, { listId, state: "closed" });
+test("closing the list makes receipts read-only, and after 30 days they are gone", async () => {
+  const { parent, receipt, change, mine, closeList } = await withMarsReserved();
+  await closeList();
   expect(await mine(parent)).toEqual([{ ...receipt, readOnly: true }]);
   expect(await change(parent, receipt, "release")).toEqual(conflict("read_only"));
+  vi.advanceTimersByTime(29 * DAY);
+  // Closing it again gives nobody more time.
+  await closeList();
+  expect(await mine(parent)).toHaveLength(1);
+  vi.advanceTimersByTime(2 * DAY);
+  expect(await mine(parent)).toEqual([]);
+  expect(await change(parent, receipt, "release")).toEqual({ outcome: "unavailable" });
 });
 
 test("buying a gift is invisible to everyone else, and Leo never sees any of it", async () => {

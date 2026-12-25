@@ -238,7 +238,7 @@ test("copying needs a list, and asks which one if there are several", async ({ p
   await page.goto("/private");
   await signIn(page, name);
   await link(page, "Copy to a list: Tom must not find out").click();
-  await expect(page.getByText("You haven’t saved a list yet.")).toBeVisible();
+  await expect(page.getByText("You have no open list to copy it to.")).toBeVisible();
   await expect(link(page, "Start a new list")).toBeVisible();
   await expectAccessible(page);
 

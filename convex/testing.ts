@@ -67,6 +67,7 @@ export const seedList = internalMutation({
       occasionDate: null,
       draftKey: newOpaqueValue(),
       state: "active",
+      closedAt: null,
       revision: 1,
     });
     const seeded: { id: Id<"wishes">; rows: Doc<"options">[] }[] = [];
@@ -115,14 +116,6 @@ export const setShare = internalMutation({
       .withIndex("by_public_id", (q) => q.eq("publicId", publicId))
       .unique();
     await ctx.db.patch("shares", share!._id, changes);
-  },
-});
-
-export const setListState = internalMutation({
-  args: { listId: v.id("lists"), state: schema.tables.lists.validator.fields.state },
-  handler: async (ctx, { listId, state }) => {
-    assertNotProduction();
-    await ctx.db.patch("lists", listId, { state });
   },
 });
 

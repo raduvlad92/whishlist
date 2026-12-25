@@ -40,7 +40,8 @@ async function requireActiveShare(ctx: QueryCtx, shareId: string): Promise<Doc<"
   return share;
 }
 
-function activeShares(ctx: QueryCtx, listId: Id<"lists">): Promise<Doc<"shares">[]> {
+/** The links of a list that work. */
+export function activeShares(ctx: QueryCtx, listId: Id<"lists">): Promise<Doc<"shares">[]> {
   return ctx.db
     .query("shares")
     .withIndex("by_list_and_state", (q) => q.eq("listId", listId).eq("state", "active"))
@@ -241,11 +242,20 @@ export const revoke = mutation({
   handler: async (ctx, { shareId }): Promise<null> => {
     const share = await findOwnShare(ctx, shareId);
     if (!share) throw refuse("not_found");
-    await ctx.db.patch("shares", share._id, { state: "revoked" });
-    await deleteCopy(ctx, share._id);
+    await turnOff(ctx, share._id);
     return null;
   },
 });
+
+async function turnOff(ctx: MutationCtx, shareId: Id<"shares">): Promise<void> {
+  await ctx.db.patch("shares", shareId, { state: "revoked" });
+  await deleteCopy(ctx, shareId);
+}
+
+/** For a list that closes. Its links would lead nowhere anyway, so their secrets can go. */
+export async function turnOffAll(ctx: MutationCtx, listId: Id<"lists">): Promise<void> {
+  for (const { _id } of await activeShares(ctx, listId)) await turnOff(ctx, _id);
+}
 
 async function deleteCopy(ctx: MutationCtx, shareId: Id<"shares">): Promise<void> {
   const old = await ctx.db

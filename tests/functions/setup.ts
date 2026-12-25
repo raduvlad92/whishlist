@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, vi } from "vitest";
-import { internal } from "../../convex/_generated/api.js";
+import { api, internal } from "../../convex/_generated/api.js";
 import schema from "../../convex/schema.ts";
 import type { CommitmentAction } from "../../shared/commitments.ts";
 import type { Receipt } from "../../shared/contracts.ts";
@@ -96,6 +96,12 @@ export async function setup() {
   const mine = (sessionDigest: string) =>
     t.query(internal.guest.receipts.mine, { sessionDigest, now: Date.now() });
 
+  /** What the organiser's own button does. */
+  const closeList = () =>
+    t
+      .withIdentity({ tokenIdentifier: "owner" })
+      .mutation(api.owner.lists.close, { listId, archive: false });
+
   /** The tables of the rows that an action updated. Rows it added are not counted. */
   const tablesUpdatedBy = async (action: () => Promise<unknown>) => {
     const everyRow = () =>
@@ -128,6 +134,7 @@ export async function setup() {
     reserve,
     change,
     mine,
+    closeList,
     tablesUpdatedBy,
   };
 }

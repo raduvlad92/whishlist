@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 still has to be put online, which waits for the same accounts. In M2, tickets A1, A6, B1, B3 and B4 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, and keep private ideas for people who have no list or account. Everyone can search, sort and filter the ideas they can see. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 still has to be put online, which waits for the same accounts. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -209,7 +209,7 @@ The two tracks are independent and can run in parallel.
 | B2 | Image upload, processing, private storage, authorised serving, orphan cleanup | IMP-03, T04 |
 | B3 | Ordering by keyboard and drag, tags, priority, search, filters. *Done* | ORG-04 |
 | B4 | Private ideas and the reviewed copy to a list. *Done* | T11 |
-| B5 | Multiple lists, dashboard, archive, copy for next year | ORG-02 |
+| B5 | Multiple lists, dashboard, closing, archive, copy for next year. *Done* | ORG-02, T13 |
 
 **Exit:** a mixed batch of 20 links survives a refresh, accounts for every row and publishes selected entries.
 
@@ -224,7 +224,7 @@ The two tracks are independent and can run in parallel.
 | 5 | Themes and covers | ORG-02 |
 | 6 | German, Italian and Romanian text, dates, plurals, currency precision | SHR-03, T12 |
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details | RSV-02, T08 |
-| 8 | Close, archive, withdraw, 30-day receipts | T13 |
+| 8 | Close, archive, withdraw, 30-day receipts. *Done with B5, except that deleting the data after 30 days comes with ticket 10* | T13 |
 | 9 | Gift coordination reveal, stale flags, void | SHR-02, RSV-01 |
 | 10 | Account export and deletion, retention sweeps, including batches that are finished | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts | §10.2 |
@@ -273,7 +273,7 @@ Two standing checks run in CI on every change:
 | T10 injected failures | M3 | Function, Worker |
 | T11 private idea copy | M2 | Function, payload check, browser |
 | T12 language and currency | M3 | Browser |
-| T13 close, archive, copy | M3 | Function |
+| T13 close, archive, copy | M2 | Function, browser |
 | T14 deletion during import | M3 | Function |
 | T15 accessible controls | M3, axe from M1 | Browser, manual |
 | T16 lost connection | M1 | Browser |
@@ -322,6 +322,9 @@ Resolved as described.
 | Section 9.3 keeps tags with the published parts of a wish, but nothing says whether guests see them | Only the organiser does. A tag like "maybe from Grandma" is a note to oneself. Priority is a single mark, **Most wanted**, and everyone who sees the idea sees it |
 | A private idea's price is private in ORG-04, yet copying takes "selected fields" to a list | Name, details and shop link are ticked at first. The price is offered but not ticked, because it may be a budget. The note, tags, dates and history are never offered, and a note never becomes the name of a copy |
 | Nothing says how many private ideas an organiser may keep, or when a person made for them goes away | 500 per organiser. A person disappears once no list and no private idea is for them, so a misspelt nickname does not use up one of the ten |
+| Closing turns off guest access, but nothing says what happens to the links themselves | They are revoked for good, and the stored copies of their secrets are deleted. A closed list cannot be opened again, so no link could ever come back |
+| Limits name 25 active lists, but not how many closed ones may pile up | 200 lists per organiser in total. Drafts count towards the 25, closed and archived lists do not |
+| Copying "selected wishes" without "private data" leaves tags and the order open | Both come along, because they are part of the organiser's own ideas and stay visible to the organiser only. All ideas are ticked at first. We cannot say which ones were given, because that would spoil the surprise |
 | The guest list endpoint is described with filters and pages | It has neither. A link shows at most 200 ideas, so the page loads all of them, then searches and filters by itself. A search can then never find something the link leaves out |
 | Rate limits are described as if global | Cloudflare's limiter counts per location. Use it for traffic spikes, and enforce exact limits for email and imports in Convex |
 | Resend remembers email keys for only 24 hours | Never automatically resend a message of uncertain delivery after that. Mark it for review |

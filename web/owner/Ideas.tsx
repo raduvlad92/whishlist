@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import type { Sort } from "../../shared/browse.ts";
+import { isOpen } from "../../shared/lists.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -20,6 +21,7 @@ import { useView } from "./views.ts";
 const SORTS: Sort[] = ["list", "wanted", "newest", "price"];
 
 type Props = {
+  /** A closed list can still be read, but offers nothing to change. */
   list: OwnList;
   batches: FunctionReturnType<typeof api.owner.imports.unfinished>;
 };
@@ -30,6 +32,7 @@ export function Ideas({ list, batches }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [view, change] = useView(list.id, wholeList);
   const { wishes } = list;
+  const canChange = isOpen(list);
   const arranged = arrange(wishes, view);
   const { ideas, shown, isFiltered } = arranged;
   return (
@@ -41,26 +44,31 @@ export function Ideas({ list, batches }: Props) {
         <h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
           {m.ideas()}
         </h2>
-        <div className="flex flex-wrap gap-2">
-          <Link to="paste" className={buttonStyle("secondary")}>
-            {m.paste_links()}
-          </Link>
-          <Link to="wishes/new" className={buttonStyle()}>
-            {m.add_idea()}
-          </Link>
-        </div>
+        {canChange && (
+          <div className="flex flex-wrap gap-2">
+            <Link to="paste" className={buttonStyle("secondary")}>
+              {m.paste_links()}
+            </Link>
+            <Link to="wishes/new" className={buttonStyle()}>
+              {m.add_idea()}
+            </Link>
+          </div>
+        )}
       </div>
-      {batches.map(({ id, waiting }) => (
-        <Link key={id} to={`paste/${id}`} className={buttonStyle("quiet", "mt-2 -ml-2")}>
-          {m.unfinished_paste({ count: waiting })}
-        </Link>
-      ))}
-      {wishes.length > 1 && (
+      {canChange &&
+        batches.map(({ id, waiting }) => (
+          <Link key={id} to={`paste/${id}`} className={buttonStyle("quiet", "mt-2 -ml-2")}>
+            {m.unfinished_paste({ count: waiting })}
+          </Link>
+        ))}
+      {canChange && wishes.length > 1 && (
         <Link to="order" className={buttonStyle("quiet", "mt-2 -ml-2")}>
           {m.change_order()}
         </Link>
       )}
-      {wishes.length === 0 && <p className="mt-4 text-muted">{m.no_ideas()}</p>}
+      {wishes.length === 0 && (
+        <p className="mt-4 text-muted">{canChange ? m.no_ideas() : m.no_ideas_left()}</p>
+      )}
       <Finder
         view={view}
         arranged={arranged}
@@ -75,6 +83,7 @@ export function Ideas({ list, batches }: Props) {
           <li key={wish.id} hidden={!shown.has(wish)}>
             <Wish
               wish={wish}
+              canChange={canChange}
               onRemoved={() => {
                 setAnnouncement(m.removed({ title: wish.title }));
                 heading.current?.focus();
@@ -87,7 +96,9 @@ export function Ideas({ list, batches }: Props) {
   );
 }
 
-function Wish({ wish, onRemoved }: { wish: OwnWish; onRemoved: () => void }) {
+type WishProps = { wish: OwnWish; canChange: boolean; onRemoved: () => void };
+
+function Wish({ wish, canChange, onRemoved }: WishProps) {
   const withdraw = useMutation(api.owner.wishes.withdraw);
   const headingId = useId();
   const { asking, opener, ask, close } = useQuestion();
@@ -131,7 +142,7 @@ function Wish({ wish, onRemoved }: { wish: OwnWish; onRemoved: () => void }) {
         </p>
       )}
       {problem && <Notice>{problem}</Notice>}
-      {asking ? (
+      {!canChange ? null : asking ? (
         <Question
           question={m.remove_question()}
           // Always the same words. A different warning for a chosen gift would give it away.
