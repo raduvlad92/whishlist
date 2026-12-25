@@ -8,21 +8,16 @@ import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
-import { arrange, Finder, type View, wholeList } from "../ui/Finder.tsx";
+import { arrange, Finder, wholeList } from "../ui/Finder.tsx";
 import { MostWanted } from "../ui/MostWanted.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
 import { explain, refusalOf } from "./refusals.ts";
 import { Notice } from "./Screen.tsx";
+import { useView } from "./views.ts";
 
 const SORTS: Sort[] = ["list", "wanted", "newest", "price"];
-
-/** What was searched for on each list, until the page is reloaded. Editing an idea returns to it. */
-const views = new Map<string, View>();
-
-/** After adding something, because a filter could hide exactly that. */
-export const showWholeList = (listId: string) => views.delete(listId);
 
 type Props = {
   list: OwnList;
@@ -33,11 +28,7 @@ type Props = {
 export function Ideas({ list, batches }: Props) {
   const [announcement, setAnnouncement] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
-  const [view, setView] = useState(() => views.get(list.id) ?? wholeList);
-  const change = (changed: View) => {
-    views.set(list.id, changed);
-    setView(changed);
-  };
+  const [view, change] = useView(list.id, wholeList);
   const { wishes } = list;
   const arranged = arrange(wishes, view);
   const { ideas, shown, isFiltered } = arranged;

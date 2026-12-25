@@ -31,9 +31,14 @@ export function Lists() {
           </li>
         ))}
       </ul>
-      <Link to="/" className={buttonStyle("primary", "mt-6")}>
-        {m.start_list()}
-      </Link>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Link to="/" className={buttonStyle()}>
+          {m.start_list()}
+        </Link>
+        <Link to="/private" className={buttonStyle("secondary")}>
+          {m.private_ideas()}
+        </Link>
+      </div>
     </Screen>
   );
 }

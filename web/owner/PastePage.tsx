@@ -7,10 +7,10 @@ import { LIMITS, pastedText } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
-import { showWholeList } from "./Ideas.tsx";
 import { Missing, type OwnList } from "./ListPage.tsx";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
+import { forgetView } from "./views.ts";
 
 /** Takes any text with links in it. What is in there gets checked on the next screen. */
 export function PastePage() {
@@ -33,7 +33,7 @@ function PasteForm({ list }: { list: OwnList }) {
   const error = isTooLong ? m.paste_too_long() : found.length === 0 ? m.paste_missing() : undefined;
   const { form, submit, showErrors, saving, problem } = useForm(!error, async () => {
     const batchId = await start({ listId: list.id, draftKey, text });
-    showWholeList(list.id);
+    forgetView(list.id);
     // Going back from there should not lead to a form that was already sent.
     void navigate(`/lists/${list.id}/paste/${batchId}`, { replace: true });
   });

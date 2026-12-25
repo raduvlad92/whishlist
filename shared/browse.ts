@@ -16,6 +16,8 @@ export type Idea = {
   /** Only organisers have these. */
   tags?: string[];
   addedAt?: number;
+  /** Who a private idea is for. */
+  person?: string;
 };
 
 export type Sort = "list" | "wanted" | "newest" | "price";
@@ -37,10 +39,10 @@ const pricesOf = ({ options }: Idea): Price[] =>
     .filter((price) => price !== null);
 
 /** Every word has to appear somewhere, in any order. */
-function hasWords({ title, note, options, tags = [] }: Idea, text: string): boolean {
+function hasWords({ title, note, options, tags = [], person }: Idea, text: string): boolean {
   const labels = options.map(({ label }) => label);
   const shops = options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url)));
-  const content = simplified([title, note, ...labels, ...shops, ...tags].join("\n"));
+  const content = simplified([title, note, person, ...labels, ...shops, ...tags].join("\n"));
   return simplified(text)
     .split(/\s+/)
     .every((word) => content.includes(word));

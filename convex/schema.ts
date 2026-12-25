@@ -7,6 +7,7 @@ export default defineSchema({
     tokenIdentifier: v.string(),
   }).index("by_token", ["tokenIdentifier"]),
 
+  /** People that lists or private ideas are for. A profile goes once nothing is for them any more. */
   profiles: defineTable({
     accountId: v.id("accounts"),
     displayName: v.string(),
@@ -26,7 +27,28 @@ export default defineSchema({
     draftKey: v.string(),
   })
     .index("by_account_and_state", ["accountId", "state"])
-    .index("by_account_and_draft_key", ["accountId", "draftKey"]),
+    .index("by_account_and_draft_key", ["accountId", "draftKey"])
+    .index("by_profile", ["profileId"]),
+
+  /** See `privateIdeaInput`. Nothing that serves guests may read these. */
+  privateIdeas: defineTable({
+    accountId: v.id("accounts"),
+    profileId: v.id("profiles"),
+    title: v.string(),
+    details: v.string(),
+    price: v.union(price, v.null()),
+    url: v.string(),
+    note: v.union(v.string(), v.null()),
+    /** Such as "2027-03-14". */
+    date: v.union(v.string(), v.null()),
+    tags: v.array(v.string()),
+    status: v.union(v.literal("open"), v.literal("bought"), v.literal("dismissed")),
+    /** When it was bought or dismissed. */
+    settledAt: v.union(v.number(), v.null()),
+    revision: v.number(),
+  })
+    .index("by_account", ["accountId"])
+    .index("by_profile", ["profileId"]),
 
   // Nothing a reservation does may write to `lists`, `wishes` or `options`. Owners subscribe to
   // these, so even an unrelated-looking change would tell them that something happened.

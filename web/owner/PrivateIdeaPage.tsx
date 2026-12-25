@@ -1,0 +1,149 @@
+import { useMutation, useQuery } from "convex/react";
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { api } from "../../convex/_generated/api.js";
+import { m } from "../paraglide/messages.js";
+import { AmountField } from "../ui/AmountField.tsx";
+import { Field } from "../ui/Field.tsx";
+import { likelyCurrency } from "./currency.ts";
+import { CurrencyField, FormFooter } from "./FormParts.tsx";
+import { PersonField } from "./PersonField.tsx";
+import {
+  type PrivateFields,
+  privateFieldsOf,
+  type PrivateIdea,
+  readPrivateFields,
+} from "./privateIdea.ts";
+import { MissingPrivateIdea, PRIVATE_IDEAS } from "./PrivateIdeas.tsx";
+import { Loading, Screen } from "./Screen.tsx";
+import { TagsField } from "./TagsField.tsx";
+import { useForm } from "./useForm.ts";
+import { forgetView } from "./views.ts";
+
+/** Saves something for a person, or edits the idea that the address names. */
+export function PrivateIdeaPage() {
+  const { ideaId } = useParams();
+  const saved = useQuery(api.owner.privateIdeas.mine);
+  if (!saved) return <Loading />;
+  const idea = saved.ideas.find(({ id }) => id === ideaId) ?? null;
+  if (ideaId && !idea) return <MissingPrivateIdea />;
+  return <Editor idea={idea} {...saved} />;
+}
+
+type Props = { idea: PrivateIdea | null; ideas: PrivateIdea[]; people: string[] };
+
+function Editor({ idea, ideas, people }: Props) {
+  const navigate = useNavigate();
+  const add = useMutation(api.owner.privateIdeas.add);
+  const update = useMutation(api.owner.privateIdeas.update);
+  const currency = ideas.find(({ price }) => price)?.price?.currency ?? likelyCurrency();
+  const [fields, setFields] = useState(() => privateFieldsOf(idea, currency));
+  const [revision, setRevision] = useState(idea?.revision ?? 0);
+  const change = (changed: Partial<PrivateFields>) => setFields({ ...fields, ...changed });
+
+  const { idea: input, errors } = readPrivateFields(fields);
+  const { form, submit, showErrors, dismissConflict, ...status } = useForm(
+    input !== null,
+    async () => {
+      if (!input) return;
+      if (idea) {
+        // Saving again after being told about a conflict means "use mine".
+        const base = status.conflict ? idea.revision : revision;
+        await update({ ideaId: idea.id, revision: base, idea: input });
+      } else {
+        await add({ idea: input });
+        forgetView(PRIVATE_IDEAS);
+      }
+      void navigate("/private");
+    },
+  );
+  const reload = () => {
+    setFields(privateFieldsOf(idea, currency));
+    setRevision(idea?.revision ?? 0);
+    dismissConflict();
+  };
+  const shown = showErrors ? errors : {};
+
+  return (
+    <Screen title={idea ? m.edit_idea_title() : m.add_private_idea()} intro={m.private_intro()}>
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
+        <PersonField
+          value={fields.profileName}
+          people={people}
+          error={shown.profileName}
+          onChange={(profileName) => change({ profileName })}
+        />
+        <Field label={m.idea_title()} hint={m.private_title_hint()} error={shown.title}>
+          {(control) => (
+            <input
+              {...control}
+              value={fields.title}
+              maxLength={120}
+              autoComplete="off"
+              onChange={(event) => change({ title: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field label={m.shop_link_optional()} error={shown.url}>
+          {(control) => (
+            <input
+              {...control}
+              type="url"
+              value={fields.url}
+              autoComplete="off"
+              onChange={(event) => change({ url: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field label={m.private_note()} hint={m.private_note_hint()}>
+          {(control) => (
+            <textarea
+              {...control}
+              rows={3}
+              maxLength={1000}
+              value={fields.note}
+              onChange={(event) => change({ note: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field label={m.details()} hint={m.details_hint()}>
+          {(control) => (
+            <input
+              {...control}
+              value={fields.details}
+              maxLength={120}
+              autoComplete="off"
+              onChange={(event) => change({ details: event.target.value })}
+            />
+          )}
+        </Field>
+        <div className="grid items-end gap-4 sm:grid-cols-[1fr_9rem]">
+          <AmountField
+            label={m.private_price({ currency: fields.currency })}
+            error={shown.amount}
+            value={fields.amount}
+            onChange={(amount) => change({ amount })}
+          />
+          <CurrencyField value={fields.currency} onChange={(value) => change({ currency: value })} />
+        </div>
+        <Field label={m.occasion_date()}>
+          {(control) => (
+            <input
+              {...control}
+              type="date"
+              value={fields.date}
+              onChange={(event) => change({ date: event.target.value })}
+            />
+          )}
+        </Field>
+        <TagsField
+          value={fields.tags}
+          known={ideas.flatMap(({ tags }) => tags)}
+          error={shown.tags}
+          onChange={(tags) => change({ tags })}
+        />
+        <FormFooter {...status} onReload={reload} back="/private" />
+      </form>
+    </Screen>
+  );
+}

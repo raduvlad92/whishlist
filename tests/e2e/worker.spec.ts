@@ -71,7 +71,7 @@ test("responses carry the expected protections", async ({ request }) => {
 });
 
 test("the organiser app may only talk to Convex", async ({ request }) => {
-  for (const path of ["/", "/sign-in", "/lists", "/lists/anything/edit"]) {
+  for (const path of ["/", "/sign-in", "/lists", "/lists/anything/edit", "/private", "/private/new"]) {
     const page = await request.get(path);
     expect(page.status()).toBe(200);
     const policy = page.headers()["content-security-policy"]!;

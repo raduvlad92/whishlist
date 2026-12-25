@@ -15,6 +15,8 @@ export const LIMITS = {
   linksPerList: 10,
   tagsPerWish: 10,
   tagLength: 30,
+  /** Of all people together, including what was bought or dismissed. */
+  privateIdeas: 500,
   /** Pasted at once. More than that waits for the next round. */
   rowsPerBatch: 30,
   /** Not finished yet. */
@@ -22,6 +24,7 @@ export const LIMITS = {
 };
 
 const line = (max: number) => z.string().trim().min(1).max(max);
+const optionalLine = z.string().trim().max(120);
 
 const priceInput = z.strictObject({
   amountMinor: z.int().positive(),
@@ -48,7 +51,7 @@ const optionInput = z.strictObject({
   /** Null for an option that does not exist yet. */
   id: z.string().nullable(),
   /** What sets this option apart. May be empty when it is the only one. */
-  label: z.string().trim().max(120),
+  label: optionalLine,
   price: priceInput.nullable(),
   offers: z
     .array(offerInput)
@@ -56,21 +59,25 @@ const optionInput = z.strictObject({
     .refine((offers) => new Set(offers.map(({ url }) => url)).size === offers.length),
 });
 
+const note = z
+  .string()
+  .trim()
+  .max(1_000)
+  .transform((text) => text || null)
+  .nullable();
+
+/** The organiser's own way to find ideas again. Nobody else sees them. */
+const tags = z
+  .array(line(LIMITS.tagLength).refine((tag) => !tag.includes(",")))
+  .max(LIMITS.tagsPerWish)
+  .refine((all) => uniqueTags(all).length === all.length);
+
 const wishFields = {
   title: line(120),
-  note: z
-    .string()
-    .trim()
-    .max(1_000)
-    .transform((note) => note || null)
-    .nullable(),
+  note,
   /** Everyone who sees the idea sees this too. */
   mostWanted: z.boolean(),
-  /** The organiser's own way to find ideas again. Nobody else sees them. */
-  tags: z
-    .array(line(LIMITS.tagLength).refine((tag) => !tag.includes(",")))
-    .max(LIMITS.tagsPerWish)
-    .refine((tags) => uniqueTags(tags).length === tags.length),
+  tags,
 };
 
 export const wishInput = z.discriminatedUnion("kind", [
@@ -90,10 +97,12 @@ export const wishInput = z.discriminatedUnion("kind", [
 ]);
 export type WishInput = z.output<typeof wishInput>;
 
+/** A nickname is enough. We never ask for a child's full name. */
+const profileName = line(60);
+
 export const listInput = z.strictObject({
   title: line(120),
-  /** A nickname is enough. We never ask for a child's full name. */
-  profileName: line(60),
+  profileName,
   currency: z.enum(CURRENCIES),
   /** A calendar date without a time, because a birthday is a day and not a moment. */
   occasionDate: z.iso.date().nullable(),
@@ -106,12 +115,31 @@ export const firstWishes = z.array(line(120)).max(30);
 /** Room for thousands of links. More than this is not a list any more. */
 export const pastedText = z.string().max(100_000);
 
+const optionalShopLink = z.union([z.string().trim().length(0), shopLink]);
+
 /** A pasted row after the organiser corrected it. The name and the link may both still be missing. */
 export const pastedRow = z.strictObject({
-  title: z.string().trim().max(120),
-  url: z.union([z.string().trim().length(0), shopLink]),
+  title: optionalLine,
+  url: optionalShopLink,
   price: priceInput.nullable(),
 });
+
+/** Something to remember for a person. Only the organiser ever sees it, so nothing here is public. */
+export const privateIdeaInput = z
+  .strictObject({
+    profileName,
+    title: optionalLine,
+    /** Such as a size. */
+    details: optionalLine,
+    price: priceInput.nullable(),
+    url: optionalShopLink,
+    note,
+    date: z.iso.date().nullable(),
+    tags,
+  })
+  // Any of these is enough to remember it by.
+  .refine(({ title, url, note }) => Boolean(title || url || note));
+export type PrivateIdeaInput = z.output<typeof privateIdeaInput>;
 
 /** The organiser's own name for a link, which nobody else sees. */
 export const linkLabel = line(60);

@@ -2,11 +2,11 @@ import { useConvexAuth, useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../../convex/_generated/api.js";
-import type { Currency } from "../../shared/money.ts";
 import { firstWishes } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
+import { likelyCurrency } from "./currency.ts";
 import {
   discardDraft,
   type Draft,
@@ -150,12 +150,4 @@ export function Home() {
       {problem && <Notice>{problem}</Notice>}
     </Screen>
   );
-}
-
-/** A first guess that the organiser can change in the list's details. */
-function likelyCurrency(): Currency {
-  const language = navigator.language.toLowerCase();
-  if (language.startsWith("ro")) return "RON";
-  if (language === "en-gb") return "GBP";
-  return language === "en-us" ? "USD" : "EUR";
 }

@@ -88,7 +88,7 @@ app.on("GET", ["/g/:publicId", "/my-gifts"], async (c) => {
 });
 
 /** The organiser app. It talks to Convex over a WebSocket, so it needs both kinds of address. */
-app.on("GET", ["/", "/lists", "/lists/*", "/sign-in"], (c) => {
+app.on("GET", ["/", "/lists", "/lists/*", "/private", "/private/*", "/sign-in"], (c) => {
   const convex = [c.env.CONVEX_URL, c.env.CONVEX_URL.replace(/^http/, "ws")];
   return servePage(c, "/", contentSecurityPolicy(convex));
 });

@@ -17,6 +17,17 @@ test.each(files("convex/owner"))("%s stays blind to reservations", (file) => {
   expect(source).not.toMatch(/from "\.\.\/(coordination|guest)\//);
 });
 
+test("nothing but the organiser's own screens knows about private ideas", () => {
+  const places = ["convex", "shared", "web", "worker"].flatMap(files);
+  const aware = places
+    .filter((file) => !/[\\/](_generated|paraglide)[\\/]/.test(file))
+    .filter((file) => /privateIdea/i.test(readFileSync(file, "utf8")))
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => !/^(convex|web)\/owner\//.test(file));
+  // The table itself, and what may be entered.
+  expect(aware.sort()).toEqual(["convex/schema.ts", "shared/wishes.ts"]);
+});
+
 test.each(files("convex/guest"))("%s exposes no public function", (file) => {
   expect(readFileSync(file, "utf8")).not.toMatch(/=\s*(query|mutation|action)\(/);
 });
