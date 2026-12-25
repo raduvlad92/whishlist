@@ -12,10 +12,11 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
+# Together these are `npm run check`. Neither uses secrets, and each starts its own Convex backend.
 jobs:
-  check:
+  code:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -23,12 +24,38 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit firefox
-      # Uses no secrets. The Convex backend runs on this machine.
-      - run: npm run check
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:race
+
+  # On one machine, all devices together take longer than 20 minutes.
+  devices:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: webkit
+            projects: --project=iphone
+          - browser: chromium
+            projects: --project=android --project=small-phone --project=tablet
+          - browser: firefox
+            projects: --project=firefox
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:e2e -- ${{ matrix.projects }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-results
+          name: test-results-${{ matrix.browser }}
           path: test-results
           retention-days: 7
