@@ -34,6 +34,9 @@ export const exchange = (publicId: string, secret: string) =>
 export const getList = (publicId: string) => call<ListView>(`/api/guest/lists/${publicId}`);
 export const getVersion = (publicId: string) =>
   call<{ marker: string }>(`/api/guest/lists/${publicId}/version`);
+/** Confirms that an organiser wants to see their own list the way guests do. */
+export const reveal = (publicId: string) =>
+  call<object>(`/api/guest/lists/${publicId}/reveal`, {});
 export const reserve = (request: ReserveRequest) =>
   call<{ receipt: Receipt }>("/api/guest/reservations", request);
 export const getReceipts = () => call<{ receipts: Receipt[] }>("/api/receipts");

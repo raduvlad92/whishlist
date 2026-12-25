@@ -89,12 +89,14 @@ export async function openLink({ publicId, secret }: Link) {
     secretDigest: await sha256(secret),
     sessionDigest: null,
     freshSessionDigest: sessionDigest,
+    ownerDigest: null,
   });
   if (status !== 200) throw new Error(`Exchange failed with ${status}: ${JSON.stringify(body)}`);
   const session = { publicId, sessionDigest };
+  const reader = { ...session, ownerDigest: null };
   return {
     list: body.list,
-    read: () => callService<ListView>(servicePaths.list, session),
+    read: () => callService<ListView>(servicePaths.list, reader),
     reserve: (wishId: string, optionId: string, view: string, requestKey = randomSecret()) =>
       callService<{ receipt?: Receipt; error?: { code: string } }>(servicePaths.reserve, {
         ...session,

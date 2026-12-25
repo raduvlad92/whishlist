@@ -4,7 +4,7 @@ import type { Price } from "./money.ts";
 
 /** Request shapes are checked by the Worker and again by Convex. */
 
-const digest = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const digest = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const publicId = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 const opaque = z.string().min(1).max(64);
 /** Chosen once per attempt and reused for every retry of it. */
@@ -39,8 +39,15 @@ export const exchangeCall = z.strictObject({
   secretDigest: digest,
   sessionDigest: digest.nullable(),
   freshSessionDigest: digest,
+  ownerDigest: digest.nullable(),
 });
-export const listCall = z.strictObject({ publicId, sessionDigest: digest });
+export const listCall = z.strictObject({
+  publicId,
+  sessionDigest: digest,
+  /** Set if an organiser is signed in to this browser. */
+  ownerDigest: digest.nullable(),
+});
+export const revealCall = z.strictObject({ publicId, ownerDigest: digest });
 export const reserveCall = reserveRequest.extend({ sessionDigest: digest });
 export const receiptsCall = z.strictObject({ sessionDigest: digest });
 export const changeCall = changeRequest.extend({ receiptId: opaque, sessionDigest: digest });
@@ -49,6 +56,7 @@ export const servicePaths = {
   exchange: "/service/guest/exchange",
   list: "/service/guest/list",
   version: "/service/guest/version",
+  reveal: "/service/guest/reveal",
   reserve: "/service/guest/reserve",
   receipts: "/service/guest/receipts",
   change: "/service/guest/change",
@@ -111,6 +119,8 @@ export type ConflictCode =
   | "changed"
   /** The receipt was changed somewhere else, such as in another tab. */
   | "receipt_changed"
+  /** The list's own organiser is asking, and has not agreed to see what is covered. */
+  | "own_list"
   /** The list is closed. */
   | "read_only"
   /** The request key was already used for something else. */

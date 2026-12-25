@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { explain, refusalOf } from "./refusals.ts";
 
 /** What every editing form does around saving. `save` only runs once the form has no errors. */
@@ -10,7 +10,7 @@ export function useForm(valid: boolean, save: () => Promise<void>) {
   const [conflict, setConflict] = useState(false);
 
   // Runs once the messages are on the page, because they mark the fields that need attention.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (attempts > 0) form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
   }, [attempts]);
 

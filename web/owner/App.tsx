@@ -5,6 +5,7 @@ import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { SignInForm, signOut } from "./auth.tsx";
+import { forgetBrowser, recogniseBrowser } from "./browser.ts";
 import { Home } from "./Home.tsx";
 import { LinkEditor } from "./LinkEditor.tsx";
 import { LinkPage } from "./LinkPage.tsx";
@@ -42,6 +43,16 @@ export function App() {
 
 function Header() {
   const { isAuthenticated } = useConvexAuth();
+  const ensure = useMutation(api.owner.account.ensure);
+  const register = useMutation(api.owner.account.rememberBrowser);
+  useEffect(() => {
+    if (isAuthenticated) {
+      void recogniseBrowser(async (digest) => {
+        await ensure();
+        await register({ digest });
+      });
+    }
+  }, [isAuthenticated, ensure, register]);
   return (
     <header className="mx-auto flex max-w-2xl items-center justify-between px-4 pt-4">
       <Link
@@ -51,7 +62,11 @@ function Header() {
         {m.app_name()}
       </Link>
       {isAuthenticated && (
-        <Button look="quiet" className="-mr-2" onClick={signOut}>
+        <Button
+          look="quiet"
+          className="-mr-2"
+          onClick={() => void forgetBrowser().then(signOut)}
+        >
           {m.sign_out()}
         </Button>
       )}

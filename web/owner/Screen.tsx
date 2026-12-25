@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigationType } from "react-router";
 import { m } from "../paraglide/messages.js";
 
@@ -14,7 +14,9 @@ export function Screen({ title, intro, children }: Props) {
   useEffect(() => {
     document.title = `${title} · ${m.app_name()}`;
   }, [title]);
-  useEffect(() => {
+  // Before the screen is painted. Any later, and it could take focus away from a field that
+  // someone has already started typing in.
+  useLayoutEffect(() => {
     // Going back should return to the same scroll position.
     if (!isFirstScreen) heading.current?.focus({ preventScroll: wentBack });
     isFirstScreen = false;

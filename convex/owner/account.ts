@@ -1,6 +1,8 @@
+import { v } from "convex/values";
+import { digest as digestInput } from "../../shared/contracts.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
-import { refuse } from "./input.ts";
+import { check, refuse } from "./input.ts";
 
 async function findAccount(ctx: QueryCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -41,5 +43,32 @@ export const ensure = mutation({
   handler: async (ctx): Promise<Id<"accounts">> => {
     const { tokenIdentifier, account } = await findAccount(ctx);
     return account?._id ?? (await ctx.db.insert("accounts", { tokenIdentifier }));
+  },
+});
+
+const OWNER_SESSION_LIFETIME = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Remembers whose browser this is, so that opening their own guest link warns them first. The
+ * browser holds the token behind this digest in a cookie, which it loses on signing out.
+ */
+export const rememberBrowser = mutation({
+  args: { digest: v.string() },
+  handler: async (ctx, args): Promise<null> => {
+    const digest = check(digestInput, args.digest);
+    const { _id: accountId } = await requireAccount(ctx);
+    const expiresAt = Date.now() + OWNER_SESSION_LIFETIME;
+    const session = await ctx.db
+      .query("ownerSessions")
+      .withIndex("by_digest", (q) => q.eq("digest", digest))
+      .unique();
+    if (session?.accountId === accountId) {
+      await ctx.db.patch("ownerSessions", session._id, { expiresAt });
+      return null;
+    }
+    // Whatever the previous account agreed to see says nothing about this one.
+    if (session) await ctx.db.delete("ownerSessions", session._id);
+    await ctx.db.insert("ownerSessions", { digest, accountId, expiresAt });
+    return null;
   },
 });

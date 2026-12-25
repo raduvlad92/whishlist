@@ -174,5 +174,9 @@
   "link_off": "This link is turned off and can no longer be opened.",
   "back_to_list": "Back to the list",
   "link_failed": "We couldn’t load the link. Check your connection and try again.",
-  "link_unreadable": "This link still works, but we can’t show it again. Replace it to get a new one."
+  "link_unreadable": "This link still works, but we can’t show it again. Replace it to get a new one.",
+  "own_list_title": "This is your own list",
+  "own_list_body": "This link shows which gifts are already covered. Opening it could spoil the surprise.",
+  "back_to_my_lists": "Back to my lists",
+  "show_anyway": "Show it anyway"
 }

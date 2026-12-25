@@ -80,6 +80,22 @@ test("the organiser app may only talk to Convex", async ({ request }) => {
   }
 });
 
+test("the mark of an organiser's browser is out of reach for scripts", async ({ request }) => {
+  const mark = () => request.post("/api/owner/session", { headers: own });
+  expect((await request.post("/api/owner/session")).status()).toBe(403);
+  const first = await mark();
+  const cookie = first.headers()["set-cookie"]!;
+  expect(cookie).toMatch(/^owner=.{43}; .*HttpOnly/);
+  expect(cookie).toContain("SameSite=Lax");
+  const { digest } = await first.json();
+  expect(cookie).not.toContain(digest);
+
+  // It stays the same until they sign out.
+  expect(await (await mark()).json()).toEqual({ digest });
+  await request.delete("/api/owner/session", { headers: own });
+  expect(await (await mark()).json()).not.toEqual({ digest });
+});
+
 test("a browser that keeps sending changes is slowed down, and others are not", async ({
   playwright,
 }) => {
