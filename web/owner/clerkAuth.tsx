@@ -1,16 +1,18 @@
 import { ClerkFailed, ClerkProvider, SignIn, useAuth, useClerk } from "@clerk/react";
 import { useConvexAuth } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
-import { type ComponentProps, type ReactNode, useCallback } from "react";
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { m } from "../paraglide/messages.js";
+import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
 import { convex } from "./convex.ts";
 import { Notice } from "./Screen.tsx";
 
 /** As high as our own buttons and fields, so that a thumb can hit them. */
 const tall = { minHeight: "2.75rem" };
-const appearance: ComponentProps<typeof ClerkProvider>["appearance"] = {
+type ClerkOptions = ComponentProps<typeof ClerkProvider>;
+const appearance: ClerkOptions["appearance"] = {
   variables: {
     colorPrimary: "var(--color-accent)",
     colorPrimaryForeground: "var(--color-on-accent)",
@@ -24,8 +26,29 @@ const appearance: ComponentProps<typeof ClerkProvider>["appearance"] = {
   elements: { formButtonPrimary: tall, socialButtonsBlockButton: tall, formFieldInput: tall },
 };
 
+/** Clerk's own texts, loaded once someone needs them. English is what Clerk already has. */
+const clerkTexts = {
+  en: async () => undefined,
+  de: async () => (await import("@clerk/localizations/de-DE")).deDE,
+  it: async () => (await import("@clerk/localizations/it-IT")).itIT,
+  ro: async () => (await import("@clerk/localizations/ro-RO")).roRO,
+};
+function useClerkTexts() {
+  const language = getLocale();
+  const [texts, setTexts] = useState<ClerkOptions["localization"]>();
+  useEffect(() => {
+    let isCurrent = true;
+    // Without them, the form is in English and still works.
+    const load = clerkTexts[language]().catch(() => undefined);
+    void load.then((loaded) => isCurrent && setTexts(loaded));
+    return () => void (isCurrent = false);
+  }, [language]);
+  return texts;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const localization = useClerkTexts();
   return (
     <ClerkProvider
       publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY}
@@ -35,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       routerReplace={(to) => navigate(to, { replace: true })}
       telemetry={false}
       appearance={appearance}
+      localization={localization}
     >
       {/* Clerk's script comes from Clerk. Without it, every screen would go on loading forever. */}
       <ClerkFailed>

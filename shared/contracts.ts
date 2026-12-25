@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { COMMITMENT_ACTIONS, type CommitmentState } from "./commitments.ts";
 import type { PublicKind, Term } from "./kinds.ts";
+import type { Language } from "./languages.ts";
 import type { Price } from "./money.ts";
 import type { Theme } from "./themes.ts";
 
@@ -107,6 +108,7 @@ export type GuestView = {
   title: string;
   theme: Theme;
   greeting: string | null;
+  language: Language | null;
   wishes: GuestWish[];
   /** This guest's own gifts from the same list that the link no longer shows. */
   unlistedGifts: Receipt[];
@@ -120,6 +122,7 @@ export type RecipientView = {
   title: string;
   theme: Theme;
   greeting: string | null;
+  language: Language | null;
   wishes: RecipientWish[];
 };
 

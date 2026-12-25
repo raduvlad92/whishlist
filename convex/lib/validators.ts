@@ -7,6 +7,13 @@ export const currency = v.union(
   v.literal("USD"),
 );
 
+export const language = v.union(
+  v.literal("en"),
+  v.literal("de"),
+  v.literal("it"),
+  v.literal("ro"),
+);
+
 export const theme = v.union(v.literal("calm"), v.literal("warm"), v.literal("bright"));
 
 export const price = v.object({ amountMinor: v.number(), currency });

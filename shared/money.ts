@@ -19,8 +19,10 @@ export function parseAmount(text: string): number | null {
 }
 
 /** The opposite of `parseAmount`, for showing a saved price in a form. */
-export function amountText({ amountMinor }: Price): string {
-  return (amountMinor / 100).toFixed(2).replace(/\.00$/, "");
+export function amountText({ amountMinor }: Price, locale: string): string {
+  const minimumFractionDigits = amountMinor % 100 === 0 ? 0 : 2;
+  const format = new Intl.NumberFormat(locale, { minimumFractionDigits, useGrouping: false });
+  return format.format(amountMinor / 100);
 }
 
 export function formatPrice(price: Price, locale: string): string {

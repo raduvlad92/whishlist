@@ -10,7 +10,7 @@ import { Field } from "../ui/Field.tsx";
 import { Greeting } from "../ui/Greeting.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Missing, type OwnList } from "./ListPage.tsx";
-import { audience, endedOn, hasEnded, worksUntil } from "./Links.tsx";
+import { audience, endedOn, hasEnded, languageOf, worksUntil } from "./Links.tsx";
 import { QrCode } from "./QrCode.tsx";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
@@ -57,6 +57,7 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
             {status}
           </p>
           {expiresAt !== null && <p className="mt-2 font-medium">{worksUntil(expiresAt)}</p>}
+          {share.language && <p className="mt-2 font-medium">{languageOf(share.language)}</p>}
           <p className="mt-2 text-muted">
             {share.role === "guest" ? m.guest_link_advice({ name }) : m.recipient_link_advice()}
           </p>

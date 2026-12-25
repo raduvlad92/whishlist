@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { randomSecret, sha256 } from "../../shared/crypto.ts";
+import type { Language } from "../../shared/languages.ts";
 import {
   decryptSecret,
   encryptSecret,
@@ -27,6 +28,7 @@ import {
   selectOptions,
   type SelectedWish,
 } from "../lib/shares.ts";
+import { language } from "../lib/validators.ts";
 import { optionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
@@ -83,10 +85,12 @@ export const get = query({
   handler: async (ctx, { shareId }) => {
     const share = await findOwnShare(ctx, shareId);
     if (!share) return null;
-    const { _id, listId, label, role, state, version, greeting, expiresAt } = share;
+    const { _id: id, listId, label, role, state, version, greeting, expiresAt } = share;
+    const { language = null } = share;
     const rows = await selectionOf(ctx, share);
     const selection: Selection = rows.flatMap((row) => [...row.optionIds, ...row.offerIds]);
-    return { id: _id, listId, label, role, state, version, greeting, expiresAt, selection };
+    const details = { label, greeting, expiresAt, language };
+    return { id, listId, role, state, version, ...details, selection };
   },
 });
 
@@ -94,6 +98,7 @@ const approval = {
   label: v.string(),
   greeting: v.union(v.string(), v.null()),
   expiresAt: v.union(v.number(), v.null()),
+  language: v.union(language, v.null()),
   /** Versions of everything the organiser saw in the preview. */
   listRevision: v.number(),
   wishes: v.array(
@@ -105,11 +110,19 @@ const approval = {
     }),
   ),
 };
-/** What the organiser wrote about the link itself. */
-const checkDetails = (input: { label: string; greeting: string | null; expiresAt: number | null }) => ({
+type Details = {
+  label: string;
+  greeting: string | null;
+  expiresAt: number | null;
+  language: Language | null;
+};
+
+/** What the organiser said about the link itself. */
+const checkDetails = (input: Details): Details => ({
   label: check(linkLabel, input.label),
   greeting: check(linkGreeting, input.greeting),
   expiresAt: check(linkExpiry(Date.now()), input.expiresAt),
+  language: input.language,
 });
 
 type Approval = {
@@ -200,8 +213,11 @@ export const update = mutation({
     const wishes = await checkApproval(ctx, list, args);
     await ctx.db.patch("shares", share._id, details);
     await selectOptions(ctx, share._id, wishes);
-    // Guests see the greeting, so a page that is open has to load it again.
-    if (details.greeting !== share.greeting) await changeMarker(ctx, share._id);
+    // Guests notice these two, so a page that is open has to load them again.
+    const { greeting, language = null } = share;
+    if (details.greeting !== greeting || details.language !== language) {
+      await changeMarker(ctx, share._id);
+    }
     return null;
   },
 });

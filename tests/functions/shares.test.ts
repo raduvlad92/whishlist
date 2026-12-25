@@ -254,6 +254,23 @@ test("a greeting reaches everyone who opens the link, and nobody else", async ()
   await expect(save(tooLong)).rejects.toMatchObject(refused("invalid"));
 });
 
+test("a link can have a language, which guests can also see change", async () => {
+  const { links, pick, approve, publish, linkTo, openAs, owner } = await withLinks();
+  // Links from before there were languages leave it to the browser.
+  expect((await (await openAs(links.family)).see()).language).toBeNull();
+  const shareId = await publish(await pick("Moon"), { language: "de" });
+  const guest = await openAs(await linkTo(shareId));
+  const before = await guest.see();
+  expect(before.language).toBe("de");
+
+  const approval = await approve(await pick("Moon"));
+  await owner.mutation(api.owner.shares.update, { shareId, ...approval, language: "ro" });
+  const after = await guest.see();
+  expect(after).toEqual({ ...before, language: "ro", marker: expect.any(String) });
+  expect(after.marker).not.toBe(before.marker);
+  expect(await owner.query(api.owner.shares.get, { shareId })).toMatchObject({ language: "ro" });
+});
+
 test("a link stops working after its last day, until the organiser extends it", async () => {
   const context = await withLinks();
   const { links, pick, approve, publish, linkTo, openAs, exchange, reserve, view, mine } = context;
