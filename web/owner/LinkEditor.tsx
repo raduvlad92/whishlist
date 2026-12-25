@@ -2,6 +2,7 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
+import { publicKind } from "../../shared/kinds.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { selectedWishes, type Selection } from "../../shared/selection.ts";
 import { shopHost } from "../../shared/shopLink.ts";
@@ -11,6 +12,8 @@ import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Options, PriceSource } from "../ui/Options.tsx";
+import { Terms } from "../ui/Terms.tsx";
+import { chooseText, kindText, priceText } from "../ui/words.ts";
 import { Choice } from "./FormParts.tsx";
 import type { OwnShare } from "./LinkPage.tsx";
 import type { Role } from "./Links.tsx";
@@ -182,9 +185,9 @@ function WishChoice({ wish, selection, invalid, onSelect }: WishChoiceProps) {
   const boxes = wish.options.map((option) => {
     const { id, label, price, offers } = option;
     const selected = selection.includes(id);
-    const amount = price && formatPrice(price, getLocale());
-    const details = [label, amount].filter(Boolean).join(" · ");
+    const amount = price && priceText(wish.kind, price);
     const alone = wish.options.length === 1;
+    const details = [kindText(wish.kind), label, amount].filter(Boolean).join(" · ");
     return (
       <div key={id}>
         <Choice
@@ -197,7 +200,7 @@ function WishChoice({ wish, selection, invalid, onSelect }: WishChoiceProps) {
         />
         {selected && offers.length > 0 && (
           <fieldset className="mt-2 pl-4">
-            <legend className="text-sm text-muted">{m.shops_to_show()}</legend>
+            <legend className="text-sm text-muted">{wish.kind === "experience" ? m.websites_to_show() : m.shops_to_show()}</legend>
             <div className="mt-1 grid gap-2">
               {offers.map((offer) => (
                 <Choice
@@ -249,17 +252,21 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
         <h2 className="text-3xl font-bold text-balance">{list.title}</h2>
         <PriceSource wishes={shown} />
         <div className="mt-6 grid gap-4">
-          {shown.map(({ id, title, note, mostWanted, options }) => (
-            <Card key={id} title={title} note={note} mostWanted={mostWanted} level={3}>
-              <Options
-                options={options}
-                // Always as if nothing had been chosen, because the real state would spoil it.
-                action={
-                  fields.role === "guest" ? () => <Button disabled>{m.choose()}</Button> : undefined
-                }
-              />
-            </Card>
-          ))}
+          {shown.map(({ id, title, note, mostWanted, terms, options, ...wish }) => {
+            const kind = publicKind(wish.kind);
+            // Always as if nothing had been chosen, because the real state would spoil it.
+            const action = () => <Button disabled>{chooseText(kind)}</Button>;
+            return (
+              <Card key={id} title={title} note={note} mostWanted={mostWanted} level={3}>
+                <Terms kind={kind} terms={terms} />
+                <Options
+                  kind={kind}
+                  options={options}
+                  action={fields.role === "guest" ? action : undefined}
+                />
+              </Card>
+            );
+          })}
         </div>
       </div>
       <form onSubmit={submit}>

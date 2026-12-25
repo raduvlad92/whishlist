@@ -1,10 +1,14 @@
 import type { OfferView } from "../../shared/contracts.ts";
+import type { PublicKind } from "../../shared/kinds.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Ask } from "../ui/Question.tsx";
 import { ShopLink } from "../ui/Shops.tsx";
+import { chooseText } from "../ui/words.ts";
+import { wordsFor } from "./words.ts";
 
 type Props = {
+  kind: PublicKind;
   /** The gift they were about to look at. */
   name: string;
   offer: OfferView;
@@ -14,14 +18,14 @@ type Props = {
 };
 
 /** Asks a guest whether to reserve a gift before they go and look at it in a shop. */
-export function BeforeYouGo({ name, offer, busy, onReserve, onLeave }: Props) {
+export function BeforeYouGo({ kind, name, offer, busy, onReserve, onLeave }: Props) {
   return (
     <Ask question={m.reserve_first({ option: name })} consequence={m.reserve_first_reason()}>
       <Button disabled={busy} onClick={onReserve}>
-        {busy ? m.choosing() : m.choose()}
+        {busy ? m.choosing() : chooseText(kind)}
       </Button>
       <ShopLink href={offer.url} className={buttonStyle("secondary")} onClick={onLeave}>
-        {m.just_looking()}
+        {wordsFor(kind).justLooking}
       </ShopLink>
     </Ask>
   );

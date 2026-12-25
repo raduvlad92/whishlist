@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { currency, offer, price } from "./lib/validators.ts";
+import { currency, kind, offer, price, publicKind, terms } from "./lib/validators.ts";
 
 export default defineSchema({
   accounts: defineTable({
@@ -56,10 +56,12 @@ export default defineSchema({
   // these, so even an unrelated-looking change would tell them that something happened.
   wishes: defineTable({
     listId: v.id("lists"),
-    kind: v.union(v.literal("exact"), v.literal("any_one")),
+    kind,
     title: v.string(),
     note: v.union(v.string(), v.null()),
     mostWanted: v.boolean(),
+    /** Everyone who sees the idea sees these too. */
+    terms,
     /** Only for the organiser. No link may ever show them. */
     tags: v.array(v.string()),
     state: v.union(v.literal("listed"), v.literal("withdrawn")),
@@ -206,6 +208,8 @@ export default defineSchema({
       wishTitle: v.string(),
       optionLabel: v.string(),
       price: v.union(price, v.null()),
+      kind: publicKind,
+      terms,
     }),
   }).index("by_wish", ["wishId"]),
 

@@ -5,7 +5,7 @@ import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Choice } from "./FormParts.tsx";
-import type { OwnList } from "./ListPage.tsx";
+import type { OwnList, OwnWish } from "./ListPage.tsx";
 import type { BatchRow } from "./ReviewPage.tsx";
 import { Notice } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
@@ -18,23 +18,18 @@ type Props = { row: BatchRow; list: OwnList; onDone: () => void };
  */
 export function JoinForm({ row, list, onDone }: Props) {
   const join = useMutation(api.owner.imports.join);
-  const suggested = row.match?.idea;
+  // A surprise names no product, so it has no shops and no alternatives.
+  const joinable = list.wishes.filter(({ kind }) => kind !== "surprise");
+  const suggested = joinable.some(({ id }) => id === row.match?.idea?.id) ? row.match?.idea : null;
   const [wishId, setWishId] = useState<string>(suggested?.id ?? "");
   const [optionId, setOptionId] = useState<string>(suggested?.optionId ?? "");
   const [isSameProduct, setIsSameProduct] = useState(row.url !== "");
 
-  const wish = list.wishes.find(({ id }) => id === wishId);
+  const wish = joinable.find(({ id }) => id === wishId);
   const option = wish?.options.find(({ id }) => id === optionId) ?? wish?.options[0];
-  const isFixed = wish?.kind === "exact" && wish.kindLocked;
   const errors = {
     wish: wish ? undefined : m.join_missing(),
-    alternative: isSameProduct
-      ? undefined
-      : isFixed
-        ? m.join_locked({ title: wish.title })
-        : row.title
-          ? undefined
-          : m.row_unnamed(),
+    alternative: isSameProduct ? undefined : alternativeTo(wish, row),
   };
   const { form, submit, showErrors, saving, problem } = useForm(
     !errors.wish && !errors.alternative,
@@ -64,7 +59,7 @@ export function JoinForm({ row, list, onDone }: Props) {
             }}
           >
             <option value="">{m.join_choose()}</option>
-            {list.wishes.map(({ id, title }) => (
+            {joinable.map(({ id, title }) => (
               <option key={id} value={id}>
                 {title}
               </option>
@@ -129,4 +124,13 @@ export function JoinForm({ row, list, onDone }: Props) {
       </div>
     </form>
   );
+}
+
+/** Why the row cannot become one more option of the idea. */
+function alternativeTo(wish: OwnWish | undefined, row: BatchRow): string | undefined {
+  if (wish?.kind === "similar" || wish?.kind === "experience") {
+    return m.join_not_product({ title: wish.title });
+  }
+  if (wish?.kind === "exact" && wish.kindLocked) return m.join_locked({ title: wish.title });
+  return row.title ? undefined : m.row_unnamed();
 }

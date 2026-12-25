@@ -5,14 +5,14 @@ import { Link } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import type { Sort } from "../../shared/browse.ts";
 import { isOpen } from "../../shared/lists.ts";
-import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { arrange, Finder, wholeList } from "../ui/Finder.tsx";
 import { MostWanted } from "../ui/MostWanted.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
+import { Terms } from "../ui/Terms.tsx";
+import { priceText } from "../ui/words.ts";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
 import { explain, refusalOf } from "./refusals.ts";
 import { Notice } from "./Screen.tsx";
@@ -118,12 +118,12 @@ function Wish({ wish, canChange, onRemoved }: WishProps) {
   }
 
   const options = wish.options.flatMap(({ id, label, price, offers }) => {
-    const text = [label, price && formatPrice(price, getLocale())].filter(Boolean).join(" · ");
+    const text = [label, price && priceText(wish.kind, price)].filter(Boolean).join(" · ");
     if (!text && offers.length === 0) return [];
     return [
       <li key={id}>
         {text}
-        <Shops offers={offers} />
+        <Shops kind={wish.kind} offers={offers} />
       </li>,
     ];
   });
@@ -134,7 +134,7 @@ function Wish({ wish, canChange, onRemoved }: WishProps) {
       </h3>
       {wish.mostWanted && <MostWanted />}
       {wish.note && <p className="mt-1 whitespace-pre-line text-muted">{wish.note}</p>}
-      {wish.kind === "any_one" && <p className="mt-2 text-sm font-semibold">{m.any_one()}</p>}
+      <Terms {...wish} />
       {options.length > 0 && <ul className="mt-1">{options}</ul>}
       {wish.tags.length > 0 && (
         <p className="mt-2 text-sm text-muted">

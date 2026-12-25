@@ -17,6 +17,7 @@ export const leo = {
       title: "One space puzzle",
       note: "Any of these would make his day.",
       mostWanted: true,
+      terms: [],
       tags: ["Maybe from Grandma"],
       options: [
         {
@@ -64,6 +65,7 @@ export const simpleWish = (title: string) => ({
   title,
   note: null,
   mostWanted: false,
+  terms: [],
   tags: [],
   options: [{ label: "", price: null, offers: [] }],
 });

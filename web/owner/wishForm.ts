@@ -1,3 +1,4 @@
+import { type Kind, type TermName, TERMS } from "../../shared/kinds.ts";
 import { amountText, type Currency, parseAmount, type Price } from "../../shared/money.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
 import { readTags } from "../../shared/tags.ts";
@@ -16,15 +17,19 @@ export type OfferRow = Row & { url: string };
 export type OptionRow = Row & { label: string; offers: OfferRow[] };
 
 export type WishFields = {
-  kind: OwnWish["kind"];
+  kind: Kind;
   title: string;
   note: string;
   mostWanted: boolean;
+  /** Also those that do not apply to the current type, in case they switch back. */
+  terms: Record<TermName, string>;
   /** With commas between them. */
   tags: string;
   currency: Currency;
   options: OptionRow[];
 };
+
+const noTerms = { must: "", likes: "", avoid: "", where: "", when: "" };
 
 const emptyRow = (): Row => ({ key: crypto.randomUUID(), id: null, amount: "" });
 export const emptyOffer = (): OfferRow => ({ ...emptyRow(), url: "" });
@@ -43,6 +48,7 @@ export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFiel
       title: "",
       note: "",
       mostWanted: false,
+      terms: noTerms,
       tags: "",
       currency: listCurrency,
       options: [emptyOption()],
@@ -58,6 +64,10 @@ export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFiel
     title: wish.title,
     note: wish.note ?? "",
     mostWanted: wish.mostWanted,
+    terms: {
+      ...noTerms,
+      ...Object.fromEntries(wish.terms.map(({ name, text }) => [name, text])),
+    },
     tags: wish.tags.join(", "),
     currency: prices.find((price) => price !== null)?.currency ?? listCurrency,
     options: wish.options.map((option) => ({
@@ -80,14 +90,26 @@ export function fieldsFrom({ title, details, url, price }: Copied, listCurrency:
 }
 
 /** Switching types keeps everything typed so far. "Any one of these" needs a second row. */
-export function withKind(fields: WishFields, kind: WishFields["kind"]): WishFields {
+export function withKind(fields: WishFields, kind: Kind): WishFields {
   const tooFew = kind === "any_one" && fields.options.length < 2;
-  return { ...fields, kind, options: tooFew ? [...fields.options, emptyOption()] : fields.options };
+  const options = tooFew ? [...fields.options, emptyOption()] : fields.options;
+  // A size that was a detail of one specific thing is now what matters about anything like it.
+  const must = fields.terms.must || (kind === "similar" ? options[0]!.label : "");
+  return { ...fields, kind, options, terms: { ...fields.terms, must } };
 }
 
-/** Only the first row counts for "Exactly this". The rest stays in case they switch back. */
-export const rowsOf = ({ kind, options }: WishFields) =>
-  kind === "exact" ? options.slice(0, 1) : options;
+/**
+ * The rows that count for the current type. Only "Any one of these" has several, and a surprise has
+ * no shops. The rest stays in the form in case they switch back.
+ */
+export function rowsOf({ kind, options }: WishFields): OptionRow[] {
+  if (kind === "any_one") return options;
+  const first = options[0]!;
+  return [kind === "surprise" ? { ...first, offers: [] } : first];
+}
+
+/** Whether an option of this type has a name or details of its own. */
+export const isLabelled = (kind: Kind) => kind === "exact" || kind === "any_one";
 
 type Problem = string | undefined;
 export type OptionErrors = {
@@ -97,6 +119,8 @@ export type OptionErrors = {
 };
 export type WishErrors = {
   title: Problem;
+  /** Only for what has to be filled in. */
+  must: Problem;
   options: Record<string, OptionErrors>;
   tags: Problem;
 };
@@ -108,6 +132,7 @@ export function readFields(fields: WishFields): { wish: WishInput | null; errors
   const rows = rowsOf(fields).map((row) => ({ ...row, offers: row.offers.filter(isFilled) }));
   const errors: WishErrors = {
     title: title.trim() ? undefined : m.idea_title_missing(),
+    must: kind === "similar" && !fields.terms.must.trim() ? m.term_must_missing() : undefined,
     tags: tagsProblem(tags),
     options: Object.fromEntries(
       rows.map(({ key, label, amount, offers }) => [
@@ -119,7 +144,7 @@ export function readFields(fields: WishFields): { wish: WishInput | null; errors
             offers.map((offer, index) => [
               offer.key,
               {
-                url: linkProblem(offer.url, offers.slice(0, index)),
+                url: linkProblem(offer.url, offers.slice(0, index), kind),
                 amount: amountProblem(offer.amount),
               },
             ]),
@@ -136,11 +161,15 @@ export function readFields(fields: WishFields): { wish: WishInput | null; errors
   };
   const options = rows.map(({ id, label, amount, offers }) => ({
     id,
-    label,
+    label: isLabelled(kind) ? label : "",
     price: priceOf(amount),
     offers: offers.map((offer) => ({ id: offer.id, url: offer.url, price: priceOf(offer.amount) })),
   }));
-  return { wish: wishInput.parse({ kind, title, note, mostWanted, tags, options }), errors };
+  const terms = TERMS[kind]
+    .map((name) => ({ name, text: fields.terms[name] }))
+    .filter(({ text }) => text.trim());
+  const wish = { kind, title, note, mostWanted, terms, tags, options };
+  return { wish: wishInput.parse(wish), errors };
 }
 
 /** A row that was added and left alone does not count. */
@@ -149,8 +178,8 @@ const isFilled = ({ url, amount }: OfferRow) => Boolean(url.trim() || amount.tri
 export const amountProblem = (amount: string): Problem =>
   amount.trim() && parseAmount(amount) === null ? m.amount_unclear() : undefined;
 
-export function linkProblem(url: string, earlier: OfferRow[]): Problem {
-  if (!url.trim()) return m.shop_link_missing();
+export function linkProblem(url: string, earlier: OfferRow[], kind: Kind = "exact"): Problem {
+  if (!url.trim()) return kind === "experience" ? m.website_missing() : m.shop_link_missing();
   const link = parseShopLink(url);
   if (!link) return m.shop_link_unclear();
   const repeated = earlier.some((offer) => parseShopLink(offer.url) === link);
@@ -163,8 +192,9 @@ export function tagsProblem(tags: string[]): Problem {
   return long ? m.tag_too_long({ count: LIMITS.tagLength }) : undefined;
 }
 
-const hasProblem = ({ title, tags, options }: WishErrors) =>
+const hasProblem = ({ title, must, tags, options }: WishErrors) =>
   title !== undefined ||
+  must !== undefined ||
   tags !== undefined ||
   Object.values(options).some(
     ({ label, amount, offers }) =>

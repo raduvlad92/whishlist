@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Receipt } from "../../shared/contracts.ts";
 import { Card } from "../ui/Card.tsx";
+import { Terms } from "../ui/Terms.tsx";
 import { Commitment } from "./Commitment.tsx";
 
 type Props = {
@@ -16,6 +17,7 @@ export function Gift({ receipt, disabled, onChanged, onOutdated, announce }: Pro
   const [answers, setAnswers] = useState(0);
   return (
     <Card title={receipt.wishTitle} answers={answers}>
+      <Terms {...receipt} />
       <Commitment
         receipt={receipt}
         disabled={disabled}

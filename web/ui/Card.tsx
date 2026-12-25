@@ -34,7 +34,7 @@ export function Card({ title, note, mostWanted, answers = 0, level = 2, children
         {title}
       </Heading>
       {mostWanted && <MostWanted />}
-      {note && <p className="mt-1 text-muted">{note}</p>}
+      {note && <p className="mt-1 whitespace-pre-line text-muted">{note}</p>}
       {children}
     </article>
   );

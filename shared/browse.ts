@@ -1,3 +1,4 @@
+import type { Term } from "./kinds.ts";
 import type { Currency, Price } from "./money.ts";
 import { shopHost } from "./shopLink.ts";
 import { tagKey } from "./tags.ts";
@@ -12,6 +13,7 @@ export type Idea = {
   title: string;
   note: string | null;
   mostWanted: boolean;
+  terms?: Term[];
   options: { label: string; price: Price | null; offers: Offer[] }[];
   /** Only organisers have these. */
   tags?: string[];
@@ -38,10 +40,12 @@ const pricesOf = ({ options }: Idea): Price[] =>
     .flatMap(({ price, offers }) => [price, ...offers.map((offer) => offer.price)])
     .filter((price) => price !== null);
 
-function hasWords({ title, note, options, tags = [], person }: Idea, text: string): boolean {
+function hasWords(idea: Idea, text: string): boolean {
+  const { title, note, terms = [], options, tags = [], person } = idea;
+  const wanted = terms.map((term) => term.text);
   const labels = options.map(({ label }) => label);
   const shops = options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url)));
-  return containsWords([title, note, person, ...labels, ...shops, ...tags].join("\n"), text);
+  return containsWords([title, note, person, ...wanted, ...labels, ...shops, ...tags].join("\n"), text);
 }
 
 /** Every word has to appear somewhere, in any order. */

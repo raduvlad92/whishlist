@@ -223,7 +223,10 @@ test("a copy on a list never carries anything private", async ({ page, browser }
   await expect(heading(guest, "Silver ring")).toBeVisible();
   await expect.poll(() => received.join()).toContain("Silver ring");
   const everything = received.join() + (await guest.content());
-  for (const secret of ["Tom", "80.50", "8050", "2027", "Anniversary", "Anna", "jeweller", "ought on"]) {
+  // Random IDs may contain any four digits, so numbers are looked for the way they would be sent.
+  const price = ["80.50", '"amountMinor":8050'];
+  const date = ["2027-05-02", "May 2, 2027"];
+  for (const secret of [...price, ...date, "Tom", "Anniversary", "Anna", "jeweller", "ought on"]) {
     expect(everything).not.toContain(secret);
   }
 

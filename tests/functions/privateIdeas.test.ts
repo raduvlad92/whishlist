@@ -226,7 +226,7 @@ test("a copy on a list takes only what was reviewed, and the source stays as it 
     Promise.all(tables.map((table) => ctx.db.query(table).collect())),
   );
   const everything = JSON.stringify([stored, seen, await list()]);
-  for (const secret of ["admired", "Tom", "8050", "Anniversary", "2027-05-02", "Anna"]) {
+  for (const secret of ["admired", "Tom", '"amountMinor":8050', "Anniversary", "2027-05-02", "Anna"]) {
     expect(everything).not.toContain(secret);
   }
 

@@ -1,15 +1,15 @@
 import { useState } from "react";
 import type { CommitmentAction } from "../../shared/commitments.ts";
 import type { ChangeRequest, OfferView, Receipt } from "../../shared/contracts.ts";
-import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
 import { changeReceipt } from "./api.ts";
 import { Button } from "../ui/Button.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
+import { priceText } from "../ui/words.ts";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
+import { wordsFor } from "./words.ts";
 
 type Props = {
   receipt: Receipt;
@@ -55,16 +55,17 @@ export function Commitment({
 
   if (receipt.state === "released") return <p className="mt-4 font-medium">{m.released()}</p>;
 
+  const words = wordsFor(receipt.kind);
   const bought = receipt.state === "bought";
-  const amount = receipt.price && formatPrice(receipt.price, getLocale());
+  const amount = receipt.price && priceText(receipt.kind, receipt.price);
   const details = [receipt.optionLabel, amount].filter(Boolean).join(" · ");
   const busy = disabled || pending !== null;
   return (
     <div className="mt-4 rounded-xl bg-mine p-4">
-      <p className="font-semibold">{bought ? m.bought_title() : m.reserved_title()}</p>
+      <p className="font-semibold">{bought ? words.done : m.reserved_title()}</p>
       {details && <p className="mt-1">{details}</p>}
       <p className="mt-1">{nextStep(receipt)}</p>
-      {!bought && <Shops offers={offers} />}
+      {!bought && <Shops kind={receipt.kind} offers={offers} />}
       {problem && <p className="mt-3 font-medium">{problem}</p>}
 
       {receipt.readOnly ? (
@@ -85,12 +86,12 @@ export function Commitment({
         <div className="mt-4 flex flex-wrap gap-2">
           {bought ? (
             <Button look="secondary" disabled={busy} onClick={() => change("undo")}>
-              {m.undo()}
+              {words.undo}
             </Button>
           ) : (
             <>
               <Button disabled={busy} onClick={() => change("confirm")}>
-                {m.confirm()}
+                {words.confirm}
               </Button>
               <Button
                 ref={opener}
@@ -109,14 +110,16 @@ export function Commitment({
   );
 }
 
-function nextStep({ state, withdrawn }: Receipt): string {
-  if (state === "bought") return withdrawn ? m.withdrawn_bought() : m.bought_next_step();
-  return withdrawn ? m.withdrawn() : m.reserved_next_step();
+function nextStep({ kind, state, withdrawn }: Receipt): string {
+  const words = wordsFor(kind);
+  if (state === "bought") return withdrawn ? words.withdrawnDone : m.bought_next_step();
+  return withdrawn ? words.withdrawn : words.nextStep;
 }
 
 /** What to say after an answer from the server. */
-export function announcement({ state, optionLabel, wishTitle }: Receipt): string {
+export function announcement({ kind, state, optionLabel, wishTitle }: Receipt): string {
+  const words = wordsFor(kind);
   if (state === "released") return m.released();
-  if (state === "bought") return m.bought_announcement();
-  return m.reserved_announcement({ option: optionLabel || wishTitle });
+  if (state === "bought") return words.doneAnnouncement;
+  return m.reserved_announcement({ option: optionLabel || wishTitle, next: words.nextStep });
 }

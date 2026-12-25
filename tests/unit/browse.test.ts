@@ -30,7 +30,7 @@ const puzzle = idea("Space puzzle", {
 });
 const lamp = idea("Lampe fürs Büro", { options: [option("", price(60, "RON"))], addedAt: 3 });
 const ball = idea("Ball", { mostWanted: true, options: [option("", price(20))], addedAt: 2 });
-const kite = idea("Kite", { addedAt: 4 });
+const kite = idea("Kite", { terms: [{ name: "must", text: "With a tail" }], addedAt: 4 });
 const all = [puzzle, lamp, ball, kite];
 
 const found = (filter: Partial<Filter>) =>
@@ -44,6 +44,7 @@ test.each([
   ["rainy", [puzzle]],
   ["buro", [lamp]],
   ["BÜRO lampe", [lamp]],
+  ["tail kite", [kite]],
   ["space ball", []],
   // The address behind a shop's name is not something people read.
   ["https", []],

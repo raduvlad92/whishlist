@@ -1,11 +1,12 @@
 import type { MouseEvent, ReactNode } from "react";
 import type { OfferView, OptionView } from "../../shared/contracts.ts";
-import { formatPrice } from "../../shared/money.ts";
+import type { PublicKind } from "../../shared/kinds.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
 import { Shops } from "./Shops.tsx";
+import { priceText } from "./words.ts";
 
 type Props = {
+  kind: PublicKind;
   options: OptionView[];
   /** What can be done with each option, if anything. */
   action?: ((option: OptionView) => ReactNode) | undefined;
@@ -14,7 +15,7 @@ type Props = {
 };
 
 /** The options of an idea, as people with a link see them. */
-export function Options({ options, action, onVisit }: Props) {
+export function Options({ kind, options, action, onVisit }: Props) {
   // An idea can be just its title. Without a button, there is nothing left to show then.
   const shown = options.filter(
     ({ label, price, offers }) => action || label || price || offers.length > 0,
@@ -26,10 +27,10 @@ export function Options({ options, action, onVisit }: Props) {
         <li key={option.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
           <div className="min-w-32 flex-1">
             {option.label && <p className="font-medium">{option.label}</p>}
-            {option.price && <p className="text-muted">{formatPrice(option.price, getLocale())}</p>}
+            {option.price && <p className="text-muted">{priceText(kind, option.price)}</p>}
           </div>
           {action?.(option)}
-          <Shops offers={option.offers} onVisit={onVisit} className="basis-full" />
+          <Shops kind={kind} offers={option.offers} onVisit={onVisit} className="basis-full" />
         </li>
       ))}
     </ul>
