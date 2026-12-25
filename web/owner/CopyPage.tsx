@@ -6,7 +6,7 @@ import { isOpen } from "../../shared/lists.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
+import { regionalLocale } from "../ui/language.ts";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Choice } from "./FormParts.tsx";
@@ -52,7 +52,11 @@ function CopyForm({ idea, lists }: Props) {
     { key: "title", name: m.copy_name(), value: all.title },
     { key: "details", name: m.copy_details(), value: all.details },
     { key: "url", name: m.copy_link_part(), value: all.url && shopHost(all.url) },
-    { key: "price", name: m.copy_price(), value: all.price && formatPrice(all.price, getLocale()) },
+    {
+      key: "price",
+      name: m.copy_price(),
+      value: all.price && formatPrice(all.price, regionalLocale()),
+    },
   ] as const;
   const offered = parts.filter(({ value }) => value);
 
@@ -67,18 +71,18 @@ function CopyForm({ idea, lists }: Props) {
   });
 
   return (
-    <Screen title={m.copy_to_list()} intro={m.copy_intro()}>
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
+    <Screen
+      title={m.copy_to_list()}
+      intro={m.copy_intro()}
+      back={{ to: "/private", label: m.private_ideas() }}
+    >
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
         <Field
           label={m.copy_which_list()}
           error={showErrors && !listId ? m.copy_list_missing() : undefined}
         >
           {(control) => (
-            <select
-              {...control}
-              value={listId}
-              onChange={(event) => setListId(event.target.value)}
-            >
+            <select {...control} value={listId} onChange={(event) => setListId(event.target.value)}>
               <option value="" disabled>
                 {m.copy_choose_list()}
               </option>
@@ -92,7 +96,7 @@ function CopyForm({ idea, lists }: Props) {
         </Field>
         {offered.length > 0 && (
           <fieldset>
-            <legend className="font-semibold">{m.copy_what()}</legend>
+            <legend className="font-bold">{m.copy_what()}</legend>
             <div className="mt-1 grid gap-2">
               {offered.map(({ key, name, value }) => (
                 <Choice
@@ -103,7 +107,9 @@ function CopyForm({ idea, lists }: Props) {
                   checked={taken.includes(key)}
                   onChange={() =>
                     setTaken(
-                      taken.includes(key) ? taken.filter((other) => other !== key) : [...taken, key],
+                      taken.includes(key)
+                        ? taken.filter((other) => other !== key)
+                        : [...taken, key],
                     )
                   }
                 />

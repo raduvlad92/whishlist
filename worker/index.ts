@@ -76,9 +76,9 @@ app.on("GET", ["/g/:publicId", "/my-gifts"], async (c) => {
 });
 
 /** The organiser app. */
-app.on("GET", ["/", "/lists", "/lists/*", "/private", "/private/*", "/sign-in"], (c) =>
-  servePage(c, "/", ownerPolicy(c.env.CONVEX_URL, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)),
-);
+const serveOwner = (c: Ctx) =>
+  servePage(c, "/", ownerPolicy(c.env.CONVEX_URL, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY));
+app.on("GET", ["/", "/lists", "/lists/*", "/private", "/private/*", "/sign-in"], serveOwner);
 
 /**
  * Cookies travel with requests that other sites trigger, so writes must prove they came from our
@@ -221,7 +221,13 @@ app.post("/api/receipts/:receiptId/change", async (c) => {
   return write<{ receipt: Receipt }>(c, servicePaths.change, change, (body) => body);
 });
 
-app.notFound((c) => fail(c, 404, "unavailable"));
+app.notFound(async (c) => {
+  // Someone who mistyped an address gets a page that says so, and everything else gets an error.
+  const isPage = c.req.method === "GET" && c.req.header("Accept")?.includes("text/html");
+  if (!isPage || c.req.path.startsWith("/api/")) return fail(c, 404, "unavailable");
+  const page = await serveOwner(c);
+  return new Response(page.body, { status: 404, headers: page.headers });
+});
 app.onError((error, c) => {
   // The message could quote guest input, so log only the kind of error.
   console.error(JSON.stringify({ event: "unhandled", name: error.name, requestId: c.get("requestId") }));

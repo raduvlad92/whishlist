@@ -1,41 +1,79 @@
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
-import { MostWanted } from "./MostWanted.tsx";
+import type { OptionView } from "../../shared/contracts.ts";
+import type { PublicKind, Term } from "../../shared/kinds.ts";
+import { Labels } from "./Labels.tsx";
+import { Parcel, Wrapping } from "./Parcel.tsx";
+import { Terms } from "./Terms.tsx";
 
 type Props = {
-  title: string;
-  note?: string | null;
-  mostWanted?: boolean;
+  idea: {
+    title: string;
+    kind: PublicKind;
+    note?: string | null;
+    mostWanted?: boolean;
+    terms: Term[];
+    options: Pick<OptionView, "label">[];
+  };
+  /** Wrapped means that somebody has it. Then nobody needs to know the details any more. */
+  look?: "open" | "covered" | "mine";
+  /** How far a gift of your own has come. */
+  status?: ReactNode;
   /** Goes up after each answer from the server, which moves focus to the title. */
   answers?: number;
-  level?: 2 | 3;
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 /**
  * One gift. The button someone pressed is often gone once the answer arrives, and without a new
  * place for focus, keyboard and screen reader users would be thrown back to the top of the page.
  */
-export function Card({ title, note, mostWanted, answers = 0, level = 2, children }: Props) {
+export function Card({ idea, look = "open", status, answers = 0, children }: Props) {
+  const { title, kind, note, mostWanted = false, terms, options } = idea;
   const headingId = useId();
-  const Heading = `h${level}` as const;
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (answers > 0) heading.current?.focus();
   }, [answers]);
+  const name = (size: string) => (
+    <h3 id={headingId} ref={heading} tabIndex={-1} className={`font-extrabold long-words ${size}`}>
+      {title}
+    </h3>
+  );
 
-  return (
-    <article aria-labelledby={headingId} className="rounded-2xl border border-line bg-surface p-5">
-      <Heading
-        id={headingId}
-        ref={heading}
-        tabIndex={-1}
-        className="font-display text-xl font-semibold text-balance"
+  if (look === "covered") {
+    return (
+      <article
+        aria-labelledby={headingId}
+        className="flex h-full gap-4 rounded-md bg-surface p-4 shadow-sheet"
       >
-        {title}
-      </Heading>
-      {mostWanted && <MostWanted />}
-      {note && <p className="mt-1 whitespace-pre-line text-muted">{note}</p>}
-      {children}
+        <Parcel />
+        <div className="min-w-0 flex-1 self-center">
+          {name("text-lg")}
+          {children}
+        </div>
+      </article>
+    );
+  }
+  const isMine = look === "mine";
+  const [only] = options;
+  return (
+    <article
+      aria-labelledby={headingId}
+      data-mine={isMine || undefined}
+      className={`flex h-full flex-col overflow-hidden rounded-md shadow-sheet ${isMine ? "bg-mine" : "bg-surface"}`}
+    >
+      {isMine && <Wrapping isNew={answers > 0} />}
+      <div className="flex grow flex-col px-5 py-4">
+        {status ?? <Labels kind={kind} mostWanted={mostWanted} />}
+        {name("text-xl")}
+        {/* With several options, each has a line of its own below. */}
+        {only?.label && options.length === 1 && (
+          <p className="mt-0.5 font-medium wrap-anywhere">{only.label}</p>
+        )}
+        {note && <p className="mt-1 whitespace-pre-line text-muted wrap-anywhere">{note}</p>}
+        <Terms terms={terms} />
+        {children}
+      </div>
     </article>
   );
 }

@@ -7,13 +7,13 @@ import { selectedWishes } from "../../shared/selection.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
-import { Greeting } from "../ui/Greeting.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Missing, type OwnList } from "./ListPage.tsx";
 import { audience, endedOn, hasEnded, languageOf, worksUntil } from "./Links.tsx";
 import { QrCode } from "./QrCode.tsx";
 import { explain } from "./refusals.ts";
-import { Loading, Notice, Screen } from "./Screen.tsx";
+import { Loading, Notice, Screen, useNews } from "./Screen.tsx";
 
 export type OwnShare = NonNullable<FunctionReturnType<typeof api.owner.shares.get>>;
 
@@ -38,59 +38,82 @@ export function LinkPage() {
 
 function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
   const [status, setStatus] = useState("");
+  const { isNew, isChanged } = useNews<{ isNew: boolean; isChanged: boolean }>();
+  const [saved, setSaved] = useState("");
+  // After the page appeared, because screen readers only notice changes to a region they know.
+  useEffect(() => setSaved(isChanged ? m.saved() : ""), [isChanged]);
   const shown = selectedWishes(list.wishes, share.selection);
   const name = list.profileName;
   const { expiresAt } = share;
   const ended = hasEnded(share);
   return (
-    <Screen title={share.label} intro={audience(share.role, list)}>
-      {ended ? (
-        <div className="mt-6 rounded-xl border border-line bg-surface p-4">
-          <p className="font-semibold">{endedOn(expiresAt!)}</p>
-          <p>{m.link_ended_hint()}</p>
+    <Screen
+      title={share.label}
+      intro={audience(share.role, list)}
+      back={{ to: `/lists/${list.id}`, label: list.title }}
+      isWide
+    >
+      <p role="status" className="mt-2 font-bold text-accent empty:mt-0">
+        {saved}
+      </p>
+      <div className="mt-6 grid items-start gap-x-10 gap-y-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+        {ended ? (
+          <div className="rounded-md bg-surface p-5 shadow-sheet">
+            <p className="text-xl font-extrabold">{endedOn(expiresAt!)}</p>
+            <p className="mt-1">{m.link_ended_hint()}</p>
+            <Link to="edit" className={buttonStyle("primary", "mt-4")}>
+              {m.choose_later_day()}
+            </Link>
+          </div>
+        ) : (
+          <div className="rounded-md bg-surface p-5 shadow-sheet">
+            {isNew && <p className="mb-4 text-xl font-extrabold text-balance">{m.link_ready()}</p>}
+            {/* A new version is a new link, so everything about the old one is forgotten. */}
+            <Address key={share.version} share={share} onStatus={setStatus} />
+            <p role="status" className="mt-3 font-bold text-accent empty:mt-0">
+              {status}
+            </p>
+            {expiresAt !== null && <p className="mt-2 font-medium">{worksUntil(expiresAt)}</p>}
+            {share.language && <p className="mt-2 font-medium">{languageOf(share.language)}</p>}
+            <p className="mt-3 text-muted">
+              {share.role === "guest" ? m.guest_link_advice({ name }) : m.recipient_link_advice()}
+            </p>
+          </div>
+        )}
+
+        <section aria-labelledby="shows" className="lg:row-span-2">
+          <h2 id="shows" className="text-2xl font-extrabold">
+            {m.link_shows()}
+          </h2>
+          {share.greeting && (
+            <p className="mt-2 text-lg wrap-anywhere whitespace-pre-line text-muted">
+              {share.greeting}
+            </p>
+          )}
+          {shown.length === 0 && <p className="mt-2 text-muted">{m.link_shows_nothing()}</p>}
+          <ul className="mt-4 divide-y divide-line rounded-md bg-surface shadow-sheet empty:hidden">
+            {shown.map(({ id, title, options }) => {
+              const labels = options.map(({ label }) => label).filter(Boolean);
+              return (
+                <li key={id} className="px-5 py-2.5 wrap-anywhere">
+                  <span className="font-bold">{title}</span>
+                  {labels.length > 0 && <span className="text-muted"> · {labels.join(", ")}</span>}
+                </li>
+              );
+            })}
+          </ul>
+          <Link to="edit" className={buttonStyle("secondary", "mt-5")}>
+            <Icon name="edit" />
+            {m.change_link()}
+          </Link>
+          {!ended && <p className="mt-2 text-muted">{m.change_link_hint()}</p>}
+        </section>
+
+        <div className="divide-y divide-line rounded-md bg-surface shadow-sheet">
+          {!ended && <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />}
+          <TurnOff share={share} />
         </div>
-      ) : (
-        <>
-          {/* A new version is a new link, so everything about the old one is forgotten. */}
-          <Address key={share.version} share={share} onStatus={setStatus} />
-          <p role="status" className="mt-2 min-h-6 font-medium">
-            {status}
-          </p>
-          {expiresAt !== null && <p className="mt-2 font-medium">{worksUntil(expiresAt)}</p>}
-          {share.language && <p className="mt-2 font-medium">{languageOf(share.language)}</p>}
-          <p className="mt-2 text-muted">
-            {share.role === "guest" ? m.guest_link_advice({ name }) : m.recipient_link_advice()}
-          </p>
-        </>
-      )}
-
-      <section aria-labelledby="shows" className="mt-8">
-        <h2 id="shows" className="text-2xl font-semibold">
-          {m.link_shows()}
-        </h2>
-        <Greeting>{share.greeting}</Greeting>
-        {shown.length === 0 && <p className="mt-2 text-muted">{m.link_shows_nothing()}</p>}
-        <ul className="mt-2 grid gap-1">
-          {shown.map(({ id, title, options }) => {
-            const labels = options.map(({ label }) => label).filter(Boolean);
-            return (
-              <li key={id}>
-                {title}
-                {labels.length > 0 && <span className="text-muted"> · {labels.join(", ")}</span>}
-              </li>
-            );
-          })}
-        </ul>
-        <Link to="edit" className={buttonStyle("secondary", "mt-4")}>
-          {m.change_link()}
-        </Link>
-      </section>
-
-      {!ended && <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />}
-      <TurnOff share={share} />
-      <Link to={`/lists/${list.id}`} className={buttonStyle("quiet", "mt-8 -ml-2")}>
-        {m.back_to_list()}
-      </Link>
+      </div>
     </Screen>
   );
 }
@@ -127,7 +150,7 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
       </Notice>
     );
   }
-  if (address === "unreadable") return <Notice>{m.link_unreadable()}</Notice>;
+  if (address === "unreadable") return <p className="font-medium">{m.link_unreadable()}</p>;
 
   const url = address === "loading" ? "" : address.url;
   async function copy() {
@@ -145,11 +168,12 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
       await navigator.share({ title: m.share_title(), url });
     } catch (error) {
       // Closing the menu without choosing an app also ends up here.
-      if (!(error instanceof DOMException && error.name === "AbortError")) onStatus(m.share_failed());
+      if (!(error instanceof DOMException && error.name === "AbortError"))
+        onStatus(m.share_failed());
     }
   }
   return (
-    <div className="mt-6">
+    <div>
       <Field label={m.link_address()}>
         {(control) => (
           <input
@@ -161,9 +185,10 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
           />
         )}
       </Field>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-3">
         {canShare && (
           <Button disabled={!url} onClick={() => void passOn()}>
+            <Icon name="share" />
             {m.share()}
           </Button>
         )}
@@ -172,6 +197,7 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
           disabled={!url}
           onClick={() => void copy()}
         >
+          <Icon name="copy" />
           {m.copy_link()}
         </Button>
         <Button
@@ -180,6 +206,7 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
           aria-expanded={showsCode}
           onClick={() => setShowsCode(!showsCode)}
         >
+          <Icon name="qr" />
           {m.qr_code()}
         </Button>
       </div>
@@ -245,7 +272,7 @@ function Change({ title, question, consequence, yes, carryOut }: ChangeProps) {
   }
 
   return (
-    <div className="mt-6 border-t border-line pt-4">
+    <div className="px-5 py-1.5 has-[[role=group]]:pb-5">
       {asking ? (
         <Question
           question={question}
@@ -256,7 +283,7 @@ function Change({ title, question, consequence, yes, carryOut }: ChangeProps) {
           onNo={close}
         />
       ) : (
-        <Button ref={opener} look="quiet" className="-ml-2" onClick={ask}>
+        <Button ref={opener} look="plain" className="-ml-2" onClick={ask}>
           {title}
         </Button>
       )}

@@ -127,6 +127,42 @@ test("nothing is published that the organiser has not just seen", async () => {
   expect(await owner.query(api.owner.shares.forList, { listId })).toHaveLength(3);
 });
 
+test("an idea can be put on a link and taken off again without opening the link", async () => {
+  const { links, openAs, owner, listId, list, puzzle, stranger } = await withLinks();
+  const wishId = await owner.mutation(api.owner.wishes.add, {
+    listId,
+    wish: simpleWish("A football"),
+  });
+  const { revision } = (await list()).wishes.find(({ id }) => id === wishId)!;
+  // The newest link comes first.
+  const link = (await owner.query(api.owner.shares.forList, { listId })).at(-1);
+  const shareId = link!.id;
+  const show = (shown: boolean) =>
+    owner.mutation(api.owner.shares.showWish, { shareId, wishId, revision, shown });
+  const parent = await openAs(links.class);
+  const titles = async () => (await parent.see()).wishes.map(({ title }) => title);
+  const before = await titles();
+
+  await show(true);
+  expect(await titles()).toEqual([...before, "A football"]);
+  // The rest of what the link shows stays as it was.
+  const part = (await owner.query(api.owner.shares.forList, { listId })).at(-1)!.ideas;
+  expect(part).toEqual([...link!.ideas, { wishId, options: 1, offers: 0 }]);
+  await show(false);
+  expect(await titles()).toEqual(before);
+
+  const args = { shareId, wishId: wishId as string, revision, shown: true };
+  const attempt = (changes: Partial<typeof args>, who = owner) =>
+    who.mutation(api.owner.shares.showWish, { ...args, ...changes });
+  await expect(attempt({ revision: revision + 1 })).rejects.toMatchObject(refused("conflict"));
+  await expect(attempt({}, stranger)).rejects.toMatchObject(refused("not_found"));
+  await expect(attempt({ wishId: listId })).rejects.toMatchObject(refused("not_found"));
+  // Showing an idea shows all of it.
+  const { id, revision: current, options } = await puzzle();
+  await attempt({ wishId: id, revision: current });
+  expect((await parent.see()).wishes[0]!.options).toHaveLength(options.length);
+});
+
 test("a list has at most ten working links", async () => {
   const { pick, publish, owner, listId } = await withLinks();
   const moon = await pick("Moon");

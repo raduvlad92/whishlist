@@ -6,7 +6,7 @@ import { shopHost } from "../../shared/shopLink.ts";
 import { readTags } from "../../shared/tags.ts";
 import { type PrivateIdeaInput, privateIdeaInput } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
+import { regionalLocale } from "../ui/language.ts";
 import { amountProblem, linkProblem, tagsProblem } from "./wishForm.ts";
 
 export type PrivateIdea = FunctionReturnType<typeof api.owner.privateIdeas.mine>["ideas"][number];
@@ -53,7 +53,7 @@ export const privateFieldsOf = (idea: PrivateIdea | null, currency: Currency): P
   profileName: idea?.profileName ?? "",
   title: idea?.title ?? "",
   details: idea?.details ?? "",
-  amount: idea?.price ? amountText(idea.price, getLocale()) : "",
+  amount: idea?.price ? amountText(idea.price, regionalLocale()) : "",
   currency: idea?.price?.currency ?? currency,
   url: idea?.url ?? "",
   note: idea?.note ?? "",

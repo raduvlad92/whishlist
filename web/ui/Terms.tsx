@@ -1,22 +1,17 @@
-import type { Kind, Term } from "../../shared/kinds.ts";
-import { kindText, termText } from "./words.ts";
+import type { Term } from "../../shared/kinds.ts";
+import { termText } from "./words.ts";
 
-/** What type of idea it is, unless that is obvious, and what matters about it. */
-export function Terms({ kind, terms }: { kind: Kind; terms: Term[] }) {
-  const type = kindText(kind);
+/** What matters about an idea. */
+export function Terms({ terms }: { terms: Term[] }) {
+  if (terms.length === 0) return null;
   return (
-    <>
-      {type && <p className="mt-2 text-sm font-semibold">{type}</p>}
-      {terms.length > 0 && (
-        <dl className="mt-2 grid gap-2">
-          {terms.map(({ name, text }) => (
-            <div key={name}>
-              <dt className="text-sm text-muted">{termText(name)}</dt>
-              <dd className="whitespace-pre-line wrap-anywhere">{text}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </>
+    <dl className="mt-3 grid grid-cols-[fit-content(45%)_1fr] gap-x-4 gap-y-1">
+      {terms.map(({ name, text }) => (
+        <div key={name} className="contents">
+          <dt className="text-muted">{termText(name)}</dt>
+          <dd className="font-medium whitespace-pre-line wrap-anywhere">{text}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

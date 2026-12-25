@@ -1,54 +1,141 @@
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque/wght.css";
+@import "@fontsource-variable/gabarito/wght.css";
 
-/* tests/unit/themes.test.ts checks that every text can be read in every theme. */
+/*
+ * The look is that of a wrapped gift, see docs/design.md. tests/unit/themes.test.ts checks that
+ * every text can be read in every theme.
+ */
 @theme {
-  --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --font-sans: "Gabarito Variable", system-ui, sans-serif;
 
-  --color-canvas: #eff4f3;
+  --color-canvas: #eef3ee;
   --color-surface: #ffffff;
-  --color-ink: #12303b;
-  --color-muted: #48636c;
-  --color-line: #cddbda;
-  --color-accent: #0f5c6e;
-  --color-accent-strong: #0a4452;
+  --color-ink: #12291f;
+  --color-muted: #4a6156;
+  --color-line: #cbd9cf;
+  /* Around fields, where a line would be too faint to find. */
+  --color-edge: #73887d;
+  --color-accent: #0f5b43;
+  --color-accent-strong: #0a4231;
   --color-on-accent: #ffffff;
+  /* Behind things that are chosen or worth a look. */
+  --color-tint: #dceae0;
   /* Yours: a gift you chose. */
-  --color-mine: #ffedbd;
+  --color-mine: #fde7ec;
   --color-danger: #a8321c;
+  /* Behind a price. */
+  --color-tag: #fbc4d0;
+
+  /* Wrapping paper and what is printed on it. */
+  --color-paper: #0f5b43;
+  --color-print-a: #2f8463;
+  --color-print-b: #a7d3b7;
+  --color-print-c: #f6b8c6;
+  /* Around an idea, a ribbon means that somebody has it. It is never there just to look nice. */
+  --color-ribbon: #f793ac;
+  --color-ribbon-fold: #d96a88;
+
+  /* The edge of a sheet of paper lying on another. */
+  --shadow-sheet: 0 0 0 1px var(--color-line), 0 3px 0 var(--color-line);
+
+  /* The one big moment: a gift gets wrapped as soon as it is yours. */
+  --animate-unroll: unroll 500ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards;
+  --animate-pull: unroll 350ms 350ms ease-out backwards;
+  --animate-tie: tie 450ms 600ms cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+  @keyframes unroll {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes tie {
+    from {
+      scale: 0;
+    }
+  }
 }
 
-/* The colours above are the "calm" theme. See shared/themes.ts. */
+/*
+ * The colours above are the "calm" theme, see shared/themes.ts. It needs them again for a calm
+ * list that is shown on the page of another one.
+ */
+[data-theme="calm"] {
+  --color-canvas: #eef3ee;
+  --color-ink: #12291f;
+  --color-muted: #4a6156;
+  --color-line: #cbd9cf;
+  --color-edge: #73887d;
+  --color-accent: #0f5b43;
+  --color-accent-strong: #0a4231;
+  --color-tint: #dceae0;
+  --color-mine: #fde7ec;
+  --color-tag: #fbc4d0;
+  --color-paper: #0f5b43;
+  --color-print-a: #2f8463;
+  --color-print-b: #a7d3b7;
+  --color-print-c: #f6b8c6;
+  --color-ribbon: #f793ac;
+  --color-ribbon-fold: #d96a88;
+}
+
 [data-theme="warm"] {
-  --color-canvas: #fcf4e6;
-  --color-ink: #3a2710;
-  --color-muted: #6b5230;
-  --color-line: #ecdab8;
-  --color-accent: #84480c;
-  --color-accent-strong: #633507;
-  --color-mine: #ffdccb;
+  --color-canvas: #fbeff0;
+  --color-ink: #34101f;
+  --color-muted: #70465a;
+  --color-line: #edcfd7;
+  --color-edge: #9b7484;
+  --color-accent: #a31545;
+  --color-accent-strong: #7c0e33;
+  --color-tint: #f9dfe5;
+  --color-mine: #fff0c9;
+  --color-tag: #ffcf6b;
+  --color-paper: #b81d4f;
+  --color-print-a: #dd5a80;
+  --color-print-b: #ffc9be;
+  --color-print-c: #ffd98a;
+  --color-ribbon: #ffc44d;
+  --color-ribbon-fold: #dc961a;
 }
 
 [data-theme="bright"] {
-  --color-canvas: #f6f1ff;
-  --color-ink: #2b1650;
-  --color-muted: #5c4a80;
-  --color-line: #ddd0f4;
-  --color-accent: #6b2fb8;
-  --color-accent-strong: #4f1f8f;
-  --color-mine: #fff0a8;
+  --color-canvas: #fff8e0;
+  --color-ink: #1a1650;
+  --color-muted: #504c84;
+  --color-line: #ebdfb6;
+  --color-edge: #7c79ab;
+  --color-accent: #3d34c4;
+  --color-accent-strong: #2c2596;
+  --color-tint: #e7e5fc;
+  --color-mine: #eceafd;
+  --color-tag: #ffd23f;
+  --color-paper: #ffd23f;
+  --color-print-a: #4a40d4;
+  --color-print-b: #ff7a5c;
+  --color-print-c: #ffe891;
+  --color-ribbon: #4a40d4;
+  --color-ribbon-fold: #2f27a3;
 }
 
 @layer base {
   body {
     background: var(--color-canvas);
     color: var(--color-ink);
+    line-height: 1.45;
   }
 
   h1,
-  h2 {
-    font-family: var(--font-display);
-    letter-spacing: -0.01em;
+  h2,
+  h3 {
+    text-wrap: balance;
+    line-height: 1.12;
+  }
+
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
   }
 
   :focus-visible {
@@ -56,19 +143,75 @@
     outline-offset: 2px;
   }
 
+  /* The arrow of the system looks different everywhere, and sits too close to the edge. */
+  select:not(.appearance-none) {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--color-accent) 50%),
+      linear-gradient(135deg, var(--color-accent) 50%, transparent 50%);
+    background-position:
+      right 1.25rem center,
+      right 0.875rem center;
+    background-size: 0.375rem 0.375rem;
+    background-repeat: no-repeat;
+  }
+  @media (forced-colors: active) {
+    select:not(.appearance-none) {
+      appearance: auto;
+    }
+  }
+
+  /* The one in Safari and Chrome is always blue. */
+  [type="search"]::-webkit-search-cancel-button {
+    appearance: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    cursor: pointer;
+    background:
+      linear-gradient(45deg, transparent 46%, var(--color-accent) 46% 54%, transparent 54%),
+      linear-gradient(-45deg, transparent 46%, var(--color-accent) 46% 54%, transparent 54%);
+    clip-path: inset(0.3125rem);
+  }
+
+  /* Whatever has focus must not end up behind the buttons at the bottom of the screen. */
+  html:has([data-action-bar]) {
+    scroll-padding-bottom: 8rem;
+  }
+
   /* Headings receive focus only so that screen readers continue from there. */
   h1:focus-visible,
-  h2:focus-visible {
+  h2:focus-visible,
+  h3:focus-visible {
     outline-style: dotted;
     outline-width: 2px;
   }
 }
 
-/* A gift that someone has covered looks wrapped. */
-@utility wrapped {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    var(--color-surface) 0 14px,
-    var(--color-canvas) 14px 28px
-  );
+/* Where the ribbons of a wrapped gift cross. */
+@layer components {
+  .cover {
+    --x: 3.75rem;
+    --y: 2.75rem;
+  }
+}
+
+/* For what people typed. German knows words that need more than one line on a phone. */
+@utility long-words {
+  overflow-wrap: anywhere;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 12 4 4;
+}
+
+/* A gift tag: two corners cut off, and a hole for the string. */
+@utility gift-tag {
+  clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%, 0 20px);
+  mask: radial-gradient(circle 8px at 2.75rem 1.25rem, transparent 94%, black);
+}
+
+/* The same shape lying on its side, small enough for a price. */
+@utility price-tag {
+  clip-path: polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 50%);
+  mask: radial-gradient(circle 3px at 13px 50%, transparent 90%, black);
 }

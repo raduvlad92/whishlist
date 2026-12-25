@@ -2,6 +2,7 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, vi } from "vitest";
 import { api, internal } from "../../convex/_generated/api.js";
+import type { ReserveResult } from "../../convex/guest/reservations.ts";
 import schema from "../../convex/schema.ts";
 import type { CommitmentAction } from "../../shared/commitments.ts";
 import type { Receipt } from "../../shared/contracts.ts";
@@ -20,6 +21,12 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.useRealTimers();
 });
+
+/** What a guest who reserved something still has once they can't open the list any more. */
+export function withoutList(result: ReserveResult) {
+  if (result.outcome !== "reserved") throw new Error("Could not reserve");
+  return { ...result.receipt, offers: [], listTitle: null };
+}
 
 /** Leo's list in a simulated backend, and what guests can do with it. */
 export async function setup() {

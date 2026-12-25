@@ -8,6 +8,7 @@ import {
   heading,
   openAddress,
   openLeosList,
+  openPreview,
   signIn,
 } from "./page.ts";
 
@@ -29,20 +30,22 @@ test("a Romanian guest reserves something from a list in euros", async ({ browse
   const guest = await visitor(browser, "ro-RO");
   await guest.goto(addressOf(links.class));
   await speaks(guest, "ro");
-  await expect(guest.getByText("15,00 EUR")).toBeVisible();
+  await expect(guest.getByText("15 EUR")).toBeVisible();
   await guest.getByRole("button", { name: "Îl dăruiesc eu: Mars" }).click();
   await expect(guest.getByText("Rezervat pentru tine", { exact: true })).toBeVisible();
-  await expect(guest.getByRole("status")).toHaveText("Ai rezervat: Mars. Mai trebuie să îl cumperi.");
+  await expect(guest.getByRole("status")).toHaveText(
+    "Ai rezervat: One space puzzle, Mars. Mai trebuie să îl cumperi.",
+  );
   await expectAccessible(guest);
 
   // The same amount, option and state in another language, and what the organiser wrote as it is.
   await picker(guest).focus();
   await picker(guest).selectOption("Italiano");
   await expect(guest.getByText("L’hai prenotato tu", { exact: true })).toBeVisible();
-  await expect(guest.getByText(/^Mars · 15,00\s€$/)).toBeVisible();
+  await expect(guest.getByText(/^15\s€$/)).toBeVisible();
   await expect(guest.getByText("Any of these would make his day.")).toBeVisible();
   await expect(picker(guest)).toBeFocused();
-  await expect(guest).toHaveTitle("Una lista dei desideri per te");
+  await expect(guest).toHaveTitle("Una lista di idee regalo");
   await expectAccessible(guest);
 
   await guest.goto("/my-gifts");
@@ -60,11 +63,13 @@ test("changing the language keeps what was typed", async ({ page }) => {
   await expect(page).toHaveTitle("Idee hinzufügen · Wishlist");
   await expect(page.getByLabel("Was ist es?")).toHaveValue("A telescope");
   await button(page, "Speichern").click();
-  await expect(heading(page, "A telescope")).toBeVisible();
+  // The names of parts of the page are German now, too.
+  const telescope = page.getByRole("link", { name: "A telescope", exact: true });
+  await expect(telescope).toBeVisible();
 
   await page.reload();
   await speaks(page, "de");
-  await page.getByRole("link", { name: "A telescope bearbeiten" }).click();
+  await telescope.click();
   await expect(page.getByLabel("Preis in EUR")).toHaveValue("12,50");
 });
 
@@ -72,27 +77,32 @@ test("a link has a language, unless whoever opens it chose one", async ({ page, 
   await openLeosList(page);
   await page.getByRole("link", { name: "Create a link" }).click();
   await page.getByLabel("Name of the link").fill("Nonna");
+  await button(page, "Last day and language").click();
   await page.getByLabel("Language of the page").selectOption("Italiano");
   await page.getByRole("checkbox", { name: "Moon" }).check();
-  await button(page, "Preview").click();
+  await openPreview(page);
   await expect(page.getByText("Language of the page: Italiano")).toBeVisible();
   await button(page, "Create a link").click();
   await expect(heading(page, "Nonna")).toBeVisible();
   await expect(page.getByText("Language of the page: Italiano")).toBeVisible();
-  const field = page.getByLabel("Link", { exact: true });
+  const field = page.getByLabel("Address of the link");
   await expect(field).toHaveValue(/#.{43}$/);
 
   // This browser prefers English.
   const guest = await openAddress(browser, await field.inputValue());
-  await expect(guest.getByRole("button", { name: "Lo regalo io: Moon" })).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Lo regalo io: One space puzzle" })).toBeVisible();
   await speaks(guest, "it");
   await guest.goto("/my-gifts");
   await speaks(guest, "it");
   await guest.goBack();
   await picker(guest).selectOption("Deutsch");
-  await expect(guest.getByRole("button", { name: "Das schenke ich: Moon" })).toBeVisible();
+  await expect(
+    guest.getByRole("button", { name: "Das schenke ich: One space puzzle" }),
+  ).toBeVisible();
   await guest.reload();
-  await expect(guest.getByRole("button", { name: "Das schenke ich: Moon" })).toBeVisible();
+  await expect(
+    guest.getByRole("button", { name: "Das schenke ich: One space puzzle" }),
+  ).toBeVisible();
 });
 
 test("a link without a language takes that of the browser", async ({ page, browser }) => {
@@ -100,10 +110,14 @@ test("a link without a language takes that of the browser", async ({ page, brows
   const address = await createLink(page, "Neighbours", ["Moon"]);
   const guest = await visitor(browser, "de-AT");
   await guest.goto(address);
-  await expect(guest.getByRole("button", { name: "Das schenke ich: Moon" })).toBeVisible();
+  await expect(
+    guest.getByRole("button", { name: "Das schenke ich: One space puzzle" }),
+  ).toBeVisible();
   const other = await visitor(browser, "fr-FR");
   await other.goto(address);
-  await expect(other.getByRole("button", { name: "I’ll get this: Moon" })).toBeVisible();
+  await expect(
+    other.getByRole("button", { name: "I’ll get this: One space puzzle" }),
+  ).toBeVisible();
 });
 
 for (const locale of ["de-DE", "it-IT", "ro-RO"]) {
@@ -115,8 +129,8 @@ for (const locale of ["de-DE", "it-IT", "ro-RO"]) {
     await page.goto("/lists");
     await signIn(page, owner);
     const list = `/lists/${listId}`;
-    const screens = ["", "/edit", "/links/new", "/wishes/new", "/order", "/paste", "/copy"];
-    const own = ["/", "/lists", "/lists/archive", "/private", "/private/new"];
+    const screens = ["", "/edit", "/links/new", "/wishes/new", "/order", "/copy"];
+    const own = ["/lists", "/lists/new", "/lists/archive", "/private", "/private/new"];
     for (const path of [...own, ...screens.map((screen) => list + screen)]) {
       await test.step(path, async () => {
         await page.goto(path);

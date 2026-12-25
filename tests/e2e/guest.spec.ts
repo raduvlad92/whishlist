@@ -3,7 +3,15 @@ import { internal } from "../../convex/_generated/api.js";
 import { randomSecret } from "../../shared/crypto.ts";
 import { runMutation, runQuery, seedLeo } from "../backend.ts";
 import type { Link } from "../fixtures/leo.ts";
-import { addressOf, button, expectAccessible, heading, holdEnter, returnToTab, shop } from "./page.ts";
+import {
+  addressOf,
+  button,
+  expectAccessible,
+  heading,
+  holdEnter,
+  returnToTab,
+  shop,
+} from "./page.ts";
 
 const choose = (page: Page, option: string) =>
   page.getByRole("button", { name: `I’ll get this: ${option}` });
@@ -40,7 +48,7 @@ test("reserving Mars on one phone closes the puzzle on the other", async ({ brow
   await expect(parent.page.getByText("Reserved for you", { exact: true })).toBeVisible();
   await expect(parent.page.getByText("You still need to buy it.", { exact: true })).toBeVisible();
   await expect(parent.page.getByRole("status")).toHaveText(
-    "Mars is reserved for you. You still need to buy it.",
+    "One space puzzle, Mars is reserved for you. You still need to buy it.",
   );
   await expect(parent.page.getByRole("heading", { name: "One space puzzle" })).toBeFocused();
   await expectAccessible(parent.page);
@@ -49,6 +57,25 @@ test("reserving Mars on one phone closes the puzzle on the other", async ({ brow
   await expect(grandma.page.getByText("Someone has this covered.")).toBeVisible();
   await expect(grandma.page.getByRole("button")).toHaveCount(0);
   await expectAccessible(grandma.page);
+
+  // In another browser, a gift of your own looks like anybody's, so the page says where to look.
+  const hint = "Did you choose one of these? Open the link where you chose it";
+  await grandma.page.reload();
+  await expect(grandma.page.getByText(hint)).toBeVisible();
+  await expectAccessible(grandma.page);
+  await parent.page.reload();
+  await expect(parent.page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  await expect(parent.page.getByText(hint)).toHaveCount(0);
+});
+
+test("a card with several options says that one of them is enough", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const { page } = await visit(browser, links.class);
+  const hint = page.getByText("One of these is enough.");
+  await expect(hint).toBeVisible();
+  await choose(page, "Moon").click();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  await expect(hint).toHaveCount(0);
 });
 
 test("the class link never reveals Galaxy or its price", async ({ browser }) => {
@@ -66,7 +93,9 @@ test("the class link never reveals Galaxy or its price", async ({ browser }) => 
   }
 });
 
-test("the secret leaves the address bar and scripts cannot read the session", async ({ browser }) => {
+test("the secret leaves the address bar and scripts cannot read the session", async ({
+  browser,
+}) => {
   const { links } = await seedLeo();
   const { context, page } = await visit(browser, links.class);
   await expect(page).toHaveURL(`/g/${links.class.publicId}`);
@@ -99,7 +128,7 @@ test("a guest is asked once whether to reserve before leaving for a shop", async
   const referrers = await standInForShops(context);
 
   await holdEnter(shop(page, "example.com"));
-  const question = page.getByText("Reserve “Moon” first?");
+  const question = page.getByText("Reserve “One space puzzle, Moon” first?");
   await expect(question).toBeFocused();
   await expectAccessible(page);
   const { commitments } = await runQuery(internal.testing.inspectWish, { wishId: wish.id });
@@ -131,7 +160,7 @@ test("whoever reserves before leaving still finds the shop", async ({ browser })
   await button(page, "I’ll get this").click();
   await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText(
-    "Moon is reserved for you. You still need to buy it.",
+    "One space puzzle, Moon is reserved for you. You still need to buy it.",
   );
   await expectAccessible(page);
   const opened = context.waitForEvent("page");
@@ -158,7 +187,9 @@ test("Leo's own view looks the same before and after", async ({ browser }) => {
   expect(await recipient.page.locator("main").innerHTML()).toBe(before);
 });
 
-test("a lost answer is never shown as success, and checking again settles it", async ({ browser }) => {
+test("a lost answer is never shown as success, and checking again settles it", async ({
+  browser,
+}) => {
   const { links, wish } = await seedLeo();
   const { page } = await visit(browser, links.class);
   let lost = false;
@@ -199,8 +230,8 @@ test("the page finds out by itself what happened to a lost answer", async ({ bro
   await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
 
   // Once that is settled, releasing the gift must not bring the old doubt back.
-  await page.getByRole("button", { name: "Release" }).click();
-  await page.getByRole("button", { name: "Yes, release it" }).click();
+  await page.getByRole("button", { name: "I changed my mind" }).click();
+  await page.getByRole("button", { name: "Yes, let it go" }).click();
   await expect(choose(page, "Mars")).toBeVisible();
   await expect(page.getByText("Please don’t buy it yet.")).toHaveCount(0);
 });
@@ -215,21 +246,23 @@ test("a gift can be marked as bought, corrected and released", async ({ browser 
   await button("I bought it").click();
   await expect(page.getByText("You bought this", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "One space puzzle" })).toBeFocused();
-  await expect(button("Release")).toHaveCount(0);
+  await expect(button("I changed my mind")).toHaveCount(0);
   await expectAccessible(page);
   await page.reload();
   await expect(page.getByText("You bought this", { exact: true })).toBeVisible();
 
   await button("I haven’t bought it after all").click();
-  await button("Release").click();
+  await button("I changed my mind").click();
   await expect(page.getByText("Let someone else choose this instead?")).toBeFocused();
   await expectAccessible(page);
   await button("Keep it").click();
-  await expect(button("Release")).toBeFocused();
+  await expect(button("I changed my mind")).toBeFocused();
 
-  await button("Release").click();
-  await button("Yes, release it").click();
-  await expect(page.getByRole("status")).toHaveText("Released. Someone else can choose it now.");
+  await button("I changed my mind").click();
+  await button("Yes, let it go").click();
+  await expect(page.getByRole("status")).toHaveText(
+    "This is no longer reserved for you. Someone else can choose it now.",
+  );
   await expect(choose(page, "Mars")).toBeVisible();
   await returnToTab(grandma.page);
   await expect(choose(grandma.page, "Galaxy")).toBeVisible();
@@ -246,7 +279,8 @@ test("a gift can be managed after its link is turned off", async ({ browser }) =
   await page.getByRole("link", { name: "My gifts" }).click();
 
   await expect(page.getByRole("heading", { name: "My gifts" })).toBeVisible();
-  await expect(page.getByText("Mars · €15.00")).toBeVisible();
+  await expect(page.getByText("Mars", { exact: true })).toBeVisible();
+  await expect(page.getByText("€15", { exact: true })).toBeVisible();
   await expectAccessible(page);
   // Only the gift itself is left. Nothing here says whose list it was on.
   expect(await page.content()).not.toContain("Leo");
@@ -262,6 +296,29 @@ test("a gift can be managed after its link is turned off", async ({ browser }) =
   await expect(page.getByText("We couldn’t confirm that change.").first()).toBeVisible();
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(page.getByText("You bought this", { exact: true })).toBeVisible();
+});
+
+test("a gift remembers where to buy it, for as long as its list can be opened", async ({
+  browser,
+}) => {
+  const { links } = await seedLeo();
+  const { page } = await visit(browser, links.class);
+  await choose(page, "Moon").click();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  await page.goto("/my-gifts");
+  await expect(page.getByText("From “Leo's birthday”")).toBeVisible();
+  await expect(shop(page, "example.com")).toBeVisible();
+  await expect(shop(page, "toys.example.org")).toBeVisible();
+  await expectAccessible(page);
+
+  await runMutation(internal.testing.setShare, {
+    publicId: links.class.publicId,
+    state: "revoked",
+  });
+  await page.reload();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  await expect(shop(page, "example.com")).toHaveCount(0);
+  await expect(page.getByText("Leo's birthday")).toHaveCount(0);
 });
 
 test("a browser without gifts is told where to look", async ({ page }) => {
@@ -285,7 +342,9 @@ test("losing the race is explained", async ({ browser }) => {
   await choose(grandma.page, "Galaxy").click();
   const message = "Someone just reserved this. Nothing has been reserved for you.";
   await expect(grandma.page.getByRole("article").getByText(message)).toBeVisible();
-  await expect(grandma.page.getByText("Someone has this covered.")).toBeVisible();
+  await expect(grandma.page.getByRole("button", { name: /^I’ll get this/ })).toHaveCount(0);
+  // The idea still says what it was, because she was just reading it.
+  await expect(grandma.page.getByText("Galaxy", { exact: true })).toBeVisible();
 });
 
 test("broken links say what to do next", async ({ page }) => {

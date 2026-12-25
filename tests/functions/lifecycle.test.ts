@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { api } from "../../convex/_generated/api.js";
 import { LIMITS } from "../../shared/wishes.ts";
 import { editable, party, plainLink, refused, simpleWish, withOwners } from "./owners.ts";
+import { withoutList } from "./setup.ts";
 
 const { lists, wishes, shares, imports } = api.owner;
 
@@ -158,8 +159,7 @@ test("next year's list has the ideas, and nothing of what guests did", async () 
 
   // Last year's guests keep their receipt and get nothing else.
   expect(await view(links.class, parent)).toBeNull();
-  if (reserved.outcome !== "reserved") throw new Error("Could not reserve");
-  expect(await gifts(parent)).toEqual([{ ...reserved.receipt, readOnly: true }]);
+  expect(await gifts(parent)).toEqual([{ ...withoutList(reserved), readOnly: true }]);
   expect((await list()).state).toBe("archived");
   expect((await puzzle()).title).toBe("One space puzzle");
 });

@@ -60,6 +60,9 @@ export async function wouldSpoil(
   return (await findReveal(ctx, { ownerSessionId: session._id, listId: list._id })) === null;
 }
 
+const works = ({ state, expiresAt }: Doc<"shares">, now: number) =>
+  state === "active" && (expiresAt === null || expiresAt > now);
+
 type OpenShare = { share: Doc<"shares">; list: Doc<"lists"> };
 
 /** A link that currently works, whoever is asking. Checked on every single request. */
@@ -72,10 +75,25 @@ export async function findUsableShare(
     .query("shares")
     .withIndex("by_public_id", (q) => q.eq("publicId", publicId))
     .unique();
-  if (!share || share.state !== "active") return null;
-  if (share.expiresAt !== null && share.expiresAt <= now) return null;
+  if (!share || !works(share, now)) return null;
   const list = await ctx.db.get("lists", share.listId);
   return list?.state === "active" ? { share, list } : null;
+}
+
+/** Whether this session has shown the secret for the current version of the link. */
+async function hasOpened(
+  ctx: QueryCtx,
+  session: Doc<"guestSessions">,
+  share: Doc<"shares">,
+  now: number,
+): Promise<boolean> {
+  const grant = await ctx.db
+    .query("shareGrants")
+    .withIndex("by_session_and_share", (q) =>
+      q.eq("sessionId", session._id).eq("shareId", share._id),
+    )
+    .unique();
+  return grant !== null && grant.expiresAt > now && grant.shareVersion === share.version;
 }
 
 /** A working link that this session has opened with the secret for its current version. */
@@ -86,15 +104,7 @@ export async function openShare(
   now: number,
 ): Promise<OpenShare | null> {
   const open = await findUsableShare(ctx, publicId, now);
-  if (!open) return null;
-  const grant = await ctx.db
-    .query("shareGrants")
-    .withIndex("by_session_and_share", (q) =>
-      q.eq("sessionId", session._id).eq("shareId", open.share._id),
-    )
-    .unique();
-  if (!grant || grant.expiresAt <= now || grant.shareVersion !== open.share.version) return null;
-  return open;
+  return open && (await hasOpened(ctx, session, open.share, now)) ? open : null;
 }
 
 /** The receipt, if this session is allowed to manage it. */
@@ -110,7 +120,7 @@ export async function openReceipt(
       q.eq("sessionId", session._id).eq("commitmentId", commitmentId),
     )
     .unique();
-  const held = grant && (await openGrant(ctx, grant, now));
+  const held = grant && (await openGrant(ctx, session, grant, now));
   return held && held.receipt;
 }
 
@@ -127,12 +137,13 @@ export async function heldGifts(
     .withIndex("by_session", (q) => q.eq("sessionId", session._id))
     .order("desc")
     .take(MAX_RECEIPTS);
-  const held = await Promise.all(grants.map((grant) => openGrant(ctx, grant, now)));
+  const held = await Promise.all(grants.map((grant) => openGrant(ctx, session, grant, now)));
   return held.filter((gift) => gift !== null).filter(({ receipt }) => receipt.state !== "released");
 }
 
 async function openGrant(
   ctx: QueryCtx,
+  session: Doc<"guestSessions">,
   grant: Doc<"receiptGrants">,
   now: number,
 ): Promise<HeldGift | null> {
@@ -143,16 +154,22 @@ async function openGrant(
   const wish = await ctx.db.get("wishes", wishId);
   const list = wish && (await ctx.db.get("lists", wish.listId));
   if (list && list.closedAt !== null && list.closedAt + RECEIPT_AFTER_CLOSING <= now) return null;
-  const receipt = toReceipt(commitment, {
-    readOnly: list?.state !== "active",
-    withdrawn: wish?.state !== "listed",
-  });
+  const isActive = list?.state === "active";
+  const share = commitment.shareId && (await ctx.db.get("shares", commitment.shareId));
+  const canOpen =
+    isActive && share && works(share, now) && (await hasOpened(ctx, session, share, now));
+  const circumstances = { readOnly: !isActive, withdrawn: wish?.state !== "listed" };
+  const receipt = toReceipt(commitment, circumstances, Boolean(canOpen));
   return { receipt, wishId, listId: list?._id ?? null };
 }
 
+/** Without the list, all that is left is what the guest agreed to and may still have to change. */
 export function toReceipt(
-  { _id, optionId, snapshot, state, revision }: Doc<"commitments">,
+  { _id: id, optionId, snapshot, state, revision }: Doc<"commitments">,
   circumstances: Pick<Receipt, "readOnly" | "withdrawn">,
+  canOpenList: boolean,
 ): Receipt {
-  return { id: _id, optionId, ...snapshot, state, revision, ...circumstances };
+  const { offers = [], listTitle = null, ...agreed } = snapshot;
+  const fromList = canOpenList ? { offers, listTitle } : { offers: [], listTitle: null };
+  return { id, optionId, ...agreed, ...fromList, state, revision, ...circumstances };
 }

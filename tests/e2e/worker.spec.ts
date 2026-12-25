@@ -62,7 +62,7 @@ test("responses carry the expected protections", async ({ request }) => {
   });
   // The page is generic, and so is the preview that chats build from it.
   const text = await page.text();
-  expect(text).toContain('<meta property="og:title" content="A wishlist for you" />');
+  expect(text).toContain('<meta property="og:title" content="A list of gift ideas" />');
   for (const publicId of [links.leo.publicId, "never-existed"]) {
     expect(await (await request.get(`/g/${publicId}`)).text()).toBe(text);
   }
@@ -75,12 +75,22 @@ test("responses carry the expected protections", async ({ request }) => {
 });
 
 test("the organiser app may only talk to Convex", async ({ request }) => {
-  for (const path of ["/", "/sign-in", "/lists", "/lists/anything/edit", "/private", "/private/new"]) {
+  for (const path of [
+    "/",
+    "/sign-in",
+    "/lists",
+    "/lists/new",
+    "/lists/anything/edit",
+    "/private",
+    "/private/new",
+  ]) {
     const page = await request.get(path);
     expect(page.status()).toBe(200);
     const policy = page.headers()["content-security-policy"]!;
     const connect = policy.split("; ").find((rule) => rule.startsWith("connect-src"));
-    expect(connect).toMatch(/^connect-src 'self' http:\/\/127\.0\.0\.1:\d+ ws:\/\/127\.0\.0\.1:\d+$/);
+    expect(connect).toMatch(
+      /^connect-src 'self' http:\/\/127\.0\.0\.1:\d+ ws:\/\/127\.0\.0\.1:\d+$/,
+    );
   }
 });
 

@@ -5,36 +5,40 @@ import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { LanguagePicker } from "../ui/LanguagePicker.tsx";
+import { Parcel } from "../ui/Parcel.tsx";
 import { SignInForm, useSignOut } from "./auth.tsx";
 import { forgetBrowser, recogniseBrowser } from "./browser.ts";
 import { Archive } from "./Archive.tsx";
 import { CopyListPage } from "./CopyListPage.tsx";
 import { CopyPage } from "./CopyPage.tsx";
-import { Home } from "./Home.tsx";
+import { Home, StartList } from "./Home.tsx";
+import { forgetForms } from "./kept.ts";
+import { forgetNewIdeas } from "./newIdeas.ts";
 import { LinkEditor } from "./LinkEditor.tsx";
 import { LinkPage } from "./LinkPage.tsx";
 import { ListPage } from "./ListPage.tsx";
 import { ListSettings } from "./ListSettings.tsx";
 import { Lists } from "./Lists.tsx";
+import { Look } from "./Look.tsx";
 import { OnlyOpen } from "./OnlyOpen.tsx";
-import { PastePage } from "./PastePage.tsx";
 import { PrivateIdeaPage } from "./PrivateIdeaPage.tsx";
 import { PrivateIdeas } from "./PrivateIdeas.tsx";
 import { ReviewPage } from "./ReviewPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
-import { Loading, Screen } from "./Screen.tsx";
+import { column, Loading, Screen } from "./Screen.tsx";
 import { forgetAllViews } from "./views.ts";
 import { WishPage } from "./WishPage.tsx";
 
 export function App() {
   return (
-    <>
+    <Look>
       <Header />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/sign-in" element={<SignIn />} />
         <Route element={<SignedIn />}>
           <Route path="/lists" element={<Lists />} />
+          <Route path="/lists/new" element={<StartList />} />
           <Route path="/lists/archive" element={<Archive />} />
           <Route path="/lists/:listId" element={<ListPage />} />
           <Route path="/lists/:listId/copy" element={<CopyListPage />} />
@@ -44,7 +48,6 @@ export function App() {
             <Route path="links/:shareId" element={<LinkPage />} />
             <Route path="links/:shareId/edit" element={<LinkEditor />} />
             <Route path="order" element={<OrderPage />} />
-            <Route path="paste" element={<PastePage />} />
             <Route path="paste/:batchId" element={<ReviewPage />} />
             <Route path="wishes/new" element={<WishPage />} />
             <Route path="wishes/:wishId" element={<WishPage />} />
@@ -59,17 +62,16 @@ export function App() {
           element={<Screen title={m.not_found_title()} intro={m.not_found_body()} />}
         />
       </Routes>
-      <footer className="mx-auto max-w-2xl px-4 pb-8">
-        <div className="-ml-2">
-          <LanguagePicker />
-        </div>
+      <footer className={`${column} pt-4 pb-10`}>
+        <LanguagePicker />
       </footer>
-    </>
+    </Look>
   );
 }
 
 function Header() {
-  const { isAuthenticated } = useConvexAuth();
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { pathname } = useLocation();
   const ensure = useMutation(api.owner.account.ensure);
   const register = useMutation(api.owner.account.rememberBrowser);
   const signOut = useSignOut();
@@ -82,24 +84,34 @@ function Header() {
     }
   }, [isAuthenticated, ensure, register]);
   return (
-    <header className="mx-auto flex max-w-2xl items-center justify-between px-4 pt-4">
+    <header className={`${column} flex items-center justify-between gap-4 pt-3`}>
       <Link
         to={isAuthenticated ? "/lists" : "/"}
-        className="inline-flex min-h-11 items-center font-display text-lg font-bold"
+        className="inline-flex min-h-11 items-center gap-2.5 text-xl font-extrabold"
       >
+        <Parcel className="size-8" />
         {m.app_name()}
       </Link>
-      {isAuthenticated && (
+      {isAuthenticated ? (
         <Button
-          look="quiet"
+          look="plain"
           className="-mr-2"
           onClick={() => {
             forgetAllViews();
+            forgetForms();
+            forgetNewIdeas();
             void forgetBrowser().then(signOut);
           }}
         >
           {m.sign_out()}
         </Button>
+      ) : (
+        !isLoading &&
+        !pathname.startsWith("/sign-in") && (
+          <Link to="/sign-in" className={buttonStyle("quiet", "-mr-2")}>
+            {m.sign_in_title()}
+          </Link>
+        )
       )}
     </header>
   );

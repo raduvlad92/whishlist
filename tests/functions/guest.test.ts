@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { internal } from "../../convex/_generated/api.js";
 import { randomSecret, sha256 } from "../../shared/crypto.ts";
-import { DAY, setup } from "./setup.ts";
+import { DAY, setup, withoutList } from "./setup.ts";
 
 test("a link needs its secret, not just its public ID", async () => {
   const { links, exchange } = await setup();
@@ -98,7 +98,8 @@ test("a guest still learns the result if the link is revoked before the retry", 
   const first = await reserve(links.class, session, "Mars", { requestKey });
   await t.mutation(internal.testing.setShare, { publicId: links.class.publicId, state: "revoked" });
 
-  expect(await reserve(links.class, session, "Mars", { requestKey })).toEqual(first);
+  const retry = await reserve(links.class, session, "Mars", { requestKey });
+  expect(retry).toMatchObject({ outcome: "reserved", receipt: withoutList(first) });
   expect(await view(links.class, session)).toBeNull();
 });
 
@@ -165,7 +166,8 @@ test("browsing access lasts 30 days, and a reservation keeps the session alive f
   expect(await view(links.class, browsing)).toBeNull();
   expect(await view(links.class, holder)).toBeNull();
   // The receipt outlives browsing access, and opening the link again brings the list back.
-  expect(await reserve(links.class, holder, "Mars", { requestKey })).toEqual(first);
+  const retry = await reserve(links.class, holder, "Mars", { requestKey });
+  expect(retry).toMatchObject({ outcome: "reserved", receipt: withoutList(first) });
   expect(await exchange(links.class, holder)).toBe(holder);
   expect((await view(links.class, holder))?.wishes[0]).toMatchObject({ status: "mine" });
 });

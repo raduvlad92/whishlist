@@ -8,9 +8,12 @@ import { byRelevance, isOpen } from "../../shared/lists.ts";
 import { m } from "../paraglide/messages.js";
 import { buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { today } from "./dates.ts";
+import { DraftForm } from "./Home.tsx";
 import { ListCards } from "./ListCards.tsx";
 import { Loading, Screen } from "./Screen.tsx";
+import { Sections } from "./Sections.tsx";
 
 export type OwnListSummary = FunctionReturnType<typeof api.owner.lists.mine>["lists"][number];
 
@@ -30,17 +33,35 @@ export function Lists() {
   const open = byRelevance(found.filter(isOpen), today());
   const closed = found.filter((list) => !isOpen(list));
   return (
-    <Screen title={m.my_lists()} intro={lists.length === 0 ? m.no_lists() : undefined}>
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Link to="/" className={buttonStyle()}>
-          {m.start_list()}
-        </Link>
-        <Link to="/private" className={buttonStyle("secondary")}>
-          {m.private_ideas()}
-        </Link>
-      </div>
+    <Screen
+      title={m.my_lists()}
+      isWide
+      frame={(heading) => (
+        <>
+          <Sections />
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            {heading}
+            {lists.length > 0 && (
+              <Link to="/lists/new" className={buttonStyle()}>
+                <Icon name="plus" />
+                {m.start_list()}
+              </Link>
+            )}
+          </div>
+        </>
+      )}
+    >
+      {/* Without any list, the only thing to do is to start one, so that is what is here. */}
+      {lists.length === 0 && (
+        <section aria-labelledby="start" className="mt-5 max-w-2xl">
+          <h2 id="start" className="mb-4 text-2xl font-extrabold">
+            {m.start_first_list()}
+          </h2>
+          <DraftForm />
+        </section>
+      )}
       {isUseful && (
-        <div role="search" className="mt-6">
+        <div role="search" className="mt-6 max-w-md">
           <Field label={m.find_list()}>
             {(control) => (
               <input
@@ -60,7 +81,7 @@ export function Lists() {
       {open.length > 0 && <ListCards lists={open} />}
       {closed.length > 0 && (
         <>
-          <h2 className="mt-10 text-2xl font-semibold">{m.closed_lists()}</h2>
+          <h2 className="mt-10 text-2xl font-extrabold">{m.closed_lists()}</h2>
           <ListCards lists={closed} level={3} />
         </>
       )}

@@ -1,10 +1,10 @@
-import { type Kind, type TermName, TERMS } from "../../shared/kinds.ts";
+import { type Kind, publicKind, type TermName, TERMS } from "../../shared/kinds.ts";
 import { amountText, type Currency, parseAmount, type Price } from "../../shared/money.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
 import { readTags } from "../../shared/tags.ts";
 import { LIMITS, type WishInput, wishInput } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
+import { regionalLocale } from "../ui/language.ts";
 import type { OwnWish } from "./ListPage.tsx";
 import type { Copied } from "./privateIdea.ts";
 
@@ -39,7 +39,7 @@ export const emptyOption = (): OptionRow => ({ ...emptyRow(), label: "", offers:
 const savedRow = ({ id, price }: { id: string; price: Price | null }): Row => ({
   key: id,
   id,
-  amount: price ? amountText(price, getLocale()) : "",
+  amount: price ? amountText(price, regionalLocale()) : "",
 });
 
 export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFields {
@@ -84,7 +84,7 @@ export function fieldsFrom({ title, details, url, price }: Copied, listCurrency:
   const option = {
     ...emptyOption(),
     label: details,
-    amount: price ? amountText(price, getLocale()) : "",
+    amount: price ? amountText(price, regionalLocale()) : "",
     offers: url ? [{ ...emptyOffer(), url }] : [],
   };
   return { ...fieldsOf(null, price?.currency ?? listCurrency), title, options: [option] };
@@ -171,6 +171,33 @@ export function readFields(fields: WishFields): { wish: WishInput | null; errors
     .filter(({ text }) => text.trim());
   const wish = { kind, title, note, mostWanted, terms, tags, options };
   return { wish: wishInput.parse(wish), errors };
+}
+
+/** The idea as guests would see it if it were saved now, as far as it makes sense already. */
+export function previewOf(fields: WishFields) {
+  const { kind, title, note, mostWanted, currency } = fields;
+  const priceOf = (amount: string): Price | null => {
+    const amountMinor = parseAmount(amount);
+    return amountMinor === null ? null : { amountMinor, currency };
+  };
+  return {
+    kind: publicKind(kind),
+    title: title.trim() || "…",
+    note: note.trim(),
+    mostWanted,
+    terms: TERMS[kind]
+      .map((name) => ({ name, text: fields.terms[name].trim() }))
+      .filter(({ text }) => text),
+    options: rowsOf(fields).map(({ key, label, amount, offers }) => ({
+      id: key,
+      label: isLabelled(kind) ? label.trim() : "",
+      price: priceOf(amount),
+      offers: offers.flatMap((offer) => {
+        const url = parseShopLink(offer.url);
+        return url ? [{ id: offer.key, url, price: priceOf(offer.amount) }] : [];
+      }),
+    })),
+  };
 }
 
 /** A row that was added and left alone does not count. */

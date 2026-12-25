@@ -1,16 +1,23 @@
 import type { ComponentProps } from "react";
 
+/** The one thing to do next stands on an edge, like a key. Everything else lies flat. */
 const looks = {
-  primary: "bg-accent text-on-accent hover:bg-accent-strong",
-  secondary: "border border-accent text-accent hover:bg-surface",
+  primary:
+    "min-h-12 bg-accent px-5 text-on-accent shadow-[0_3px_0_var(--color-accent-strong)] hover:bg-accent-strong active:translate-y-0.75 active:shadow-none",
+  secondary: "min-h-12 border-2 border-accent bg-surface px-4.5 text-accent hover:bg-tint",
+  /** For one of several equal choices, where a column of strong buttons would shout. */
+  choice:
+    "min-h-11 border-2 border-accent bg-surface px-3.5 text-accent hover:bg-accent hover:text-on-accent",
   /** For actions beside more important ones. */
-  quiet: "text-accent underline underline-offset-4 hover:text-accent-strong",
+  quiet: "min-h-11 px-2 text-accent decoration-2 underline-offset-4 hover:underline",
+  /** For ways out, and for whatever ends or removes something. */
+  plain: "min-h-11 px-2 text-muted decoration-2 underline-offset-4 hover:text-ink hover:underline",
 };
 
 type Look = keyof typeof looks;
 
 export const buttonStyle = (look: Look = "primary", className = "") =>
-  `inline-flex min-h-11 items-center justify-center rounded-full font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${look === "quiet" ? "px-2" : "px-5"} ${looks[look]} ${className}`;
+  `inline-flex items-center justify-center gap-2 rounded-md py-1.5 text-center leading-tight font-bold transition-[translate,background-color] duration-100 disabled:cursor-not-allowed disabled:opacity-60 ${looks[look]} ${className}`;
 
 type ButtonProps = ComponentProps<"button"> & { look?: Look };
 

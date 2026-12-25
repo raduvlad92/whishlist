@@ -27,6 +27,7 @@ import {
   insertShare,
   selectOptions,
   type SelectedWish,
+  selectWish,
 } from "../lib/shares.ts";
 import { language } from "../lib/validators.ts";
 import { optionsOf } from "../lib/wishes.ts";
@@ -69,10 +70,14 @@ export const forList = query({
   handler: async (ctx, { listId }) => {
     const list = await findOwnList(ctx, listId);
     if (!list) return [];
-    const shares = await activeShares(ctx, list._id);
+    // The newest first, because a phone only has room for some of them beside the ideas.
+    const shares = (await activeShares(ctx, list._id)).reverse();
     return Promise.all(
       shares.map(async (share) => {
-        const { length: ideas } = await selectionOf(ctx, share);
+        // How much of each idea it shows. An option that was added later is not part of it yet.
+        const ideas = (await selectionOf(ctx, share)).map(({ wishId, optionIds, offerIds }) => {
+          return { wishId, options: optionIds.length, offers: offerIds.length };
+        });
         const { _id: id, label, role, expiresAt } = share;
         return { id, label, role, expiresAt, ideas };
       }),
@@ -218,6 +223,34 @@ export const update = mutation({
     if (details.greeting !== greeting || details.language !== language) {
       await changeMarker(ctx, share._id);
     }
+    return null;
+  },
+});
+
+/**
+ * Puts one idea on a link, with everything that belongs to it now, or takes it off. For organisers
+ * who are looking at the idea already and don't want to go through the whole link again.
+ */
+export const showWish = mutation({
+  args: {
+    shareId: v.string(),
+    wishId: v.string(),
+    /** The version of the idea that the organiser is looking at. */
+    revision: v.number(),
+    shown: v.boolean(),
+  },
+  handler: async (ctx, { shareId, wishId, revision, shown }): Promise<null> => {
+    const share = await requireActiveShare(ctx, shareId);
+    const id = ctx.db.normalizeId("wishes", wishId);
+    const wish = id && (await ctx.db.get("wishes", id));
+    if (wish?.listId !== share.listId || wish.state !== "listed") throw refuse("not_found");
+    if (wish.revision !== revision) throw refuse("conflict");
+    const options = shown ? await optionsOf(ctx, wish._id) : [];
+    await selectWish(ctx, share._id, {
+      wishId: wish._id,
+      optionIds: options.map(({ _id }) => _id),
+      offerIds: options.flatMap(({ offers }) => offers.map((offer) => offer.id)),
+    });
     return null;
   },
 });

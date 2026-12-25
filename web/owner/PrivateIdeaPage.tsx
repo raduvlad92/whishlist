@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
@@ -7,6 +6,7 @@ import { AmountField } from "../ui/AmountField.tsx";
 import { Field } from "../ui/Field.tsx";
 import { likelyCurrency } from "./currency.ts";
 import { CurrencyField, FormFooter } from "./FormParts.tsx";
+import { useKept } from "./kept.ts";
 import { PersonField } from "./PersonField.tsx";
 import {
   type PrivateFields,
@@ -15,7 +15,7 @@ import {
   readPrivateFields,
 } from "./privateIdea.ts";
 import { MissingPrivateIdea, PRIVATE_IDEAS } from "./PrivateIdeas.tsx";
-import { Loading, Screen } from "./Screen.tsx";
+import { Loading, Screen, Unsaved } from "./Screen.tsx";
 import { TagsField } from "./TagsField.tsx";
 import { useForm } from "./useForm.ts";
 import { forgetView } from "./views.ts";
@@ -37,9 +37,13 @@ function Editor({ idea, ideas, people }: Props) {
   const add = useMutation(api.owner.privateIdeas.add);
   const update = useMutation(api.owner.privateIdeas.update);
   const currency = ideas.find(({ price }) => price)?.price?.currency ?? likelyCurrency();
-  const [fields, setFields] = useState(() => privateFieldsOf(idea, currency));
-  const [revision, setRevision] = useState(idea?.revision ?? 0);
-  const change = (changed: Partial<PrivateFields>) => setFields({ ...fields, ...changed });
+  const kept = useKept(`private ${idea?.id ?? "new"}`, () => ({
+    fields: privateFieldsOf(idea, currency),
+    revision: idea?.revision ?? 0,
+  }));
+  const { fields, revision } = kept.value;
+  const change = (changed: Partial<PrivateFields>) =>
+    kept.change({ fields: { ...fields, ...changed }, revision });
 
   const { idea: input, errors } = readPrivateFields(fields);
   const { form, submit, showErrors, dismissConflict, ...status } = useForm(
@@ -54,19 +58,24 @@ function Editor({ idea, ideas, people }: Props) {
         await add({ idea: input });
         forgetView(PRIVATE_IDEAS);
       }
+      kept.forget();
       void navigate("/private");
     },
   );
   const reload = () => {
-    setFields(privateFieldsOf(idea, currency));
-    setRevision(idea?.revision ?? 0);
+    kept.restart();
     dismissConflict();
   };
   const shown = showErrors ? errors : {};
 
   return (
-    <Screen title={idea ? m.edit_idea_title() : m.add_private_idea()} intro={m.private_intro()}>
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
+    <Screen
+      title={idea ? m.edit_idea_title() : m.add_private_idea()}
+      intro={m.private_intro()}
+      back={{ to: "/private", label: m.private_ideas() }}
+    >
+      {kept.wasKept && <Unsaved onDiscard={reload} />}
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
         <PersonField
           value={fields.profileName}
           people={people}
@@ -124,7 +133,10 @@ function Editor({ idea, ideas, people }: Props) {
             value={fields.amount}
             onChange={(amount) => change({ amount })}
           />
-          <CurrencyField value={fields.currency} onChange={(value) => change({ currency: value })} />
+          <CurrencyField
+            value={fields.currency}
+            onChange={(value) => change({ currency: value })}
+          />
         </div>
         <Field label={m.occasion_date()}>
           {(control) => (
@@ -142,7 +154,7 @@ function Editor({ idea, ideas, people }: Props) {
           error={shown.tags}
           onChange={(tags) => change({ tags })}
         />
-        <FormFooter {...status} onReload={reload} back="/private" />
+        <FormFooter {...status} onReload={reload} back="/private" onCancel={kept.forget} />
       </form>
     </Screen>
   );

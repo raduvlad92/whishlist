@@ -33,7 +33,7 @@ export function TagsField({ value, known, error, onChange }: Props) {
       </Field>
       {others.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-2">
-          <p className="text-sm text-muted">{m.tags_known()}</p>
+          <p className="text-muted">{m.tags_known()}</p>
           {others.map((tag) => (
             <Button
               key={tag}

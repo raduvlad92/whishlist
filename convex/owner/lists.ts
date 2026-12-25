@@ -46,6 +46,7 @@ async function describeList(ctx: QueryCtx, list: Doc<"lists">) {
     profileName: profile!.displayName,
     state,
     occasionDate,
+    theme: list.theme ?? DEFAULT_THEME,
     closedAt,
     hasLinks,
   };

@@ -1,14 +1,16 @@
 import { useState } from "react";
+import { isAbove } from "../../shared/browse.ts";
 import type { GuestWish, OptionView, Receipt, ReserveRequest } from "../../shared/contracts.ts";
+import type { Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { reserve } from "./api.ts";
 import { Button } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
-import { Terms } from "../ui/Terms.tsx";
 import { chooseText } from "../ui/words.ts";
 import { BeforeYouGo } from "./BeforeYouGo.tsx";
-import { announcement, Commitment } from "./Commitment.tsx";
+import { announcement, Commitment, ideaOf, Progress } from "./Commitment.tsx";
+import { SinceThen } from "./SinceThen.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
 import { wordsFor } from "./words.ts";
@@ -16,25 +18,32 @@ import { wordsFor } from "./words.ts";
 type Props = {
   publicId: string;
   wish: GuestWish;
+  /** Options above this are left out. */
+  upTo: Price | null;
+  /** Somebody had it when the page opened, so nobody here was about to choose it. */
+  isSettled: boolean;
   /** Choosing is off while we cannot tell whether the gift is still free. */
   disabled: boolean;
+  /** Whether to ask about reserving before a shop opens. Only true the first time. */
+  askFirst: () => boolean;
   onReceipt: (receipt: Receipt) => void;
   onOutdated: () => Promise<void>;
   announce: (message: string) => void;
 };
 
-export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, announce }: Props) {
+export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }: Props) {
+  const { askFirst, onReceipt, onOutdated, announce } = props;
   const words = wordsFor(wish.kind);
   const [problem, setProblem] = useState<string | null>(null);
+  const [wasReleased, setWasReleased] = useState(false);
   const [answers, setAnswers] = useState(0);
   const returnToTitle = () => setAnswers((count) => count + 1);
   const answered = (message: string) => {
     announce(message);
     returnToTitle();
   };
-  /** ID of the shop link that made us ask about reserving. We ask once per gift. */
+  /** ID of the shop link that made us ask about reserving. */
   const [leavingFor, setLeavingFor] = useState<string | null>(null);
-  const [asked, setAsked] = useState(false);
 
   const { pending, start, retry, forget } = useWrite(
     (request: ReserveRequest) => reserve(request),
@@ -54,84 +63,109 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
     },
   );
 
-  const uncertain = pending?.phase === "uncertain" && wish.status !== "mine";
-  const busy = disabled || pending !== null;
-  const choose = (option: OptionView) => {
-    setProblem(null);
-    void start({ publicId, wishId: wish.id, optionId: option.id, view: wish.view });
-  };
-  const nameOf = (option: OptionView) => option.label || wish.title;
-  // Looked up each time, because the organiser may change or remove it meanwhile.
-  const [leaving] = wish.options.flatMap((option) =>
-    option.offers.filter(({ id }) => id === leavingFor).map((offer) => ({ option, offer })),
-  );
-  return (
-    <Card title={wish.title} note={wish.note} mostWanted={wish.mostWanted} answers={answers}>
-      <Terms {...wish} />
-      {wish.status === "mine" && (
+  if (wish.status === "mine") {
+    const { receipt } = wish;
+    return (
+      <Card
+        idea={{ ...ideaOf(receipt), note: wish.note }}
+        look="mine"
+        status={<Progress receipt={receipt} />}
+        answers={answers}
+      >
+        <SinceThen receipt={receipt} wish={wish} />
         <Commitment
-          receipt={wish.receipt}
-          offers={wish.options.find(({ id }) => id === wish.receipt.optionId)?.offers}
+          receipt={receipt}
+          offers={wish.options.find(({ id }) => id === receipt.optionId)?.offers}
           disabled={disabled}
-          onChanged={(receipt) => {
+          onChanged={(changed) => {
             // The page may have learned by itself how an uncertain reservation ended.
             forget();
-            onReceipt(receipt);
+            onReceipt(changed);
+            setWasReleased(changed.state === "released");
           }}
           onOutdated={onOutdated}
           onAnswer={answered}
         />
-      )}
-      {wish.status === "covered" && !uncertain && (
-        <p className="wrapped mt-4 rounded-xl border border-line p-4 font-medium">
-          <span className="rounded bg-surface px-1">{m.covered()}</span>
-        </p>
-      )}
-      {problem && wish.status !== "mine" && <p className="mt-2 text-muted">{problem}</p>}
-      {uncertain && (
-        <Uncertain message={words.uncertain}>
-          <Button onClick={() => void retry()}>{m.check_again()}</Button>
-        </Uncertain>
-      )}
+      </Card>
+    );
+  }
 
-      {wish.status === "available" &&
-        !uncertain &&
-        (leaving ? (
-          <BeforeYouGo
-            kind={wish.kind}
-            name={nameOf(leaving.option)}
-            offer={leaving.offer}
-            busy={busy}
-            onReserve={() => choose(leaving.option)}
-            onLeave={() => {
-              setLeavingFor(null);
-              returnToTitle();
-            }}
-          />
-        ) : (
-          <Options
-            kind={wish.kind}
-            options={wish.options}
-            action={(option) => (
+  const uncertain = pending?.phase === "uncertain";
+  // As long as they may have it themselves, nobody else has it for sure.
+  const isCovered = wish.status === "covered" && !uncertain;
+  if (isCovered && isSettled) {
+    return (
+      <Card idea={wish} look="covered">
+        <p className="text-muted">{m.covered()}</p>
+      </Card>
+    );
+  }
+
+  const busy = disabled || pending !== null;
+  const choose = (option: OptionView) => {
+    setProblem(null);
+    setWasReleased(false);
+    void start({ publicId, wishId: wish.id, optionId: option.id, view: wish.view });
+  };
+  const options = wish.options.filter((option) => !isAbove(option, upTo));
+  const tooExpensive = wish.options.length - options.length;
+  const hasChoice = wish.options.length > 1;
+  // Looked up each time, because the organiser may change or remove it meanwhile.
+  const [leaving] = wish.options.flatMap((option) =>
+    option.offers.filter(({ id }) => id === leavingFor).map((offer) => ({ option, offer })),
+  );
+  const canChoose = !isCovered && !uncertain;
+  const news = problem ?? (isCovered ? m.covered() : wasReleased ? m.released() : null);
+  return (
+    <Card idea={{ ...wish, options }} answers={answers}>
+      {canChoose && leaving ? (
+        <BeforeYouGo
+          kind={wish.kind}
+          name={[wish.title, hasChoice && leaving.option.label].filter(Boolean).join(", ")}
+          offer={leaving.offer}
+          busy={busy}
+          onReserve={() => choose(leaving.option)}
+          onLeave={() => {
+            setLeavingFor(null);
+            returnToTitle();
+          }}
+        />
+      ) : (
+        <Options
+          kind={wish.kind}
+          options={options}
+          action={
+            canChoose &&
+            ((option, look) => (
               <Button
+                look={look}
                 aria-label={m.choose_option({
                   action: chooseText(wish.kind),
-                  option: nameOf(option),
+                  option: (hasChoice && option.label) || wish.title,
                 })}
                 disabled={busy}
                 onClick={() => choose(option)}
               >
                 {pending?.request.optionId === option.id ? m.choosing() : chooseText(wish.kind)}
               </Button>
-            )}
-            onVisit={(offer, event) => {
-              if (asked || busy) return;
-              event.preventDefault();
-              setAsked(true);
-              setLeavingFor(offer.id);
-            }}
-          />
-        ))}
+            ))
+          }
+          onVisit={(offer, event) => {
+            if (!canChoose || busy || !askFirst()) return;
+            event.preventDefault();
+            setLeavingFor(offer.id);
+          }}
+        />
+      )}
+      {tooExpensive > 0 && (
+        <p className="mt-3 text-sm text-muted">{m.options_above({ count: tooExpensive })}</p>
+      )}
+      {news && <p className="mt-3 border-t border-line pt-3 font-medium">{news}</p>}
+      {uncertain && (
+        <Uncertain message={words.uncertain}>
+          <Button onClick={() => void retry()}>{m.check_again()}</Button>
+        </Uncertain>
+      )}
     </Card>
   );
 }

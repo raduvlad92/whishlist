@@ -24,3 +24,13 @@ export const lastDayBefore = (moment: number) => dayOf(new Date(moment - 1));
 /** Shows the day on which something happened, where the organiser is. */
 export const formatDay = (moment: number, locale: string): string =>
   new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(moment);
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** How far away a date is from here, in the largest unit that still says something. */
+export function timeUntil(date: string, locale: string): string {
+  const days = Math.round((Date.parse(date) - Date.parse(today())) / DAY);
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  if (Math.abs(days) <= 45) return format.format(days, "day");
+  return format.format(Math.round(days / 30.44), "month");
+}

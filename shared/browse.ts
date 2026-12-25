@@ -35,17 +35,21 @@ export type Filter = {
 const simplified = (text: string) =>
   text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/ß/g, "ss");
 
-const pricesOf = ({ options }: Idea): Price[] =>
-  options
-    .flatMap(({ price, offers }) => [price, ...offers.map((offer) => offer.price)])
-    .filter((price) => price !== null);
+/** What an option costs, in every shop that sells it. */
+export function pricesOf({ price, offers }: Idea["options"][number]): Price[] {
+  const prices = offers.length === 0 ? [price] : offers.map((offer) => offer.price ?? price);
+  return prices.filter((known) => known !== null);
+}
 
 function hasWords(idea: Idea, text: string): boolean {
   const { title, note, terms = [], options, tags = [], person } = idea;
   const wanted = terms.map((term) => term.text);
   const labels = options.map(({ label }) => label);
   const shops = options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url)));
-  return containsWords([title, note, person, ...wanted, ...labels, ...shops, ...tags].join("\n"), text);
+  return containsWords(
+    [title, note, person, ...wanted, ...labels, ...shops, ...tags].join("\n"),
+    text,
+  );
 }
 
 /** Every word has to appear somewhere, in any order. */
@@ -59,17 +63,28 @@ export function containsWords(content: string, text: string): boolean {
 export function matches(idea: Idea, { text, tag, upTo }: Filter): boolean {
   if (tag !== null && !idea.tags?.some((other) => tagKey(other) === tagKey(tag))) return false;
   // Amounts in another currency say nothing about this limit, and neither does a missing one.
-  if (upTo && !(cheapest(idea, upTo.currency) <= upTo.amountMinor)) return false;
+  if (upTo && !(cheapest(idea.options, upTo.currency) <= upTo.amountMinor)) return false;
   return hasWords(idea, text);
 }
 
 /** Infinite if there is no price in this currency. */
-const cheapest = (idea: Idea, currency: Currency): number =>
+const cheapest = (options: Idea["options"], currency: Currency): number =>
   Math.min(
-    ...pricesOf(idea)
+    ...options
+      .flatMap(pricesOf)
       .filter((price) => price.currency === currency)
       .map(({ amountMinor }) => amountMinor),
   );
+
+export const hasPrice = ({ options }: Idea, currency: Currency) =>
+  Number.isFinite(cheapest(options, currency));
+
+/** Whether an option of a matching idea is known to cost more than someone wants to spend. */
+export function isAbove(option: Idea["options"][number], upTo: Price | null): boolean {
+  if (!upTo) return false;
+  const lowest = cheapest([option], upTo.currency);
+  return Number.isFinite(lowest) && lowest > upTo.amountMinor;
+}
 
 /** Whatever is equal keeps the order of the list. */
 export function sorted<T extends Idea>(ideas: T[], sort: Sort, currency: Currency | null): T[] {
@@ -80,7 +95,7 @@ export function sorted<T extends Idea>(ideas: T[], sort: Sort, currency: Currenc
       case "newest":
         return -(idea.addedAt ?? 0);
       case "price":
-        return currency ? cheapest(idea, currency) : 0;
+        return currency ? cheapest(idea.options, currency) : 0;
       case "list":
         return 0;
     }
@@ -94,8 +109,29 @@ export function sorted<T extends Idea>(ideas: T[], sort: Sort, currency: Currenc
 /** The currencies of all prices, the most common one first. */
 export function currenciesOf(ideas: Idea[]): Currency[] {
   const counts = new Map<Currency, number>();
-  for (const { currency } of ideas.flatMap(pricesOf)) {
+  for (const { currency } of ideas.flatMap(({ options }) => options.flatMap(pricesOf))) {
     counts.set(currency, (counts.get(currency) ?? 0) + 1);
   }
   return [...counts].sort(([, a], [, b]) => b - a).map(([currency]) => currency);
+}
+
+/** Round amounts, in whole units of a currency, that people might want to spend. */
+const ROUND = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500, 1_000, 2_000, 5_000];
+
+/** A limit that leaves fewer ideas than this is no help in choosing one. */
+const ENOUGH = 3;
+
+/** Up to three limits that each leave a different part of these ideas. */
+export function budgetsFor(ideas: Idea[], currency: Currency | null): Price[] {
+  if (!currency) return [];
+  const amounts = ideas.map(({ options }) => cheapest(options, currency)).filter(Number.isFinite);
+  const within = (limit: number) => amounts.filter((amount) => amount <= limit).length;
+  const useful = ROUND.map((units) => units * 100).filter((limit, index) => {
+    const before = index === 0 ? 0 : within(ROUND[index - 1]! * 100);
+    const left = within(limit);
+    return left >= ENOUGH && left > before && left < amounts.length;
+  });
+  const last = useful.length - 1;
+  const chosen = last < 3 ? useful : [useful[0]!, useful[Math.round(last / 2)]!, useful[last]!];
+  return chosen.map((amountMinor) => ({ amountMinor, currency }));
 }

@@ -12,8 +12,8 @@ function coloursIn(selector: string) {
 }
 
 const base = coloursIn("@theme");
-const coloursOf = (theme: string): Record<string, string> =>
-  theme === DEFAULT_THEME ? base : { ...base, ...coloursIn(`[data-theme="${theme}"]`) };
+const own = (theme: string) => coloursIn(`[data-theme="${theme}"]`);
+const coloursOf = (theme: string): Record<string, string> => ({ ...base, ...own(theme) });
 
 /** WCAG 2.2: relative luminance. */
 function luminance(hex: string) {
@@ -44,11 +44,21 @@ test("contrast is measured the way WCAG does", () => {
   expect(contrast("767676", "ffffff")).toBeCloseTo(4.54, 2);
 });
 
+test("the first theme looks the same on the page of another one", () => {
+  expect(coloursOf(DEFAULT_THEME)).toEqual(base);
+  // Whatever any theme changes has to be changed back.
+  for (const theme of THEMES) expect(Object.keys(own(theme))).toEqual(Object.keys(own("calm")));
+});
+
 test.each(THEMES)("everything can be read in the %s theme", (theme) => {
-  const backgrounds = ["canvas", "surface", "mine"];
+  const backgrounds = ["canvas", "surface", "mine", "tint"];
   const texts = ["ink", "muted", "accent", "accent-strong", "danger"];
   expect(tooClose(theme, texts, backgrounds, 4.5)).toEqual([]);
   expect(tooClose(theme, ["on-accent"], ["accent", "accent-strong"], 4.5)).toEqual([]);
+  // A price.
+  expect(tooClose(theme, ["ink"], ["tag"], 4.5)).toEqual([]);
   // Edges of fields and buttons, and the ring around whatever has the focus.
-  expect(tooClose(theme, ["muted", "accent", "danger"], backgrounds, 3)).toEqual([]);
+  expect(tooClose(theme, ["edge", "accent", "danger"], backgrounds, 3)).toEqual([]);
+  // The ribbon has to stand out from the paper, because it carries a meaning.
+  expect(tooClose(theme, ["ribbon"], ["paper"], 3)).toEqual([]);
 });

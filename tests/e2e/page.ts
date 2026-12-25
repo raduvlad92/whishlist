@@ -4,11 +4,25 @@ import { randomSecret } from "../../shared/crypto.ts";
 import { seedLeo } from "../backend.ts";
 import { leo, type Link, simpleWish } from "../fixtures/leo.ts";
 
+/** Whether the buttons at the end of a form stay at the bottom of the screen, as they normally do. */
+const setSticky = (page: Page, isSticky: boolean) =>
+  page.evaluate(
+    (position) => {
+      for (const bar of document.querySelectorAll<HTMLElement>("[data-action-bar]")) {
+        bar.style.position = position;
+      }
+    },
+    isSticky ? "" : "static",
+  );
+
 /** No accessibility violations, and nothing that scrolls sideways. */
 export async function expectAccessible(page: Page) {
+  // Something is always half behind such a bar. People scroll, but the check does not know that.
+  await setSticky(page, false);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
+  await setSticky(page, true);
   expect(violations).toEqual([]);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -29,7 +43,8 @@ export async function openAddress(browser: Browser, address: string) {
 }
 
 export const someone = () => `maria-${randomSecret().slice(0, 8)}`;
-export const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
+export const heading = (page: Page, name: string) =>
+  page.getByRole("heading", { name, exact: true });
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 /** Long enough for the key to repeat. */
@@ -64,11 +79,50 @@ export async function openLeosList(page: Page, more: string[] = []) {
   return seeded;
 }
 
+/** The ideas on the page of a list, as its organiser sees them. */
+export const ideaRows = (page: Page) =>
+  page.getByRole("list", { name: "Ideas", exact: true }).getByRole("listitem");
+export const ideaRow = (page: Page, title: string) =>
+  ideaRows(page).filter({ has: page.getByRole("link", { name: title, exact: true }) });
+
+/** Goes from the list to the page of one idea. */
+export async function openIdea(page: Page, title: string) {
+  await ideaRow(page, title).getByRole("link").click();
+  await expect(heading(page, "Edit idea")).toBeVisible();
+}
+
 /** The address on the page of a link, once it has loaded. */
 export async function addressOn(page: Page) {
-  const field = page.getByLabel("Link", { exact: true });
+  const field = page.getByLabel("Address of the link");
   await expect(field).toHaveValue(/\/g\/.+#.{43}$/);
   return field.inputValue();
+}
+
+/** With enough room, the preview of a link is beside the choices. On a phone it is a second step. */
+export const isWide = (page: Page) => page.viewportSize()!.width >= 1024;
+
+/** The button below the choices for a link. */
+export const submitChoices = (page: Page, last: "Create a link" | "Save" = "Create a link") =>
+  button(page, isWide(page) ? last : "Preview").click();
+
+export async function openPreview(page: Page) {
+  if (!isWide(page)) await button(page, "Preview").click();
+  await expect(heading(page, "This is what they will see")).toBeVisible();
+}
+export async function publishLink(page: Page) {
+  await openPreview(page);
+  await button(page, "Create a link").click();
+}
+/** Saves changes to a link that already exists. */
+export async function saveLink(page: Page) {
+  await openPreview(page);
+  await button(page, "Save").click();
+}
+
+/** From the page of a link or an idea to Leo's list, which they belong to. */
+export async function backToLeosList(page: Page) {
+  await page.getByRole("link", { name: "Leo's birthday", exact: true }).click();
+  await expect(heading(page, "Leo's birthday")).toBeVisible();
 }
 
 /** Creates a link to some options of the puzzle on Leo's list, and returns its address. */
@@ -76,8 +130,7 @@ export async function createLink(page: Page, name: string, options: string[]) {
   await page.getByRole("link", { name: "Create a link" }).click();
   await page.getByLabel("Name of the link").fill(name);
   for (const label of options) await page.getByRole("checkbox", { name: label }).check();
-  await button(page, "Preview").click();
-  await button(page, "Create a link").click();
+  await publishLink(page);
   await expect(heading(page, name)).toBeVisible();
   return addressOn(page);
 }

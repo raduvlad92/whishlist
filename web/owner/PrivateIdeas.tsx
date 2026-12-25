@@ -5,16 +5,20 @@ import { api } from "../../convex/_generated/api.js";
 import type { Idea, Sort } from "../../shared/browse.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
+import { regionalLocale } from "../ui/language.ts";
+import { arrange, type View, wholeList } from "../ui/arrange.ts";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
-import { arrange, Finder, type View, wholeList } from "../ui/Finder.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import { PriceTag } from "../ui/Labels.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
 import { formatDate, formatDay } from "./dates.ts";
+import { Finder } from "./Finder.tsx";
 import { named, type PrivateIdea } from "./privateIdea.ts";
 import { explain, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
+import { Sections } from "./Sections.tsx";
 import { useView } from "./views.ts";
 
 export const PRIVATE_IDEAS = "private";
@@ -57,10 +61,25 @@ export function PrivateIdeas() {
   const saved = useQuery(api.owner.privateIdeas.mine);
   if (!saved) return <Loading />;
   return (
-    <Screen title={m.private_ideas()} intro={m.private_intro()}>
-      <Link to="/private/new" className={buttonStyle("primary", "mt-6")}>
-        {m.add_private_idea()}
-      </Link>
+    <Screen
+      title={m.private_ideas()}
+      isWide
+      frame={(heading) => (
+        <>
+          <Sections />
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <div>
+              {heading}
+              <p className="mt-1 max-w-xl text-lg text-muted">{m.private_intro()}</p>
+            </div>
+            <Link to="/private/new" className={buttonStyle()}>
+              <Icon name="plus" />
+              {m.add_private_idea()}
+            </Link>
+          </div>
+        </>
+      )}
+    >
       {saved.ideas.length > 0 ? (
         <Saved ideas={saved.ideas} people={saved.people} />
       ) : (
@@ -89,10 +108,10 @@ function Saved({ ideas, people }: { ideas: PrivateIdea[]; people: string[] }) {
     const inside = arranged.ideas.map(({ idea }) => idea).filter((idea) => idea.status === status);
     const isEmpty = !inside.some((idea) => shown.has(idea));
     const list = (
-      <ul className="mt-4 grid gap-3">
+      <ul className="mt-4 divide-y divide-line rounded-md bg-surface shadow-sheet">
         {inside.map((idea) => (
           // Hidden and not left out, because a question in it may still be open.
-          <li key={idea.id} hidden={!shown.has(idea)}>
+          <li key={idea.id} hidden={!shown.has(idea)} className="p-4 sm:p-5">
             <Card
               idea={idea}
               onGone={(text, card) => {
@@ -140,7 +159,7 @@ function Saved({ ideas, people }: { ideas: PrivateIdea[]; people: string[] }) {
           </Field>
         )}
       </Finder>
-      <h2 ref={openHeading} tabIndex={-1} className="mt-8 text-2xl font-semibold">
+      <h2 ref={openHeading} tabIndex={-1} className="mt-8 text-2xl font-extrabold">
         {m.open_ideas()}
       </h2>
       {open.isEmpty && <p className="mt-2 text-muted">{m.no_open_ideas()}</p>}
@@ -154,7 +173,7 @@ function Saved({ ideas, people }: { ideas: PrivateIdea[]; people: string[] }) {
 function Settled({ title, isEmpty, list }: { title: string; isEmpty: boolean; list: ReactNode }) {
   return (
     <section hidden={isEmpty}>
-      <h2 className="mt-10 text-2xl font-semibold">{title}</h2>
+      <h2 className="mt-10 text-2xl font-extrabold">{title}</h2>
       {list}
     </section>
   );
@@ -201,38 +220,37 @@ function Card({ idea, onGone }: CardProps) {
     void run(() => setStatus({ ideaId: idea.id, status: to }), announcement);
 
   return (
-    <article
-      ref={card}
-      aria-labelledby={headingId}
-      className="rounded-2xl border border-line bg-surface p-5"
-    >
-      <h3
-        id={headingId}
-        tabIndex={-1}
-        className="font-display text-lg font-semibold text-balance wrap-anywhere"
-      >
-        {name}
-      </h3>
-      <p className="text-muted">
-        {m.for_person({ name: idea.profileName })}
-        {date && ` · ${formatDate(date, getLocale())}`}
-      </p>
+    <article ref={card} aria-labelledby={headingId}>
+      <div className="group relative flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 id={headingId} tabIndex={-1} className="text-xl font-extrabold long-words">
+            <Link
+              to={idea.id}
+              className="decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0"
+            >
+              {name}
+            </Link>
+          </h3>
+          <p className="text-muted">
+            {m.for_person({ name: idea.profileName })}
+            {date && ` · ${formatDate(date, regionalLocale())}`}
+          </p>
+        </div>
+        {price && <PriceTag>{formatPrice(price, regionalLocale())}</PriceTag>}
+        <Icon name="next" className="size-5 text-accent" />
+      </div>
       {settledAt !== null && (
-        <p className="mt-1 font-semibold">
+        <p className="mt-1 font-bold">
           {(status === "bought" ? m.bought_on : m.dismissed_on)({
-            date: formatDay(settledAt, getLocale()),
+            date: formatDay(settledAt, regionalLocale()),
           })}
         </p>
       )}
-      {(details || price) && (
-        <p className="mt-1">
-          {[details, price && formatPrice(price, getLocale())].filter(Boolean).join(" · ")}
-        </p>
-      )}
+      {details && <p className="mt-1">{details}</p>}
       <Shops offers={idea.url ? [{ id: idea.id, url: idea.url, price: null }] : []} />
       {text && <p className="mt-1 whitespace-pre-line text-muted wrap-anywhere">{text}</p>}
       {idea.tags.length > 0 && (
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-1 text-muted">
           {m.tagged()} {idea.tags.join(", ")}
         </p>
       )}
@@ -252,14 +270,7 @@ function Card({ idea, onGone }: CardProps) {
           onNo={close}
         />
       ) : (
-        <div className="mt-2 -mb-2 -ml-2 flex flex-wrap gap-x-2">
-          <Link
-            to={idea.id}
-            aria-label={m.edit_idea({ title: name })}
-            className={buttonStyle("quiet")}
-          >
-            {m.edit()}
-          </Link>
+        <div className="mt-1 -mb-2 -ml-2 flex flex-wrap gap-x-2">
           <Link
             to={`${idea.id}/copy`}
             aria-label={m.copy_idea({ title: name })}
@@ -278,7 +289,7 @@ function Card({ idea, onGone }: CardProps) {
                 {m.mark_bought()}
               </Button>
               <Button
-                look="quiet"
+                look="plain"
                 disabled={busy}
                 aria-label={m.dismiss_idea({ title: name })}
                 onClick={() => move("dismissed", m.now_dismissed({ title: name }))}
@@ -298,7 +309,7 @@ function Card({ idea, onGone }: CardProps) {
               </Button>
               <Button
                 ref={opener}
-                look="quiet"
+                look="plain"
                 disabled={busy}
                 aria-label={m.delete_idea({ title: name })}
                 onClick={ask}

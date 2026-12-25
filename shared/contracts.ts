@@ -82,6 +82,10 @@ export type Receipt = {
   kind: PublicKind;
   /** What the guest agreed to. The organiser may have changed the idea since. */
   terms: Term[];
+  /** Where to buy it, as far as the guest's link said so. Ends with that link. */
+  offers: OfferView[];
+  /** The list it came from. Null once the guest can't open that any more. */
+  listTitle: string | null;
   state: CommitmentState;
   revision: number;
   /** The organiser closed the list, so this can no longer be changed. */

@@ -1,11 +1,14 @@
 import { useState } from "react";
 import type { CommitmentAction } from "../../shared/commitments.ts";
 import type { ChangeRequest, OfferView, Receipt } from "../../shared/contracts.ts";
+import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { changeReceipt } from "./api.ts";
-import { Button } from "../ui/Button.tsx";
+import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import { PriceTag } from "../ui/Labels.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
-import { Shops } from "../ui/Shops.tsx";
+import { ShopLink, Shops } from "../ui/Shops.tsx";
 import { priceText } from "../ui/words.ts";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
@@ -13,7 +16,7 @@ import { wordsFor } from "./words.ts";
 
 type Props = {
   receipt: Receipt;
-  /** Where to buy it. Unknown away from the list, because the link may no longer show it. */
+  /** Where to buy it now. Away from the list, we know only where it was when they chose it. */
   offers?: OfferView[] | undefined;
   disabled?: boolean;
   onChanged: (receipt: Receipt) => void;
@@ -25,7 +28,7 @@ type Props = {
 /** A gift this guest has taken on, and what they can do with it. */
 export function Commitment({
   receipt,
-  offers = [],
+  offers,
   disabled = false,
   onChanged,
   onOutdated,
@@ -53,19 +56,19 @@ export function Commitment({
     void start({ action, revision: receipt.revision });
   };
 
-  if (receipt.state === "released") return <p className="mt-4 font-medium">{m.released()}</p>;
+  if (receipt.state === "released") return <p className="mt-3 font-medium">{m.released()}</p>;
 
   const words = wordsFor(receipt.kind);
   const bought = receipt.state === "bought";
-  const amount = receipt.price && priceText(receipt.kind, receipt.price);
-  const details = [receipt.optionLabel, amount].filter(Boolean).join(" · ");
   const busy = disabled || pending !== null;
+  // Nobody should buy something that was withdrawn before asking the organiser.
+  const shops = bought || receipt.withdrawn ? [] : (offers ?? receipt.offers);
+  const goTo = shops.length === 1 ? shops[0] : undefined;
   return (
-    <div className="mt-4 rounded-xl bg-mine p-4">
-      <p className="font-semibold">{bought ? words.done : m.reserved_title()}</p>
-      {details && <p className="mt-1">{details}</p>}
-      <p className="mt-1">{nextStep(receipt)}</p>
-      {!bought && <Shops kind={receipt.kind} offers={offers} />}
+    <div className="mt-3">
+      {receipt.price && <PriceTag>{priceText(receipt.kind, receipt.price)}</PriceTag>}
+      <p className="mt-3">{nextStep(receipt)}</p>
+      {!goTo && <Shops kind={receipt.kind} offers={shops} />}
       {problem && <p className="mt-3 font-medium">{problem}</p>}
 
       {receipt.readOnly ? (
@@ -83,32 +86,57 @@ export function Commitment({
           onNo={close}
         />
       ) : (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          {goTo && (
+            <ShopLink href={goTo.url} className={buttonStyle()}>
+              {m.go_to({ place: shopHost(goTo.url) })}
+            </ShopLink>
+          )}
           {bought ? (
-            <Button look="secondary" disabled={busy} onClick={() => change("undo")}>
+            <Button look="plain" className="-ml-2" disabled={busy} onClick={() => change("undo")}>
               {words.undo}
             </Button>
           ) : (
             <>
-              <Button disabled={busy} onClick={() => change("confirm")}>
+              <Button
+                look={goTo ? "secondary" : "primary"}
+                disabled={busy}
+                onClick={() => change("confirm")}
+              >
                 {words.confirm}
               </Button>
-              <Button
-                ref={opener}
-                look="secondary"
-                disabled={busy}
-                onClick={ask}
-              >
+              <Button ref={opener} look="plain" className="-ml-2" disabled={busy} onClick={ask}>
                 {m.release()}
               </Button>
             </>
           )}
         </div>
       )}
-      {!receipt.readOnly && <p className="mt-3 text-sm text-muted">{m.same_browser()}</p>}
+      {!receipt.readOnly && <p className="mt-3 text-muted">{m.same_browser()}</p>}
     </div>
   );
 }
+
+/** The first thing to know about a gift of your own. */
+export function Progress({ receipt }: { receipt: Receipt }) {
+  if (receipt.state === "released") return null;
+  return (
+    <p className="mb-1.5 flex items-center gap-2 font-extrabold text-accent">
+      <span className="grid size-6 place-items-center rounded-full bg-accent text-on-accent">
+        <Icon name="check" className="size-4" />
+      </span>
+      {receipt.state === "bought" ? wordsFor(receipt.kind).done : m.reserved_title()}
+    </p>
+  );
+}
+
+/** The idea as it was when this guest chose it. */
+export const ideaOf = ({ wishTitle, optionLabel, kind, terms }: Receipt) => ({
+  title: wishTitle,
+  kind,
+  terms,
+  options: [{ label: optionLabel }],
+});
 
 function nextStep({ kind, state, withdrawn }: Receipt): string {
   const words = wordsFor(kind);
@@ -121,5 +149,6 @@ export function announcement({ kind, state, optionLabel, wishTitle }: Receipt): 
   const words = wordsFor(kind);
   if (state === "released") return m.released();
   if (state === "bought") return words.doneAnnouncement;
-  return m.reserved_announcement({ option: optionLabel || wishTitle, next: words.nextStep });
+  const option = [wishTitle, optionLabel].filter(Boolean).join(", ");
+  return m.reserved_announcement({ option, next: words.nextStep });
 }

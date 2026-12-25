@@ -5,7 +5,10 @@ import {
   expectAccessible,
   heading,
   holdEnter,
+  ideaRow,
+  ideaRows,
   openAddress,
+  openIdea,
   openLeosList,
 } from "./page.ts";
 
@@ -45,14 +48,13 @@ test("ideas can be put in order with the keyboard alone", async ({ page }) => {
   await page.reload();
   await expect(titles(page)).toHaveText(["Lamp", puzzle, "Kite", "Ball"]);
   await page.getByRole("link", { name: "Done" }).click();
-  await expect(page.getByRole("article")).toHaveText([/^Lamp/, /^One space/, /^Kite/, /^Ball/]);
+  await expect(ideaRows(page)).toHaveText([/^Lamp/, /^One space/, /^Kite/, /^Ball/]);
 });
 
 test("an idea can be dragged further than the screen shows", async ({ page }) => {
   // As on a slow phone. The page has to scroll by time, not by how many frames were drawn.
   await page.addInitScript(() => {
-    window.requestAnimationFrame = (draw) =>
-      window.setTimeout(() => draw(performance.now()), 100);
+    window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 100);
   });
   const more = Array.from({ length: 24 }, (_, i) => `Idea ${i + 1}`);
   await openLeosList(page, more);
@@ -80,7 +82,9 @@ test("tags stay with the organiser, and what is most wanted is for everyone", as
   browser,
 }) => {
   const { links } = await openLeosList(page, ["Ball"]);
-  await page.getByRole("link", { name: "Edit Ball" }).click();
+  await openIdea(page, "Ball");
+  // Most ideas do without tags, so they are out of the way.
+  await page.getByText("Tags and currency").click();
   const tags = page.getByLabel("Tags (optional)");
   await tags.fill("Outdoor, " + "x".repeat(31));
   await button(page, "Save").click();
@@ -92,10 +96,10 @@ test("tags stay with the organiser, and what is most wanted is for everyone", as
   await expect(tags).toBeFocused();
   await expect(tags).toHaveValue("Outdoor, Maybe from Grandma");
   await button(page, "Save").click();
-  const ball = page.getByRole("article", { name: "Ball" });
-  await expect(ball).toContainText("Your tags: Outdoor, Maybe from Grandma");
+  const ball = ideaRow(page, "Ball");
+  await expect(ball).toContainText("#Outdoor #Maybe from Grandma");
   await expect(ball).not.toContainText("Most wanted");
-  await ball.getByRole("link", { name: "Edit Ball" }).click();
+  await openIdea(page, "Ball");
   await page.getByLabel("Most wanted").check();
   await button(page, "Save").click();
   await expect(ball).toContainText("Most wanted");

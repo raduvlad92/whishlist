@@ -14,19 +14,27 @@ type Props = {
   offer: OfferView;
   busy: boolean;
   onReserve: () => void;
+  /** They went to the shop, or changed their mind about it. */
   onLeave: () => void;
 };
 
 /** Asks a guest whether to reserve a gift before they go and look at it in a shop. */
 export function BeforeYouGo({ kind, name, offer, busy, onReserve, onLeave }: Props) {
   return (
-    <Ask question={m.reserve_first({ option: name })} consequence={m.reserve_first_reason()}>
+    <Ask
+      question={m.reserve_first({ option: name })}
+      consequence={m.reserve_first_reason()}
+      onCancel={onLeave}
+    >
       <Button disabled={busy} onClick={onReserve}>
         {busy ? m.choosing() : chooseText(kind)}
       </Button>
       <ShopLink href={offer.url} className={buttonStyle("secondary")} onClick={onLeave}>
         {wordsFor(kind).justLooking}
       </ShopLink>
+      <Button look="plain" disabled={busy} onClick={onLeave}>
+        {m.cancel()}
+      </Button>
     </Ask>
   );
 }

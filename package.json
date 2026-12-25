@@ -9,7 +9,7 @@
   "dependencies": {
     "@clerk/localizations": "4.30.0",
     "@clerk/react": "6.22.4",
-    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/gabarito": "^6.0.0",
     "convex": "1.52.0",
     "hono": "5.0.5",
     "jose": "6.3.1",

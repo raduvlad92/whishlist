@@ -1,0 +1,83 @@
+# Design
+
+How Wishlist looks and behaves, and why. Read this before adding a screen. The [PRD](PRD.md) says what the product has to do.
+
+## The idea
+
+A wishlist is about presents, so it looks like one. Each list is a wrapped gift: paper, a ribbon and a tag that says who it is for. The tag holds the title and the greeting, and everything below it is calm paper with dark text.
+
+One rule keeps this from becoming decoration: **around an idea, wrapping means that somebody has it.** An idea that is still available is an open card. As soon as a guest chooses it, the card gets wrapped in front of them. That is the only animation of its kind, and it stands still for people who asked their device for less motion. What others have chosen is a small parcel. The row of squares on the tag fills with parcels in the same way.
+
+The organiser's screens never show a parcel around an idea, whatever happened. A cover of paper on their pages stands for the whole list.
+
+## Themes
+
+An organiser chooses one per list, and it covers everything a guest sees.
+
+| Theme | Paper | Ribbon |
+| --- | --- | --- |
+| Calm | Green with leaves | Pink |
+| Warm | Raspberry with flowers | Gold |
+| Bright | Yellow with shapes | Violet |
+
+All colours are names in [web/styles.css](../web/styles.css), and components only use the names. `tests/unit/themes.test.ts` checks that every text can be read in every theme, so a new colour belongs in all three blocks. The typeface is Gabarito, served from our own address.
+
+## What every screen has to do
+
+**For guests**
+
+1. The next step is one press away. The price stands on the left and the button on the right, so a long list can be read down its two edges.
+2. The button says what the guest takes on: "I'll get this", "I'll arrange this", "I'll choose something".
+3. Say what others learn, before anyone has to ask. Other guests see that a gift is taken, not by whom, and the organiser isn't told.
+4. Nothing jumps. Where an idea belongs is decided when the page opens. A gift that is taken later stays where it is and says so.
+5. Your own gifts come first when you return.
+6. Tools appear when they help. Searching starts at nine ideas, "Available" once something is taken, and a price limit has to leave at least three ideas.
+
+**For organisers**
+
+1. New ideas are private until they are shown. The page says which ones nobody can see yet and offers to show them with one press. It asks once per visit and does not insist.
+2. A half-shown idea is named as such, because a link never shows new options or shops by itself.
+3. The preview uses the same components as the real page. It always looks as if nobody had chosen anything, and says so.
+4. Save is always in reach at the bottom of the screen, and whatever went wrong is said right above it.
+5. What was typed survives leaving the page. Cancel means that it is no longer wanted.
+6. Never hint at a reservation. Warnings use the same words whether or not a gift was chosen.
+
+## Buttons
+
+There are five, in [web/ui/Button.tsx](../web/ui/Button.tsx).
+
+| Look | For |
+| --- | --- |
+| `primary` | The one thing to do next. At most one for each card or form |
+| `secondary` | The other choice beside it |
+| `choice` | One of several equal choices, such as the options of an idea |
+| `quiet` | Actions beside more important ones |
+| `plain` | Ways out, and whatever ends or removes something |
+
+- A button that goes away must not let another one slide into its place. A second press would hit the wrong one.
+- A press on a button that replaces itself keeps the focus on the page. The new button is the same element, or the focus moves to the heading that says what happened.
+- Anything that cannot be undone asks first, in place, with [Question](../web/ui/Question.tsx). There are no dialogs.
+
+## Words
+
+- Say what happens, not what the software does. "Only you see this" and not "Private item".
+- Buttons are verbs, and the message that follows uses the same verb.
+- Errors say what to do next, and never blame anyone.
+- A **link** is what an organiser sends. Its **address** can be replaced, and the link stays the same.
+- All texts live in `messages/` in four languages. German and Romanian are longer than English, so look at every new screen in German at 320 pixels.
+
+## Accessibility
+
+WCAG 2.2 AA is the minimum. Browser tests check every screen with axe on five devices, and fail if anything scrolls sideways at 320 pixels.
+
+- Everything to press is at least 44 pixels high.
+- Colour is never the only sign. A chosen toggle also has a mark, and a parcel also has a text.
+- A region that announces something is on the page before its text changes.
+- A new page moves the focus to its heading.
+- Dragging always has buttons that do the same.
+
+## How this was tested
+
+Each round of the redesign was photographed on phones and a desktop, with long words, in German at 320 pixels, and in all three themes. An independent review then looked for whatever confuses people. What it found led to the last round: ideas that stayed hidden without anyone noticing, a gift that looked like somebody else's in a second browser, and a preview that promised too much.
+
+Nobody outside the project has used it yet. The unassisted sessions in M4 of the [plan](implementation-plan.md) are the real test.
