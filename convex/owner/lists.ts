@@ -65,6 +65,7 @@ async function describeWish(ctx: QueryCtx, wish: Doc<"wishes">) {
     mostWanted: wish.mostWanted,
     tags: wish.tags,
     revision: wish.revision,
+    addedAt: wish._creationTime,
     /** Its type can no longer change, because guests may have acted on it. */
     kindLocked: await isShared(ctx, wish._id),
     options: options.map(({ _id, label, price, offers }) => ({ id: _id, label, price, offers })),

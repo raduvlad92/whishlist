@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 still has to be put online, which waits for the same accounts. In M2, tickets A1, A6 and B1 are done: organisers can paste up to 30 links at once, check each one and add it. B3 has its first half: order, tags and **Most wanted**. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 still has to be put online, which waits for the same accounts. In M2, tickets A1, A6, B1 and B3 are done: organisers can paste up to 30 links at once, check each one and add it, and put ideas in order. Everyone can search, sort and filter the ideas they can see. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -207,7 +207,7 @@ The two tracks are independent and can run in parallel.
 | --- | --- | --- |
 | B1 | Options, offers and variants editor, up to ten options and five offers each. *Done, including shop links for guests and their approval per link* | ORG-03 |
 | B2 | Image upload, processing, private storage, authorised serving, orphan cleanup | IMP-03, T04 |
-| B3 | Ordering by keyboard and drag, tags, priority, search, filters. *Ordering, tags and priority are done* | ORG-04 |
+| B3 | Ordering by keyboard and drag, tags, priority, search, filters. *Done* | ORG-04 |
 | B4 | Private ideas and the reviewed copy to a list | T11 |
 | B5 | Multiple lists, dashboard, archive, copy for next year | ORG-02 |
 
@@ -320,5 +320,6 @@ Resolved as described.
 | "Material change" is undefined | Title, budget, target, size, colour, edition, condition, required characteristics, and option or offer destination. Notes, tags, order, priority and images are not material. Price changes only re-run the cap |
 | The egress policy asks to exclude private addresses, but a Worker cannot inspect the resolved address before connecting | Rely on the strict host allowlist, HTTPS on port 443 only, no IP addresses, and a check on every redirect |
 | Section 9.3 keeps tags with the published parts of a wish, but nothing says whether guests see them | Only the organiser does. A tag like "maybe from Grandma" is a note to oneself. Priority is a single mark, **Most wanted**, and everyone who sees the idea sees it |
+| The guest list endpoint is described with filters and pages | It has neither. A link shows at most 200 ideas, so the page loads all of them, then searches and filters by itself. A search can then never find something the link leaves out |
 | Rate limits are described as if global | Cloudflare's limiter counts per location. Use it for traffic spikes, and enforce exact limits for email and imports in Convex |
 | Resend remembers email keys for only 24 hours | Never automatically resend a message of uncertain delivery after that. Mark it for review |

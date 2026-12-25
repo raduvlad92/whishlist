@@ -184,11 +184,15 @@ test("a removed idea leaves every link, and whoever chose it is told", async () 
   expect(commitments).toMatchObject([{ state: "reserved" }]);
 });
 
-/** Random IDs differ between two lists anyway. What matters is where the same one appears again. */
+/**
+ * Random IDs differ between two lists anyway. What matters is where the same one appears again. The
+ * lists were also made one after the other, so their dates are left out.
+ */
 function withNumberedIds(answers: unknown): unknown {
   const seen: string[] = [];
   const uuid = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
-  const numbered = JSON.stringify(answers).replace(uuid, (id) => {
+  const undated = JSON.stringify(answers, (key, value) => (key === "addedAt" ? null : value));
+  const numbered = undated.replace(uuid, (id) => {
     if (!seen.includes(id)) seen.push(id);
     return `random-${seen.indexOf(id)}`;
   });

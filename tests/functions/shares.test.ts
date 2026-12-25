@@ -57,8 +57,8 @@ test("a published link shows exactly what the preview showed", async () => {
   const { wishes, title, greeting } = await guest.see();
   expect({ title, greeting }).toEqual({ title: "Leo's birthday", greeting: null });
   expect(wishes).toHaveLength(1);
-  const { kind: _kind, revision: _revision, kindLocked: _locked, tags: _tags, ...shown } = preview[0]!;
-  expect(wishes[0]).toMatchObject(shown);
+  const { id, title: name, note, mostWanted, options } = preview[0]!;
+  expect(wishes[0]).toMatchObject({ id, title: name, note, mostWanted, options });
   expect(await owner.query(api.owner.shares.get, { shareId })).toMatchObject({
     label: "Neighbours",
     state: "active",
