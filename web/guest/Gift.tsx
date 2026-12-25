@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Receipt } from "../../shared/contracts.ts";
-import { Card } from "./Card.tsx";
+import { Card } from "../ui/Card.tsx";
 import { Commitment } from "./Commitment.tsx";
 
 type Props = {

@@ -32,6 +32,7 @@ type Env = {
   readonly CONVEX_SITE_URL: string;
   readonly APP_ENV: "local" | "test" | "production";
   readonly CLERK_JWT_ISSUER_DOMAIN: string | undefined;
+  readonly LINK_KEYS: string;
   readonly SERVICE_KEYS: string;
   readonly TEST_AUTH_JWKS: string | undefined;
 };

@@ -1,50 +1,7 @@
-import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { expect, test } from "vitest";
 import { api } from "../../convex/_generated/api.js";
-import { LIMITS, type Refusal } from "../../shared/wishes.ts";
-import type { Link } from "../fixtures/leo.ts";
-import { setup } from "./setup.ts";
-
-type OwnList = NonNullable<FunctionReturnType<typeof api.owner.lists.get>>;
-type OwnWish = OwnList["wishes"][number];
-type ListFields = FunctionArgs<typeof api.owner.lists.create>["list"];
-type WishFields = FunctionArgs<typeof api.owner.wishes.update>["wish"];
-
-const refused = (code: Refusal) => ({ data: { code } });
-const party: ListFields = {
-  title: "Party",
-  profileName: "Leo",
-  currency: "EUR",
-  occasionDate: null,
-};
-
-/** Leo's list, its organiser, and a second organiser who has nothing to do with it. */
-async function withOwners() {
-  const context = await setup();
-  const { t, listId } = context;
-  const owner = t.withIdentity({ tokenIdentifier: "owner" });
-  const stranger = t.withIdentity({ tokenIdentifier: "stranger" });
-  await stranger.mutation(api.owner.account.ensure, {});
-
-  const list = async () => (await owner.query(api.owner.lists.get, { listId }))!;
-  const puzzle = async () => (await list()).wishes[0]!;
-  /** Saves the puzzle the way the form does: everything as it is, except for what changed. */
-  const editPuzzle = async (change: (wish: OwnWish) => Partial<WishFields>) => {
-    const wish = await puzzle();
-    const { id: wishId, revision, kind, title, note, options } = wish;
-    const edited = { kind, title, note, options, ...change(wish) };
-    return owner.mutation(api.owner.wishes.update, { wishId, revision, wish: edited });
-  };
-  const withdrawPuzzle = async () => {
-    const { id: wishId, revision } = await puzzle();
-    return owner.mutation(api.owner.wishes.withdraw, { wishId, revision });
-  };
-  const openAs = async (link: Link) => {
-    const session = (await context.exchange(link))!;
-    return { session, see: async () => (await context.view(link, session))! };
-  };
-  return { ...context, owner, stranger, list, puzzle, editPuzzle, withdrawPuzzle, openAs };
-}
+import { LIMITS } from "../../shared/wishes.ts";
+import { type ListFields, type OwnWish, party, refused, withOwners } from "./owners.ts";
 
 const labels = (view: { wishes: { options?: { label: string }[] }[] }) =>
   view.wishes[0]?.options?.map(({ label }) => label);
@@ -58,12 +15,14 @@ test("someone else's list looks like one that does not exist", async () => {
   expect(await stranger.query(api.owner.lists.get, { listId: "nonsense" })).toBeNull();
   expect(await stranger.query(api.owner.lists.mine, {})).toEqual([]);
   const attempts = [
-    stranger.mutation(api.owner.lists.update, { listId, revision: 1, list: party }),
-    stranger.mutation(api.owner.wishes.add, { listId, wish }),
-    stranger.mutation(api.owner.wishes.update, { wishId, revision, wish }),
-    stranger.mutation(api.owner.wishes.withdraw, { wishId, revision }),
+    () => stranger.mutation(api.owner.lists.update, { listId, revision: 1, list: party }),
+    () => stranger.mutation(api.owner.wishes.add, { listId, wish }),
+    () => stranger.mutation(api.owner.wishes.update, { wishId, revision, wish }),
+    () => stranger.mutation(api.owner.wishes.withdraw, { wishId, revision }),
   ];
-  for (const attempt of attempts) await expect(attempt).rejects.toMatchObject(refused("not_found"));
+  for (const attempt of attempts) {
+    await expect(attempt()).rejects.toMatchObject(refused("not_found"));
+  }
   await expect(t.query(api.owner.lists.get, { listId })).rejects.toThrow("Not signed in");
   expect(await puzzle()).toMatchObject({ title: "One space puzzle", revision });
 });

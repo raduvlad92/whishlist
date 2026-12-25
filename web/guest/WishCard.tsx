@@ -1,12 +1,12 @@
 import { useState } from "react";
 import type { GuestWish, Receipt, ReserveRequest } from "../../shared/contracts.ts";
-import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
 import { reserve } from "./api.ts";
 import { Button } from "../ui/Button.tsx";
-import { Card, Uncertain } from "./Card.tsx";
+import { Card } from "../ui/Card.tsx";
+import { Options } from "../ui/Options.tsx";
 import { announcement, Commitment } from "./Commitment.tsx";
+import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
 
 type Props = {
@@ -73,28 +73,21 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
       )}
 
       {wish.status === "available" && !uncertain && (
-        <ul className="mt-4 divide-y divide-line border-t border-line">
-          {wish.options.map((option) => (
-            <li key={option.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-              <div className="min-w-32 flex-1">
-                {option.label && <p className="font-medium">{option.label}</p>}
-                {option.price && (
-                  <p className="text-muted">{formatPrice(option.price, getLocale())}</p>
-                )}
-              </div>
-              <Button
-                aria-label={m.choose_option({ option: option.label || wish.title })}
-                disabled={disabled || pending !== null}
-                onClick={() => {
-                  setProblem(null);
-                  void start({ publicId, wishId: wish.id, optionId: option.id, view: wish.view });
-                }}
-              >
-                {pending?.request.optionId === option.id ? m.choosing() : m.choose()}
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <Options
+          options={wish.options}
+          action={(option) => (
+            <Button
+              aria-label={m.choose_option({ option: option.label || wish.title })}
+              disabled={disabled || pending !== null}
+              onClick={() => {
+                setProblem(null);
+                void start({ publicId, wishId: wish.id, optionId: option.id, view: wish.view });
+              }}
+            >
+              {pending?.request.optionId === option.id ? m.choosing() : m.choose()}
+            </Button>
+          )}
+        />
       )}
     </Card>
   );

@@ -4,7 +4,7 @@ import { CURRENCIES } from "./money.ts";
 /** What an organiser may enter. Forms check it for quick feedback, and Convex checks it again. */
 
 /** Pilot limits per organiser, from PRD section 9.5. */
-export const LIMITS = { profiles: 10, lists: 25, wishesPerList: 200, optionsPerWish: 10 };
+export const LIMITS = { profiles: 10, lists: 25, wishesPerList: 200, optionsPerWish: 10, linksPerList: 10 };
 
 const line = (max: number) => z.string().trim().min(1).max(max);
 
@@ -60,6 +60,9 @@ export type ListInput = z.output<typeof listInput>;
 
 /** Ideas typed on the start page, one per line. */
 export const firstWishes = z.array(line(120)).max(30);
+
+/** The organiser's own name for a link, which nobody else sees. */
+export const linkLabel = line(60);
 
 /** Why an organiser's change was refused. Never says anything about reservations. */
 export type Refusal = "not_found" | "invalid" | "conflict" | "limit" | "kind_locked";

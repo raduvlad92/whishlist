@@ -7,7 +7,7 @@ import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
-import { CurrencyField, FormFooter } from "./FormParts.tsx";
+import { Choice, CurrencyField, FormFooter } from "./FormParts.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { Loading, Screen } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
@@ -114,22 +114,15 @@ function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind)
       {props.locked && <p className="text-sm text-muted">{m.kind_locked()}</p>}
       <div className="mt-1 grid gap-2 sm:grid-cols-2">
         {kinds.map(({ kind, name, hint }) => (
-          <label
+          <Choice
             key={kind}
-            className="flex gap-3 rounded-xl border border-muted bg-surface p-3 has-checked:border-accent has-checked:ring-1 has-checked:ring-accent"
-          >
-            <input
-              type="radio"
-              name="kind"
-              checked={props.value === kind}
-              onChange={() => props.onChange(kind)}
-              className="mt-1 size-5 shrink-0 accent-accent"
-            />
-            <span>
-              <span className="block font-semibold">{name}</span>
-              <span className="block text-sm text-muted">{hint}</span>
-            </span>
-          </label>
+            type="radio"
+            name="kind"
+            title={name}
+            hint={hint}
+            checked={props.value === kind}
+            onChange={() => props.onChange(kind)}
+          />
         ))}
       </div>
     </fieldset>

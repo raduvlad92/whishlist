@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2, 3, 4, 6 and 7 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 tickets 5 and 8 come next.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 7 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 ticket 8 comes next.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -110,7 +110,7 @@ Every place where a reservation could show itself to the owner or recipient:
 | --- | --- |
 | Live query refreshes when a gift is reserved | Owner queries never read `wishSlots`, `commitments` or `shareMarkers`, so nothing re-runs |
 | Reserving changes a wish's revision or timestamp | Reservations never write to `wishes`, `options` or `lists` |
-| Withdrawing or editing a reserved wish shows a different warning | The same wording always appears: "If someone already chose this, we'll let them know" |
+| Withdrawing or editing a reserved wish shows a different warning | The same wording always appears, whether or not someone chose it |
 | Changing a contribution target fails only when pledges exist | The review step always appears, even with no pledges |
 | Export, usage page or error text mentions commitments | Export states only that coordination data is excluded. Errors use generic codes |
 | Owner opens their own guest link | On sign-in the Worker sets a signed HttpOnly cookie. The guest exchange recognises the list's owner and asks for the spoiler confirmation before returning any list |
@@ -122,8 +122,8 @@ A reveal is stored against the owner's current sign-in session, so a new session
 - `shareSelections` stores what the owner approved, at option and offer level, with revisions, plus the currently eligible subset.
 - The eligible subset is recalculated in the same transaction as any owner edit that affects it. Guest reads and reservations then use simple lookups and cannot disagree.
 - An option excluded by the cap at publication is not approved. A later price drop cannot add it.
-- Preview and publish call the same function in `shared/`. Publishing includes a digest of the preview and fails if it is stale.
-- Link secrets are 256-bit random values created in a Convex action. Only a SHA-256 digest is used for lookup. A separately encrypted copy supports **Copy again**.
+- The preview is computed with `shared/selection.ts` and drawn with the components guests see. Publishing sends the revision of the list and of every idea on it, and fails if any of them changed since.
+- Link secrets are 256-bit random values created in a Convex action. Only a SHA-256 digest is used for lookup. A separately encrypted copy in `shareSecrets` supports **Copy again**. Its keys are in `LINK_KEYS`, and losing them only means that existing links have to be replaced before they can be copied again.
 
 ### 4.5 Guest sessions and the service boundary
 
@@ -140,6 +140,7 @@ The tables in PRD section 9.3 stand. These are added:
 | --- | --- |
 | `shareGrants`, `receiptGrants` | Replace the PRD's single `grants` table |
 | `wishPrivate` | Owner-only notes, kept out of any document a guest query reads |
+| `shareSecrets` | Encrypted link secrets for **Copy again**, kept out of any document a guest query reads |
 | `shareMarkers` | Freshness values per share, newest wins (4.2) |
 | `operations` | Request keys and payload hashes, kept for at least 24 hours |
 | `reveals` | Which owner session confirmed the spoiler warning, for which list |
@@ -174,7 +175,7 @@ Ticket 6 has a specific concern. By default Cloudflare keeps copyright and conte
 | 2 | Local draft, 24-hour expiry, exactly-once save after sign-in. *Done* | ORG-01, T01 |
 | 3 | Design foundations: colour and type tokens, core components, focus, announcements, 44 px targets. *Done* | §8 |
 | 4 | Profile, list and wish editing for *Exactly this* and *Any of these*, with revision conflicts. *Done* | ORG-02, ORG-03 |
-| 5 | Share creation: select wishes and options, preview, publish, copy, rotate, revoke | SHR-01, T07 |
+| 5 | Share creation: select wishes and options, preview, publish, copy, rotate, revoke. *Done* | SHR-01, T07 |
 | 6 | Guest list and commitment screens: reserve, release, bought, undo, **My gifts**, request limits on guest routes. *Done* | RSV-01, RSV-02, T08 in part |
 | 7 | Lost connection after reserving: check the outcome before retrying. *Done* | T16 |
 | 8 | Recipient view and the owner-opens-guest-link warning | SHR-02, T06 |

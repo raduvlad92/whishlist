@@ -13,6 +13,7 @@ export const DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(() => {
   vi.stubEnv("APP_ENV", "test");
+  vi.stubEnv("LINK_KEYS", JSON.stringify([{ id: "test", secret: randomSecret() }]));
   vi.useFakeTimers();
 });
 afterEach(() => {

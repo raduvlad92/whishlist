@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery } from "./_generated/server";
-import { changeMarker, newOpaqueValue, setSelectedOptions } from "./lib/shares.ts";
+import { insertShare, newOpaqueValue, setSelectedOptions } from "./lib/shares.ts";
 import { insertWish } from "./lib/wishes.ts";
 import schema from "./schema.ts";
 
@@ -71,20 +71,12 @@ export const seedList = internalMutation({
       seeded.push({ id, options: Object.fromEntries(rows.map(({ label, _id }) => [label, _id])) });
     }
     for (const { optionLabels, ...share } of shares) {
-      const shareId = await ctx.db.insert("shares", {
-        listId,
-        ...share,
-        state: "active",
-        version: 1,
-        expiresAt: null,
-      });
-      await changeMarker(ctx, shareId);
-      for (const { id: wishId, options } of seeded) {
-        const optionIds = optionLabels.flatMap((label) => options[label] ?? []);
-        if (optionIds.length === 0) continue;
-        const view = newOpaqueValue();
-        await ctx.db.insert("shareSelections", { shareId, wishId, optionIds, view });
-      }
+      const selected = seeded.map(({ id: wishId, options }) => ({
+        wishId,
+        optionIds: optionLabels.flatMap((label) => options[label] ?? []),
+      }));
+      const shown = selected.filter(({ optionIds }) => optionIds.length > 0);
+      await insertShare(ctx, { listId, draftKey: newOpaqueValue(), ...share }, shown);
     }
     return { listId, wishes: seeded };
   },

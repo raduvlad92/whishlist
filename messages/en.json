@@ -19,7 +19,7 @@
   "release": "Release",
   "release_question": "Let someone else choose this instead?",
   "release_yes": "Yes, release it",
-  "release_no": "Keep it",
+  "keep_it": "Keep it",
   "released": "Released. Someone else can choose it now.",
   "withdrawn": "This idea was withdrawn. Check with the organiser before buying.",
   "withdrawn_bought": "This idea was withdrawn after you bought it. Check with the organiser.",
@@ -117,5 +117,62 @@
   "limit_reached": "You’ve reached the limit for the pilot.",
   "gone": "It may have been removed, or it belongs to another account.",
   "not_found_title": "Nothing here",
-  "not_found_body": "This page doesn’t exist."
+  "not_found_body": "This page doesn’t exist.",
+  "links": "Links",
+  "create_link": "Create a link",
+  "no_links": "Nobody else can see this list yet. Create a link to share it.",
+  "for_givers": "For gift givers",
+  "idea_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} idea",
+        "countPlural=other": "{count} ideas"
+      }
+    }
+  ],
+  "change_link": "Change what it shows",
+  "link_label": "Name of the link",
+  "link_label_hint": "Such as “Class parents”. Only you see it.",
+  "link_label_missing": "Give the link a name.",
+  "audience_question": "Who will open it?",
+  "givers": "Gift givers",
+  "givers_hint": "They can reserve ideas, and they see what is already covered.",
+  "recipient_hint": "Shows the ideas and nothing else. It never tells whether something was chosen.",
+  "selection_question": "What should it show?",
+  "selection_hint": "Ideas you add later stay private until you select them here.",
+  "selection_missing": "Select at least one idea.",
+  "select_all": "Select all",
+  "preview": "Preview",
+  "preview_title": "This is what they will see",
+  "preview_intro": "The preview never shows whether something was already chosen.",
+  "preview_outdated": "The list was just changed somewhere else. This is the latest version, so please look again.",
+  "back_to_choices": "Back",
+  "link_address": "Link",
+  "copy_link": "Copy link",
+  "copied": "Copied. Paste it into a message.",
+  "copy_by_hand": "Your browser didn’t allow that. The link is selected, so you can copy it yourself.",
+  "guest_link_advice": "Anyone with this link can open it. Don’t send it to {name}, because it shows what is covered.",
+  "recipient_link_advice": "Anyone with this link can open it. It never shows whether something was chosen.",
+  "link_shows": "What it shows",
+  "link_shows_nothing": "Nothing at the moment, because the ideas were removed.",
+  "replace_link": "Replace this link",
+  "replace_question": "Replace this link with a new one?",
+  "replace_consequence": "The current link stops working at once for everyone who has it. Any gift that was already chosen stays reserved.",
+  "replace_yes": "Yes, replace it",
+  "link_replaced": "The old link no longer works. Send the new one to the people who should have it.",
+  "turn_off": "Turn off this link",
+  "turn_off_question": "Turn off this link for good?",
+  "turn_off_consequence": "Nobody can open it any more. Any gift that was already chosen stays reserved.",
+  "turn_off_yes": "Yes, turn it off",
+  "link_off": "This link is turned off and can no longer be opened.",
+  "back_to_list": "Back to the list",
+  "link_failed": "We couldn’t load the link. Check your connection and try again.",
+  "link_unreadable": "This link still works, but we can’t show it again. Replace it to get a new one."
 }

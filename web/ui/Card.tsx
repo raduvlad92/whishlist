@@ -5,6 +5,7 @@ type Props = {
   note?: string | null;
   /** Goes up after each answer from the server, which moves focus to the title. */
   answers?: number;
+  level?: 2 | 3;
   children: ReactNode;
 };
 
@@ -12,8 +13,9 @@ type Props = {
  * One gift. The button someone pressed is often gone once the answer arrives, and without a new
  * place for focus, keyboard and screen reader users would be thrown back to the top of the page.
  */
-export function Card({ title, note, answers = 0, children }: Props) {
+export function Card({ title, note, answers = 0, level = 2, children }: Props) {
   const headingId = useId();
+  const Heading = `h${level}` as const;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (answers > 0) heading.current?.focus();
@@ -21,20 +23,16 @@ export function Card({ title, note, answers = 0, children }: Props) {
 
   return (
     <article aria-labelledby={headingId} className="rounded-2xl border border-line bg-surface p-5">
-      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-xl font-semibold text-balance">
+      <Heading
+        id={headingId}
+        ref={heading}
+        tabIndex={-1}
+        className="font-display text-xl font-semibold text-balance"
+      >
         {title}
-      </h2>
+      </Heading>
       {note && <p className="mt-1 text-muted">{note}</p>}
       {children}
     </article>
-  );
-}
-
-export function Uncertain({ message, children }: { message: string; children: ReactNode }) {
-  return (
-    <div className="mt-4 rounded-xl border border-line p-4">
-      <p className="font-medium">{message}</p>
-      <div className="mt-3">{children}</div>
-    </div>
   );
 }
