@@ -247,7 +247,8 @@ test("copying needs a list, and asks which one if there are several", async ({ p
 
   const client = await ownerClient(name);
   for (const title of ["Birthday", "Christmas"]) {
-    const list = { title, profileName: "Mia", currency: "EUR", occasionDate: null } as const;
+    const fields = { profileName: "Mia", currency: "EUR", occasionDate: null, theme: "calm" } as const;
+    const list = { title, ...fields };
     await client.mutation(api.owner.lists.create, { draftKey: title, list, wishes: [] });
   }
   await page.reload();

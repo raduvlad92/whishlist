@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { isOpen, type ListState } from "../../shared/lists.ts";
+import { DEFAULT_THEME } from "../../shared/themes.ts";
 import {
   firstWishes,
   LIMITS,
@@ -11,7 +12,7 @@ import {
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { announceEdit } from "../lib/shares.ts";
-import { currency } from "../lib/validators.ts";
+import { currency, theme } from "../lib/validators.ts";
 import { insertWish, isShared, listedWishes, optionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
@@ -86,6 +87,7 @@ export const get = query({
       profileName: profile!.displayName,
       currency: list.currency,
       occasionDate: list.occasionDate,
+      theme: list.theme ?? DEFAULT_THEME,
       state: list.state,
       closedAt: list.closedAt,
       revision: list.revision,
@@ -117,6 +119,7 @@ const listFields = {
   profileName: v.string(),
   currency,
   occasionDate: v.union(v.string(), v.null()),
+  theme,
 };
 
 /** The list that was already made from this draft. The browser may not have heard about it. */
@@ -195,8 +198,9 @@ export const copy = mutation({
     const source = await findOwnList(ctx, listId);
     if (!source) throw refuse("not_found");
     const profile = await ctx.db.get("profiles", source.profileId);
-    const { currency } = source;
-    const list = check(listInput, { ...input, currency, profileName: profile!.displayName });
+    const { currency, theme = DEFAULT_THEME } = source;
+    const profileName = profile!.displayName;
+    const list = check(listInput, { ...input, currency, theme, profileName });
     const chosen = new Set(wishIds);
     const wishes = (await listedWishes(ctx, source._id)).filter(({ _id }) => chosen.has(_id));
     return insertList(
@@ -262,8 +266,10 @@ export const update = mutation({
     const profileId = await profileFor(ctx, account, profileName);
     await ctx.db.patch("lists", list._id, { ...fields, profileId, revision: revision + 1 });
     await tidyProfiles(ctx, account, list.profileId);
-    // The title is the only one of these that people with a link can see.
-    if (fields.title !== list.title) await announceEdit(ctx, list._id);
+    // The only ones of these that people with a link can see.
+    if (fields.title !== list.title || fields.theme !== (list.theme ?? DEFAULT_THEME)) {
+      await announceEdit(ctx, list._id);
+    }
     return null;
   },
 });

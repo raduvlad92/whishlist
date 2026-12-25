@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/bricolage-grotesque/wght.css";
 
-/* Every text colour here has a contrast of at least 4.5:1 on the backgrounds it is used on. */
+/* tests/unit/themes.test.ts checks that every text can be read in every theme. */
 @theme {
   --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
 
@@ -16,6 +16,27 @@
   /* Yours: a gift you chose. */
   --color-mine: #ffedbd;
   --color-danger: #a8321c;
+}
+
+/* The colours above are the "calm" theme. See shared/themes.ts. */
+[data-theme="warm"] {
+  --color-canvas: #fcf4e6;
+  --color-ink: #3a2710;
+  --color-muted: #6b5230;
+  --color-line: #ecdab8;
+  --color-accent: #84480c;
+  --color-accent-strong: #633507;
+  --color-mine: #ffdccb;
+}
+
+[data-theme="bright"] {
+  --color-canvas: #f6f1ff;
+  --color-ink: #2b1650;
+  --color-muted: #5c4a80;
+  --color-line: #ddd0f4;
+  --color-accent: #6b2fb8;
+  --color-accent-strong: #4f1f8f;
+  --color-mine: #fff0a8;
 }
 
 @layer base {

@@ -32,7 +32,7 @@ async function save(owner: string, dates: Record<string, string | null>) {
   for (const [title, occasionDate] of Object.entries(dates)) {
     ids[title] = await client.mutation(lists.create, {
       draftKey: title,
-      list: { title, profileName: "Leo", occasionDate, currency: "EUR" },
+      list: { title, profileName: "Leo", occasionDate, currency: "EUR", theme: "calm" },
       wishes: ["Ball", "Kite"],
     });
   }

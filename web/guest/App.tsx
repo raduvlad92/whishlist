@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { ListView } from "../../shared/contracts.ts";
+import { DEFAULT_THEME } from "../../shared/themes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
+import { Cover } from "../ui/Cover.tsx";
 import { Greeting } from "../ui/Greeting.tsx";
 import { Options, PriceSource } from "../ui/Options.tsx";
 import { Message, Page } from "../ui/Page.tsx";
@@ -16,6 +18,9 @@ export function App({ publicId }: { publicId: string }) {
   const { state, stale, open, openOwnList, check, refresh, applyReceipt, applyUnlisted } =
     useList(publicId);
   const [announcement, setAnnouncement] = useState("");
+  const theme = state.status === "ready" ? state.list.theme : DEFAULT_THEME;
+  // On the whole page, whose background reaches beyond everything that React draws.
+  useLayoutEffect(() => void (document.documentElement.dataset.theme = theme), [theme]);
 
   return (
     <Page announcement={announcement}>
@@ -51,7 +56,8 @@ export function App({ publicId }: { publicId: string }) {
       )}
       {state.status === "ready" && (
         <>
-          <h1 className="text-3xl font-bold text-balance">{state.list.title}</h1>
+          <Cover theme={theme} />
+          <h1 className="mt-6 text-3xl font-bold text-balance">{state.list.title}</h1>
           <Greeting>{state.list.greeting}</Greeting>
           {state.list.role === "guest" &&
             (state.list.unlistedGifts.length > 0 ||

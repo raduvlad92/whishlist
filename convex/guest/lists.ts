@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { GuestWish, ListView, OptionView, RecipientWish } from "../../shared/contracts.ts";
 import { publicKind } from "../../shared/kinds.ts";
+import { DEFAULT_THEME } from "../../shared/themes.ts";
 import { LIMITS } from "../../shared/wishes.ts";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
@@ -84,7 +85,12 @@ export const view = internalQuery({
     if (await wouldSpoil(ctx, open, ownerDigest, now)) return "own_list";
     const { share, list } = open;
     const visible = await visibleWishes(ctx, share);
-    const common = { marker: await marker(ctx, share), title: list.title, greeting: share.greeting };
+    const common = {
+      marker: await marker(ctx, share),
+      title: list.title,
+      theme: list.theme ?? DEFAULT_THEME,
+      greeting: share.greeting,
+    };
     if (share.role === "recipient") {
       return { role: "recipient", ...common, wishes: visible.map(forRecipient) };
     }

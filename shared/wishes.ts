@@ -3,6 +3,7 @@ import { type Kind, TERM_NAMES, TERMS } from "./kinds.ts";
 import { CURRENCIES } from "./money.ts";
 import { parseShopLink } from "./shopLink.ts";
 import { uniqueTags } from "./tags.ts";
+import { THEMES } from "./themes.ts";
 
 /** What an organiser may enter. Forms check it for quick feedback, and Convex checks it again. */
 
@@ -150,6 +151,7 @@ export const listInput = z.strictObject({
   currency: z.enum(CURRENCIES),
   /** A calendar date without a time, because a birthday is a day and not a moment. */
   occasionDate: z.iso.date().nullable(),
+  theme: z.enum(THEMES),
 });
 export type ListInput = z.output<typeof listInput>;
 

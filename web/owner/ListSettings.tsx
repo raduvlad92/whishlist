@@ -7,6 +7,7 @@ import { Field } from "../ui/Field.tsx";
 import { CurrencyField, FormFooter } from "./FormParts.tsx";
 import { Missing, type OwnList } from "./ListPage.tsx";
 import { Loading, Screen } from "./Screen.tsx";
+import { ThemeField } from "./ThemeField.tsx";
 import { useForm } from "./useForm.ts";
 
 export function ListSettings() {
@@ -16,11 +17,12 @@ export function ListSettings() {
   return list ? <ListForm list={list} /> : <Missing />;
 }
 
-const fieldsOf = ({ title, profileName, currency, occasionDate }: OwnList) => ({
+const fieldsOf = ({ title, profileName, currency, occasionDate, theme }: OwnList) => ({
   title,
   profileName,
   currency,
   occasionDate,
+  theme,
 });
 
 function ListForm({ list }: { list: OwnList }) {
@@ -89,6 +91,7 @@ function ListForm({ list }: { list: OwnList }) {
           )}
         </Field>
         <CurrencyField value={fields.currency} onChange={(currency) => change({ currency })} />
+        <ThemeField value={fields.theme} onChange={(theme) => change({ theme })} />
         <FormFooter {...status} onReload={reload} back={`/lists/${list.id}`} />
       </form>
     </Screen>

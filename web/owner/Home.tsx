@@ -2,6 +2,7 @@ import { useConvexAuth, useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../../convex/_generated/api.js";
+import { DEFAULT_THEME } from "../../shared/themes.ts";
 import { firstWishes } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
@@ -60,7 +61,8 @@ export function Home() {
     }
     await ensure();
     const { title, profileName } = draft;
-    const list = { title, profileName, currency: likelyCurrency(), occasionDate: null };
+    const currency = likelyCurrency();
+    const list = { title, profileName, currency, occasionDate: null, theme: DEFAULT_THEME };
     const listId = await create({ draftKey: draft.key, list, wishes: ideasOf(draft) });
     // Only now is it safe to let go of the copy in this browser.
     discardDraft();
