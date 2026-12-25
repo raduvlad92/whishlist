@@ -7,7 +7,7 @@ import {
   type LinkVersion,
 } from "../../shared/linkCopy.ts";
 import type { Selection } from "../../shared/selection.ts";
-import { LIMITS, linkLabel } from "../../shared/wishes.ts";
+import { LIMITS, linkExpiry, linkGreeting, linkLabel } from "../../shared/wishes.ts";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
@@ -20,7 +20,13 @@ import {
   query,
   type QueryCtx,
 } from "../_generated/server";
-import { existing, insertShare, selectOptions, type SelectedWish } from "../lib/shares.ts";
+import {
+  changeMarker,
+  existing,
+  insertShare,
+  selectOptions,
+  type SelectedWish,
+} from "../lib/shares.ts";
 import { optionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
@@ -65,7 +71,8 @@ export const forList = query({
     return Promise.all(
       shares.map(async (share) => {
         const { length: ideas } = await selectionOf(ctx, share);
-        return { id: share._id, label: share.label, role: share.role, ideas };
+        const { _id: id, label, role, expiresAt } = share;
+        return { id, label, role, expiresAt, ideas };
       }),
     );
   },
@@ -76,15 +83,17 @@ export const get = query({
   handler: async (ctx, { shareId }) => {
     const share = await findOwnShare(ctx, shareId);
     if (!share) return null;
-    const { _id, listId, label, role, state, version } = share;
+    const { _id, listId, label, role, state, version, greeting, expiresAt } = share;
     const rows = await selectionOf(ctx, share);
     const selection: Selection = rows.flatMap((row) => [...row.optionIds, ...row.offerIds]);
-    return { id: _id, listId, label, role, state, version, selection };
+    return { id: _id, listId, label, role, state, version, greeting, expiresAt, selection };
   },
 });
 
 const approval = {
   label: v.string(),
+  greeting: v.union(v.string(), v.null()),
+  expiresAt: v.union(v.number(), v.null()),
   /** Versions of everything the organiser saw in the preview. */
   listRevision: v.number(),
   wishes: v.array(
@@ -96,6 +105,13 @@ const approval = {
     }),
   ),
 };
+/** What the organiser wrote about the link itself. */
+const checkDetails = (input: { label: string; greeting: string | null; expiresAt: number | null }) => ({
+  label: check(linkLabel, input.label),
+  greeting: check(linkGreeting, input.greeting),
+  expiresAt: check(linkExpiry(Date.now()), input.expiresAt),
+});
+
 type Approval = {
   listRevision: number;
   wishes: { wishId: string; revision: number; optionIds: string[]; offerIds: string[] }[];
@@ -163,10 +179,10 @@ export const insert = internalMutation({
       .unique();
     if (existing) return existing._id;
 
-    const label = check(linkLabel, args.label);
+    const details = checkDetails(args);
     const wishes = await checkApproval(ctx, list, args);
     if ((await activeShares(ctx, list._id)).length >= LIMITS.linksPerList) throw refuse("limit");
-    const fields = { listId: list._id, draftKey, role, label, greeting: null, publicId };
+    const fields = { listId: list._id, draftKey, role, ...details, publicId };
     const shareId = await insertShare(ctx, { ...fields, secretDigest }, wishes);
     await ctx.db.insert("shareSecrets", { shareId, copy });
     // Links only open lists that are in use.
@@ -180,10 +196,12 @@ export const update = mutation({
   handler: async (ctx, { shareId, ...args }): Promise<null> => {
     const share = await requireActiveShare(ctx, shareId);
     const list = await requireEditableList(ctx, share.listId);
-    const label = check(linkLabel, args.label);
+    const details = checkDetails(args);
     const wishes = await checkApproval(ctx, list, args);
-    await ctx.db.patch("shares", share._id, { label });
+    await ctx.db.patch("shares", share._id, details);
     await selectOptions(ctx, share._id, wishes);
+    // Guests see the greeting, so a page that is open has to load it again.
+    if (details.greeting !== share.greeting) await changeMarker(ctx, share._id);
     return null;
   },
 });

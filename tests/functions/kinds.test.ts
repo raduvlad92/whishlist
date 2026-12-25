@@ -4,7 +4,7 @@ import type { ListView } from "../../shared/contracts.ts";
 import { randomSecret } from "../../shared/crypto.ts";
 import type { Kind, Term } from "../../shared/kinds.ts";
 import type { Price } from "../../shared/money.ts";
-import { editable, plain, refused, simpleWish, withOwners } from "./owners.ts";
+import { editable, plain, plainLink, refused, simpleWish, withOwners } from "./owners.ts";
 
 const site = (url: string) => ({ id: null, url, price: null });
 const euro = (amount: number): Price => ({ amountMinor: amount * 100, currency: "EUR" });
@@ -53,6 +53,7 @@ async function withKinds() {
   await owner.mutation(api.owner.shares.update, {
     shareId: share!.id,
     label: "Class parents",
+    ...plainLink,
     listRevision,
     wishes: wishes.map(({ id, revision, options }) => {
       // Of the puzzle, only Mars.

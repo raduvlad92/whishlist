@@ -1,0 +1,182 @@
+import { readFile } from "node:fs/promises";
+import { expect, type Page, test } from "@playwright/test";
+import decodeQR from "qr/decode.js";
+import { internal } from "../../convex/_generated/api.js";
+import { runMutation } from "../backend.ts";
+import {
+  addressOn,
+  button,
+  createLink,
+  expectAccessible,
+  heading,
+  openAddress,
+  openLeosList,
+  returnToTab,
+} from "./page.ts";
+
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => context.close()));
+});
+
+const link = (page: Page, name: string) => page.getByRole("link", { name });
+
+/** The text that a phone would read from a picture of the screen. */
+async function scan(page: Page, png: Buffer) {
+  // A page of its own, because ours may not load pictures from anywhere else.
+  const reader = await page.context().newPage();
+  const { width, height, greys } = await reader.evaluate(async (source) => {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const pen = canvas.getContext("2d")!;
+    pen.drawImage(image, 0, 0);
+    // One character per pixel. A list with millions of numbers takes far too long to hand over.
+    const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
+    let greys = "";
+    for (let i = 0; i < data.length; i += 4) greys += String.fromCharCode(data[i]!);
+    return { width: canvas.width, height: canvas.height, greys };
+  }, `data:image/png;base64,${png.toString("base64")}`);
+  await reader.close();
+  const data = new Uint8Array(greys.length * 4);
+  for (let i = 0; i < greys.length; i++) data.fill(greys.charCodeAt(i), i * 4, i * 4 + 4);
+  return decodeQR({ width, height, data });
+}
+
+test("a link can have a greeting and a last day", async ({ page, browser }) => {
+  await openLeosList(page);
+  await link(page, "Create a link").click();
+  await page.getByLabel("Name of the link").fill("Neighbours");
+  await page.getByLabel("Greeting (optional)").fill("Thank you all!\nLeo loves space.");
+  await page.getByLabel("Last day (optional)").fill("2020-01-01");
+  await page.getByRole("checkbox", { name: "Moon" }).check();
+  await button(page, "Preview").click();
+  await expect(page.getByLabel("Last day (optional)")).toBeFocused();
+  await expect(page.getByText("Choose today or a later day.")).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByLabel("Last day (optional)").fill("2099-03-14");
+  await button(page, "Preview").click();
+  await expect(page.getByText("Leo loves space.")).toBeVisible();
+  await expect(page.getByText("Works until the end of March 14, 2099.")).toBeVisible();
+  await expectAccessible(page);
+  await button(page, "Create a link").click();
+  await expect(page.getByText("Works until the end of March 14, 2099.")).toBeVisible();
+  await expectAccessible(page);
+
+  const guest = await openAddress(browser, await addressOn(page));
+  await expect(guest.getByText("Leo loves space.")).toBeVisible();
+  await expect(guest.getByText("2099")).toHaveCount(0);
+  await expectAccessible(guest);
+
+  await link(page, "Change this link").click();
+  await expect(page.getByLabel("Last day (optional)")).toHaveValue("2099-03-14");
+  await page.getByLabel("Greeting (optional)").fill("See you on Sunday.");
+  await button(page, "Preview").click();
+  await button(page, "Save").click();
+  await expect(heading(page, "Neighbours")).toBeVisible();
+  await expect(page.getByText("See you on Sunday.")).toBeVisible();
+  await returnToTab(guest);
+  await expect(guest.getByText("See you on Sunday.")).toBeVisible();
+});
+
+test("a link that has ended can be opened again with a later day", async ({ page, browser }) => {
+  await openLeosList(page);
+  const address = await createLink(page, "Neighbours", ["Moon"]);
+  const guest = await openAddress(browser, address);
+  await expect(heading(guest, "One space puzzle")).toBeVisible();
+  // Noon, so that it is the same day in every time zone in which this may run.
+  const expiresAt = Date.UTC(2026, 0, 10, 12);
+  const publicId = new URL(address).pathname.split("/")[2]!;
+  await runMutation(internal.testing.setShare, { publicId, expiresAt });
+  await returnToTab(guest);
+  await expect(heading(guest, "This list isn’t available")).toBeVisible();
+
+  const ended = page.getByText("Stopped working after January 10, 2026.");
+  await expect(ended).toBeVisible();
+  await expect(page.getByLabel("Link", { exact: true })).toHaveCount(0);
+  await expect(button(page, "Replace this link")).toHaveCount(0);
+  await expectAccessible(page);
+  await link(page, "Back to the list").click();
+  await expect(ended).toBeVisible();
+  await expectAccessible(page);
+  await link(page, "Neighbours").click();
+
+  await link(page, "Change this link").click();
+  await button(page, "Preview").click();
+  await expect(page.getByText("Choose today or a later day.")).toBeVisible();
+  await page.getByLabel("Last day (optional)").fill("");
+  await button(page, "Preview").click();
+  await button(page, "Save").click();
+  expect(await addressOn(page)).toBe(address);
+  await guest.reload();
+  await expect(heading(guest, "One space puzzle")).toBeVisible();
+});
+
+test("the QR code leads to the link, on screen and as a picture", async ({ page }) => {
+  await openLeosList(page);
+  const address = await createLink(page, "Neighbours", ["Moon"]);
+  await button(page, "QR code").press("Enter");
+  const code = page.getByRole("img", { name: "QR code" });
+  expect(await scan(page, await code.screenshot())).toBe(address);
+  await expectAccessible(page);
+
+  const download = page.waitForEvent("download");
+  await button(page, "Save as a picture").click();
+  const picture = await download;
+  // The organiser's name for the link must not travel with the picture.
+  expect(picture.suggestedFilename()).toBe("wishlist-qr.png");
+  expect(await scan(page, await readFile(await picture.path()))).toBe(address);
+
+  // The picture shows the old link, so it must not stay on the screen.
+  await button(page, "Replace this link").click();
+  await button(page, "Yes, replace it").click();
+  await expect(page.getByRole("status")).toContainText("The old link no longer works.");
+  await expect(code).toHaveCount(0);
+  const fresh = await addressOn(page);
+  expect(fresh).not.toBe(address);
+  await button(page, "QR code").press("Enter");
+  expect(await scan(page, await code.screenshot())).toBe(fresh);
+});
+
+test("phones offer their own menu for sharing", async ({ page }) => {
+  await page.addInitScript(() => {
+    const answers = [undefined, "AbortError", "NotAllowedError"];
+    const shared: unknown[] = [];
+    const share = async (data: unknown) => {
+      shared.push(data);
+      const name = answers[shared.length - 1];
+      if (name) throw new DOMException("No", name);
+    };
+    Object.defineProperty(Navigator.prototype, "share", { value: share, configurable: true });
+    Object.assign(globalThis, { shared });
+  });
+  await openLeosList(page);
+  const url = await createLink(page, "Neighbours", ["Moon"]);
+  const share = button(page, "Share");
+  const status = page.getByRole("status");
+  await share.click();
+  // Not even the name of the list, because the message shows it to people without the link.
+  const shared = () => page.evaluate(() => (globalThis as unknown as { shared: object[] }).shared);
+  expect(await shared()).toEqual([{ title: "A wishlist for you", url }]);
+  await expectAccessible(page);
+
+  // Closing the menu again is not a mistake.
+  await share.click();
+  await expect.poll(async () => (await shared()).length).toBe(2);
+  await expect(status).toHaveText("");
+  await share.click();
+  await expect(status).toHaveText("That didn’t work. Copy the link instead.");
+});
+
+test("without such a menu there is no button for it", async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (Navigator.prototype as Partial<Navigator>).share;
+  });
+  await openLeosList(page);
+  await createLink(page, "Neighbours", ["Moon"]);
+  await expect(button(page, "Copy link")).toBeVisible();
+  await expect(button(page, "Share")).toHaveCount(0);
+});

@@ -207,7 +207,7 @@ test("a copy on a list never carries anything private", async ({ page, browser }
 
   // A link shows it only once the organiser selects it there.
   await link(page, "Family").click();
-  await link(page, "Change what it shows").click();
+  await link(page, "Change this link").click();
   await page.getByRole("checkbox", { name: "Silver ring" }).check();
   await button(page, "Preview").click();
   await expect(heading(page, "This is what they will see")).toBeFocused();

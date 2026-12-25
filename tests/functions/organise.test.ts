@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { api } from "../../convex/_generated/api.js";
-import { refused, simpleWish, withOwners } from "./owners.ts";
+import { plainLink, refused, simpleWish, withOwners } from "./owners.ts";
 
 /** Leo's puzzle followed by three simple ideas. The first and last of those are on a link. */
 async function withIdeas() {
@@ -17,6 +17,7 @@ async function withIdeas() {
     draftKey: "team",
     role: "guest",
     label: "Team",
+    ...plainLink,
     listRevision,
     wishes: shown.map(({ id: wishId, revision, options }) => {
       return { wishId, revision, optionIds: [options[0]!.id], offerIds: [] };

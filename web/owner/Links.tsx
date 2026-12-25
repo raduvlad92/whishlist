@@ -2,7 +2,9 @@ import type { FunctionReturnType } from "convex/server";
 import { Link } from "react-router";
 import type { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
+import { getLocale } from "../paraglide/runtime.js";
 import { buttonStyle } from "../ui/Button.tsx";
+import { formatDate, lastDayBefore } from "./dates.ts";
 import type { OwnList } from "./ListPage.tsx";
 
 export type Role = "guest" | "recipient";
@@ -10,6 +12,13 @@ export type Role = "guest" | "recipient";
 /** Who a link is for, in the organiser's words. */
 export const audience = (role: Role, list: OwnList) =>
   role === "guest" ? m.for_givers() : m.for_person({ name: list.profileName });
+
+type Expiring = { expiresAt: number | null };
+export const hasEnded = ({ expiresAt }: Expiring) => expiresAt !== null && expiresAt <= Date.now();
+
+const lastDay = (expiresAt: number) => ({ date: formatDate(lastDayBefore(expiresAt), getLocale()) });
+export const worksUntil = (expiresAt: number) => m.link_works_until(lastDay(expiresAt));
+export const endedOn = (expiresAt: number) => m.link_ended(lastDay(expiresAt));
 
 type Props = { list: OwnList; links: FunctionReturnType<typeof api.owner.shares.forList> };
 
@@ -30,7 +39,7 @@ export function Links({ list, links }: Props) {
       </div>
       {links.length === 0 && <p className="mt-2 text-muted">{m.no_links()}</p>}
       <ul className="mt-4 grid gap-3">
-        {links.map(({ id, label, role, ideas }) => (
+        {links.map(({ id, label, role, ideas, expiresAt }) => (
           <li
             key={id}
             className="relative rounded-2xl border border-line bg-surface p-4 hover:border-accent"
@@ -43,6 +52,11 @@ export function Links({ list, links }: Props) {
             <p className="text-muted">
               {audience(role, list)} · {m.idea_count({ count: ideas })}
             </p>
+            {expiresAt !== null && (
+              <p className="text-muted">
+                {hasEnded({ expiresAt }) ? endedOn(expiresAt) : worksUntil(expiresAt)}
+              </p>
+            )}
           </li>
         ))}
       </ul>

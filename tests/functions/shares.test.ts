@@ -1,10 +1,11 @@
 import type { FunctionArgs } from "convex/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { api } from "../../convex/_generated/api.js";
 import { randomSecret } from "../../shared/crypto.ts";
 import { selectedWishes, type Selection } from "../../shared/selection.ts";
 import { LIMITS } from "../../shared/wishes.ts";
-import { party, plain, refused, simpleWish, withOwners } from "./owners.ts";
+import { party, plain, plainLink, refused, simpleWish, withOwners } from "./owners.ts";
+import { DAY } from "./setup.ts";
 
 type NewShare = FunctionArgs<typeof api.owner.shares.publish>;
 
@@ -23,6 +24,7 @@ async function withLinks() {
     const { revision, wishes } = await list();
     return {
       label,
+      ...plainLink,
       listRevision: revision,
       wishes: selectedWishes(wishes, selection).map(({ id, revision, options }) => ({
         wishId: id,
@@ -79,6 +81,7 @@ test("a new list opens to guests with its first link", async () => {
     draftKey: "link-1",
     role: "recipient",
     label: "Leo",
+    ...plainLink,
     listRevision: saved.revision,
     wishes: [{ wishId, revision, optionIds: [options[0]!.id], offerIds: [] }],
   });
@@ -225,4 +228,66 @@ test("changing what a link shows affects that link only", async () => {
   expect(await labels(guest)).toEqual(["Mars", "Saturn"]);
   expect((await guest.see()).marker).not.toBe(before.marker);
   expect(await labels(parent)).toEqual(["Moon", "Mars"]);
+});
+
+test("a greeting reaches everyone who opens the link, and nobody else", async () => {
+  const { links, pick, approve, publish, linkTo, openAs, owner } = await withLinks();
+  const greeting = "  Thank you all!\nLeo loves space.  ";
+  const shareId = await publish(await pick("Moon"), { greeting });
+  const guest = await openAs(await linkTo(shareId));
+  const before = await guest.see();
+  expect(before.greeting).toBe("Thank you all!\nLeo loves space.");
+  expect((await (await openAs(links.family)).see()).greeting).toBeNull();
+
+  const save = async (changed: string) => {
+    const approval = { ...(await approve(await pick("Moon"))), greeting: changed };
+    await owner.mutation(api.owner.shares.update, { shareId, ...approval });
+  };
+  await save("See you on Sunday.");
+  const after = await guest.see();
+  expect(after.greeting).toBe("See you on Sunday.");
+  // Pages that are already open notice it by this.
+  expect(after.marker).not.toBe(before.marker);
+  await save("   ");
+  expect((await guest.see()).greeting).toBeNull();
+  const tooLong = "x".repeat(LIMITS.greetingLength + 1);
+  await expect(save(tooLong)).rejects.toMatchObject(refused("invalid"));
+});
+
+test("a link stops working after its last day, until the organiser extends it", async () => {
+  const context = await withLinks();
+  const { links, pick, approve, publish, linkTo, openAs, exchange, reserve, view, mine } = context;
+  const { owner, listId } = context;
+  const expiresAt = Date.now() + DAY;
+  const shareId = await publish(await pick("Moon", "Mars"), { expiresAt });
+  const link = await linkTo(shareId);
+  const { session, see } = await openAs(link);
+  await reserve(link, session, "Moon");
+  // When it ends is between the organiser and the link.
+  expect(JSON.stringify(await see())).not.toContain(String(expiresAt));
+
+  vi.setSystemTime(expiresAt - 1);
+  expect(await view(link, session)).not.toBeNull();
+  vi.setSystemTime(expiresAt);
+  expect(await view(link, session)).toBeNull();
+  expect(await exchange(link)).toBeNull();
+  expect(await reserve(link, session, "Mars")).toEqual({ outcome: "unavailable" });
+  expect(await mine(session)).toMatchObject([{ optionLabel: "Moon", state: "reserved" }]);
+  expect(await view(links.family, (await exchange(links.family))!)).not.toBeNull();
+  expect(await owner.query(api.owner.shares.forList, { listId })).toContainEqual(
+    expect.objectContaining({ id: shareId, expiresAt }),
+  );
+
+  const extend = async (later: number | null) => {
+    const approval = { ...(await approve(await pick("Moon", "Mars"))), expiresAt: later };
+    await owner.mutation(api.owner.shares.update, { shareId, ...approval });
+  };
+  for (const wrong of [expiresAt, Date.now(), Date.now() + 0.5, 0, -1]) {
+    await expect(extend(wrong)).rejects.toMatchObject(refused("invalid"));
+  }
+  await extend(Date.now() + DAY);
+  expect((await view(link, session))?.wishes).toMatchObject([{ status: "mine" }]);
+  await extend(null);
+  vi.setSystemTime(expiresAt + 20 * DAY);
+  expect(await exchange(link)).not.toBeNull();
 });

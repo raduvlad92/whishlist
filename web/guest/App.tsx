@@ -3,6 +3,7 @@ import type { ListView } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
+import { Greeting } from "../ui/Greeting.tsx";
 import { Options, PriceSource } from "../ui/Options.tsx";
 import { Message, Page } from "../ui/Page.tsx";
 import { Terms } from "../ui/Terms.tsx";
@@ -51,7 +52,7 @@ export function App({ publicId }: { publicId: string }) {
       {state.status === "ready" && (
         <>
           <h1 className="text-3xl font-bold text-balance">{state.list.title}</h1>
-          {state.list.greeting && <p className="mt-2 text-lg text-muted">{state.list.greeting}</p>}
+          <Greeting>{state.list.greeting}</Greeting>
           {state.list.role === "guest" &&
             (state.list.unlistedGifts.length > 0 ||
               state.list.wishes.some(({ status }) => status === "mine")) && <MyGiftsLink />}

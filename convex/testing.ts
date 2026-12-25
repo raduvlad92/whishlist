@@ -92,7 +92,7 @@ export const seedList = internalMutation({
         };
       });
       const shown = selected.filter(({ optionIds }) => optionIds.length > 0);
-      await insertShare(ctx, { listId, draftKey: newOpaqueValue(), ...share }, shown);
+      await insertShare(ctx, { listId, draftKey: newOpaqueValue(), expiresAt: null, ...share }, shown);
     }
     return {
       listId,

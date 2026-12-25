@@ -5,12 +5,21 @@ export function formatDate(date: string, locale: string): string {
   );
 }
 
-/** What the organiser's calendar says, written like "2027-03-14". */
-export function today(): string {
-  const now = new Date();
-  const local = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-  return local.toISOString().slice(0, 10);
+/** What the organiser's calendar says at that moment, written like "2027-03-14". */
+function dayOf(moment: Date): string {
+  const local = Date.UTC(moment.getFullYear(), moment.getMonth(), moment.getDate());
+  return new Date(local).toISOString().slice(0, 10);
 }
+export const today = () => dayOf(new Date());
+
+/** The first moment of the next day where the organiser is. Not every day has 24 hours. */
+export function endOf(day: string): number {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  return new Date(year, month - 1, date + 1).getTime();
+}
+
+/** The day that `endOf` was asked about. */
+export const lastDayBefore = (moment: number) => dayOf(new Date(moment - 1));
 
 /** Shows the day on which something happened, where the organiser is. */
 export const formatDay = (moment: number, locale: string): string =>

@@ -17,6 +17,7 @@ export const LIMITS = {
   optionsPerWish: 10,
   offersPerOption: 5,
   linksPerList: 10,
+  greetingLength: 500,
   /** Of each thing that matters about an idea, see shared/kinds.ts. */
   termLength: 500,
   tagsPerWish: 10,
@@ -65,12 +66,15 @@ const optionInput = z.strictObject({
     .refine((offers) => new Set(offers.map(({ url }) => url)).size === offers.length),
 });
 
-const note = z
-  .string()
-  .trim()
-  .max(1_000)
-  .transform((text) => text || null)
-  .nullable();
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((text) => text || null)
+    .nullable();
+
+const note = optionalText(1_000);
 
 /** The organiser's own way to find ideas again. Nobody else sees them. */
 const tags = z
@@ -183,6 +187,12 @@ export type PrivateIdeaInput = z.output<typeof privateIdeaInput>;
 
 /** The organiser's own name for a link, which nobody else sees. */
 export const linkLabel = line(60);
+
+/** Above the ideas, for everyone who opens the link. */
+export const linkGreeting = optionalText(LIMITS.greetingLength);
+
+/** Null if the link works until it is turned off. */
+export const linkExpiry = (now: number) => z.int().min(now + 1).nullable();
 
 /** Why an organiser's change was refused. Never says anything about reservations. */
 export type Refusal =

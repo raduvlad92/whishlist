@@ -12,6 +12,8 @@ type WishFields = FunctionArgs<typeof api.owner.wishes.update>["wish"];
 export const refused = (code: Refusal) => ({ data: { code } });
 /** An option with nothing filled in. */
 export const plain = { id: null, label: "", price: null, offers: [] };
+/** A link with nothing filled in that is optional. */
+export const plainLink = { greeting: null, expiresAt: null };
 /** An idea that is only a title. */
 export const simpleWish = (title: string) => {
   const kind = "exact" as const;
