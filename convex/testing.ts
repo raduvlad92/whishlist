@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery } from "./_generated/server";
-import { newOpaqueValue, setSelectedOptions } from "./lib/shares.ts";
+import { changeMarker, newOpaqueValue, setSelectedOptions } from "./lib/shares.ts";
 import schema from "./schema.ts";
 
 /** Fixtures for checks and local demos. Refuses to run in production. */
@@ -75,7 +75,7 @@ export const seedList = internalMutation({
         version: 1,
         expiresAt: null,
       });
-      await ctx.db.insert("shareMarkers", { shareId, value: newOpaqueValue() });
+      await changeMarker(ctx, shareId);
       for (const { id: wishId, options } of seeded) {
         const optionIds = optionLabels.flatMap((label) => options[label] ?? []);
         if (optionIds.length === 0) continue;

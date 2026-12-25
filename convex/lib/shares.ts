@@ -6,12 +6,10 @@ export function newOpaqueValue(): string {
   return crypto.randomUUID();
 }
 
+/** Never read the current marker here. That alone would bring the conflicts back. */
 export async function changeMarker(ctx: MutationCtx, shareId: Id<"shares">): Promise<void> {
-  const marker = await ctx.db
-    .query("shareMarkers")
-    .withIndex("by_share", (q) => q.eq("shareId", shareId))
-    .unique();
-  if (marker) await ctx.db.patch("shareMarkers", marker._id, { value: newOpaqueValue() });
+  const committedAt = ctx.db.vars.commitTs;
+  await ctx.db.insert("shareMarkers", { shareId, value: newOpaqueValue(), committedAt });
 }
 
 /**

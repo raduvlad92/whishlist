@@ -53,9 +53,12 @@ test("the same request sent ten times at once is one reservation", async () => {
   expect(truth.commitments).toHaveLength(1);
 });
 
-test("guests who pick different gifts at the same moment all succeed", async () => {
+// Whether a shared row shows up here depends on timing. The function test "a reservation updates
+// no row that another gift's reservation would also update" checks the rule itself.
+test("100 guests who pick different gifts at the same moment all succeed", async () => {
   const [puzzle] = leo.wishes;
-  const wishes = Array.from({ length: 25 }, (_, i) => ({ ...puzzle!, title: `Puzzle ${i}` }));
+  const options = puzzle!.options.slice(0, 1);
+  const wishes = Array.from({ length: 100 }, (_, i) => ({ ...puzzle!, title: `Puzzle ${i}`, options }));
   const { links } = await seedLeo({ wishes });
   const guests = await Promise.all(
     wishes.map((_, i) => openLink(i % 2 ? links.class : links.family)),
@@ -68,8 +71,15 @@ test("guests who pick different gifts at the same moment all succeed", async () 
     }),
   );
 
-  expect(attempts.map(({ status }) => status)).toEqual(Array(25).fill(200));
-});
+  const refused = attempts.filter(({ status }) => status !== 200);
+  expect(refused).toEqual([]);
+
+  // Everyone who loaded the list earlier now has an outdated marker.
+  const seen = new Set(guests.map(({ list }) => list.marker));
+  const { body } = await guests[0]!.read();
+  expect(seen).not.toContain(body.marker);
+  expect(guestWishes(body).filter(({ status }) => status === "available")).toEqual([]);
+}, 180_000);
 
 test("a reservation is invisible to the owner and to Leo", async () => {
   const { listId, links, owner } = await seedLeo();

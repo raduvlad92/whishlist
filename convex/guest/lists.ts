@@ -29,8 +29,9 @@ async function visibleWishes(ctx: QueryCtx, share: Doc<"shares">): Promise<Visib
 async function marker(ctx: QueryCtx, share: Doc<"shares">): Promise<string> {
   const row = await ctx.db
     .query("shareMarkers")
-    .withIndex("by_share", (q) => q.eq("shareId", share._id))
-    .unique();
+    .withIndex("by_share_and_commit", (q) => q.eq("shareId", share._id))
+    .order("desc")
+    .first();
   if (!row) throw new Error("Share has no marker");
   return row.value;
 }

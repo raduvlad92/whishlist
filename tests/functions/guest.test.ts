@@ -107,6 +107,34 @@ test("reserving closes the wish on every link without saying who or which option
   });
 });
 
+/**
+ * Two reservations that update the same row make each other retry, and under load one of them
+ * fails. Adding rows is always safe. So a reservation may update only its own wish's slot and its
+ * own guest's session. The race tests cover the same thing, but depend on timing to notice.
+ */
+test("a reservation updates no row that another gift's reservation would also update", async () => {
+  const { t, links, exchange, reserve } = await setup();
+  const session = (await exchange(links.class))!;
+  const everyRow = () =>
+    t.run(async (ctx) => {
+      const rows: { id: string; table: string; content: string }[] = [];
+      for (const table of Object.keys(schema.tables) as (keyof typeof schema.tables)[]) {
+        for (const row of await ctx.db.query(table).collect()) {
+          const content = JSON.stringify(row, (_, v) => (typeof v === "bigint" ? `${v}` : v));
+          rows.push({ id: row._id, table, content });
+        }
+      }
+      return rows;
+    });
+
+  const before = await everyRow();
+  expect(await reserve(links.class, session, "Mars")).toMatchObject({ outcome: "reserved" });
+  const after = new Map((await everyRow()).map(({ id, content }) => [id, content]));
+
+  const updated = before.filter(({ id, content }) => after.get(id) !== content);
+  expect(updated.map(({ table }) => table).sort()).toEqual(["guestSessions", "wishSlots"]);
+});
+
 test("the recipient view has no status and does not change", async () => {
   const { links, exchange, view, reserve } = await setup();
   const recipient = (await exchange(links.leo))!;

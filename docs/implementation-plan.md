@@ -89,16 +89,17 @@ The two web entry points matter. Guest pages must load fast on an unfamiliar pho
 5. Reads the wish's single `wishSlots` row. If it is held, returns a conflict without writing anything.
 6. Writes the slot, a `commitments` row with a snapshot of the chosen details, the request key, a receipt grant and a new freshness marker for each guest link that shows this wish.
 
-Losing requests write nothing and session activity is not updated here, because extra writes would create conflicts between unrelated guests. Convex retries conflicting mutations automatically but does not document how many times. If retries run out, the Worker tries once more with the same request key and then returns 503. In the M0 race tests, 50 competing guests and 25 guests choosing different gifts on the same list never reached that point.
+Losing requests write nothing and session activity is not updated here, because extra writes would create conflicts between unrelated guests. Convex retries conflicting mutations automatically but does not document how many times. If retries run out, the Worker tries once more with the same request key and then returns 503. The race tests cover 50 guests competing for one gift and 100 guests choosing different gifts on the same list. None of them may reach that point.
 
 Pledges use the same path. The slot holds the running total instead of a holder.
 
 ### 4.2 Freshness without leaks or runaway cost
 
-Guests poll every 10 seconds. Recomputing the list on each poll would read roughly 200 KB for a 200-wish list and use up the free 1 GB of database traffic after about 280 three-minute visits (*estimate*). Instead, each share has one small `shareMarkers` row holding a random value.
+Guests poll every 10 seconds. Recomputing the list on each poll would read roughly 200 KB for a 200-wish list and use up the free 1 GB of database traffic after about 280 three-minute visits (*estimate*). Instead, each visible change adds one small `shareMarkers` row with a random value, and a poll reads only the newest.
 
 - The marker changes only when something **visible in that share** changes, so an edit to a hidden wish is undetectable.
 - It is random, not a counter, so a guest cannot count events.
+- Rows are only added, never updated. An earlier version kept one row per share and updated it, and CI showed guests choosing *different* gifts at the same moment failing because they all wrote to that row. "Newest" is decided by commit timestamp, so no change can be missed. Old rows are removed by the M3 retention sweeps.
 - Recipient links have no reservation-driven marker. Theirs changes only on owner edits.
 
 ### 4.3 Keeping the surprise
@@ -139,7 +140,7 @@ The tables in PRD section 9.3 stand. These are added:
 | --- | --- |
 | `shareGrants`, `receiptGrants` | Replace the PRD's single `grants` table |
 | `wishPrivate` | Owner-only notes, kept out of any document a guest query reads |
-| `shareMarkers` | Freshness value per share (4.2) |
+| `shareMarkers` | Freshness values per share, newest wins (4.2) |
 | `operations` | Request keys and payload hashes, kept for at least 24 hours |
 | `reveals` | Which owner session confirmed the spoiler warning, for which list |
 | `quotas` | Import, upload and email counters per owner |
@@ -297,7 +298,7 @@ A pilot of 30 lists with 30 guests each, visiting three times, is about 2,700 vi
 | Merchants block fetches from Cloudflare | M0 ticket 5 | Reduce the supported list. Manual entry is a complete path, not an error state |
 | In-app browsers drop the secret or the cookie | M0 ticket 4 | Reopen screen, and offer the recovery link immediately after reserving |
 | A new query leaks a reservation to the owner | Spoiler check fails | The boundary test and byte comparison block the merge |
-| Busy lists cause write conflicts on the marker row | Reservation latency in race tests | Split the marker by wish group. Correctness is unaffected |
+| Reservations on a busy list block each other | A function test checks which rows a reservation updates, and a race test covers 100 different gifts | Happened in M0 and fixed (4.2). A reservation must never update a row that another wish's reservation also touches |
 | Owners are signed out often | Pilot feedback | Clerk's free plan fixes sessions at seven days. Local drafts protect unsaved work. A longer session needs a paid plan |
 | Clerk branding on sign-in reduces trust | Drop-off at sign-in | Removing it needs a paid plan. Measure first |
 

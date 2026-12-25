@@ -69,11 +69,17 @@ export default defineSchema({
     .index("by_share_and_wish", ["shareId", "wishId"])
     .index("by_wish", ["wishId"]),
 
-  /** One small row per link that guests poll instead of recomputing the list. */
+  /**
+   * One row for each change a link's visitors can see. Guests poll the newest value instead of
+   * recomputing the list. Rows are only ever added: if every reservation updated one row, guests
+   * choosing different gifts at the same moment would conflict with each other.
+   */
   shareMarkers: defineTable({
     shareId: v.id("shares"),
     value: v.string(),
-  }).index("by_share", ["shareId"]),
+    /** Not `_creationTime`, which can put a change behind one that readers have already seen. */
+    committedAt: v.commitTs(),
+  }).index("by_share_and_commit", ["shareId", "committedAt"]),
 
   guestSessions: defineTable({
     digest: v.string(),
