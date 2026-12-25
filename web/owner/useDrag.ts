@@ -1,9 +1,11 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { moveBefore } from "../../shared/order.ts";
 
-/** How close to the edge of the window the page starts to scroll, and by how much per frame. */
+/** How close to the edge of the window the page starts to scroll, and how fast, in pixels per ms. */
 const EDGE = 80;
-const SPEED = 12;
+const SPEED = 0.7;
+/** After a longer pause than this, the page would jump instead of scroll. */
+const LONGEST_FRAME = 100;
 
 type Drag = { id: string; ids: string[] };
 
@@ -34,9 +36,13 @@ export function useDrag(saved: string[], onDrop: (id: string, before: string | n
       return top + height / 2;
     };
     // Once per frame and not per movement, because the page can scroll under a resting finger.
-    let frame = requestAnimationFrame(function step() {
-      if (pointer < EDGE) scrollBy(0, -SPEED);
-      if (pointer > innerHeight - EDGE) scrollBy(0, SPEED);
+    let last: number | undefined;
+    let frame = requestAnimationFrame(function step(now) {
+      // By time, because screens draw anything from a few to 120 frames per second.
+      const distance = SPEED * Math.min(now - (last ?? now), LONGEST_FRAME);
+      last = now;
+      if (pointer < EDGE) scrollBy(0, -distance);
+      if (pointer > innerHeight - EDGE) scrollBy(0, distance);
       const others = ids.filter((other) => other !== id && rows.current.has(other));
       const next = others.find((other) => middle(other) > pointer) ?? null;
       const moved = moveBefore([...others, id], id, next);
