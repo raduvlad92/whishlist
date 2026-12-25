@@ -61,6 +61,9 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
           <div className="rounded-md bg-surface p-5 shadow-sheet">
             <p className="text-xl font-extrabold">{endedOn(expiresAt!)}</p>
             <p className="mt-1">{m.link_ended_hint()}</p>
+            <Link to="edit" className={buttonStyle("primary", "mt-4")}>
+              {m.choose_later_day()}
+            </Link>
           </div>
         ) : (
           <div className="rounded-md bg-surface p-5 shadow-sheet">
@@ -103,6 +106,7 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
             <Icon name="edit" />
             {m.change_link()}
           </Link>
+          {!ended && <p className="mt-2 text-muted">{m.change_link_hint()}</p>}
         </section>
 
         <div className="divide-y divide-line rounded-md bg-surface shadow-sheet">

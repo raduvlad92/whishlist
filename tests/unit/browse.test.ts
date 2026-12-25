@@ -31,7 +31,10 @@ const option = (label: string, amount: Idea["options"][number]["price"] = null) 
 const puzzle = idea("Space puzzle", {
   note: "Any of these\nwould do",
   options: [
-    { ...option("Moon", price(12)), offers: [{ url: "https://www.toys.example/moon", price: price(11) }] },
+    {
+      ...option("Moon", price(12)),
+      offers: [{ url: "https://www.toys.example/moon", price: price(11) }],
+    },
     option("Galaxy", price(28)),
   ],
   tags: ["Rainy days"],
@@ -106,8 +109,10 @@ test("suggests round limits that each leave a different part of the list", () =>
     amounts.map((amount) => idea(`${amount}`, { options: [option("", price(amount))] }));
   const limits = (ideas: Idea[]) =>
     budgetsFor(ideas, "EUR").map(({ amountMinor }) => amountMinor / 100);
-  expect(limits(costing(4, 12, 19, 45, 180))).toEqual([5, 20, 50]);
-  expect(limits(costing(4, 12))).toEqual([5]);
+  // Three ideas at least, and never all of them.
+  expect(limits(costing(4, 12, 19, 45, 180))).toEqual([20, 50]);
+  expect(limits(costing(4, 5, 9, 12, 19, 45, 90, 180))).toEqual([10, 20, 100]);
+  expect(limits(costing(4, 12, 19))).toEqual([]);
   expect(limits(costing(12, 14))).toEqual([]);
   expect(limits([kite, lamp])).toEqual([]);
   expect(budgetsFor(all, null)).toEqual([]);

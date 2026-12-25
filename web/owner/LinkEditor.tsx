@@ -16,6 +16,7 @@ import type { OwnShare } from "./LinkPage.tsx";
 import { LinkPreview } from "./LinkPreview.tsx";
 import { hasEnded, type OwnLink, type Role } from "./Links.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
+import { decideAbout } from "./newIdeas.ts";
 import { Loading, Notice, Screen, Unsaved } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 import { useIsWide } from "./useIsWide.ts";
@@ -107,6 +108,7 @@ function Editor({ list, links, share }: EditorProps) {
       ? (await update({ shareId: share.id, ...approval }), share.id)
       : await publish({ listId: list.id, draftKey, role, ...approval });
     kept.forget();
+    decideAbout(list, list.wishes);
     const state = share ? { isChanged: true } : { isNew: true };
     void navigate(`/lists/${list.id}/links/${shareId}`, { replace: true, state });
   }

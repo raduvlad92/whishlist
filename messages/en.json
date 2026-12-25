@@ -7,8 +7,9 @@
   "show_more": "Show more",
   "your_gifts": "Your gifts",
   "choose_a_gift": "Choose a gift",
-  "choose_hint": "The others only see that it’s taken, not by whom.",
+  "choose_hint": "Other guests only see that it’s taken, not by whom. The organiser isn’t told.",
   "already_covered": "Already covered",
+  "chose_elsewhere": "Did you choose one of these? Open the link where you chose it: on the same device, in the same app.",
   "nothing_to_show": "No ideas available right now.",
   "choose": "I’ll get this",
   "choose_similar": "I’ll get one like this",
@@ -37,6 +38,7 @@
       }
     }
   ],
+  "one_is_enough": "One of these is enough.",
   "reserve_first": "Reserve “{option}” first?",
   "reserve_first_reason": "Looking doesn’t reserve it, so someone else could choose it in the meantime.",
   "just_looking": "Just look at the shop",
@@ -47,12 +49,12 @@
   "reserved_next_step_experience": "You still need to arrange it.",
   "reserved_announcement": "{option} is reserved for you. {next}",
   "changed_since": "The organiser has changed this since you chose it. It now says:",
-  "same_browser": "To change this later, come back in this same browser.",
+  "same_browser": "To change this later, open the link again on this device, in the same app or browser.",
   "confirm": "I bought it",
   "confirm_experience": "I arranged it",
   "bought_title": "You bought this",
   "arranged_title": "You arranged this",
-  "bought_next_step": "Everyone else sees that it’s covered.",
+  "bought_next_step": "Other guests see that it’s covered. The organiser isn’t told.",
   "bought_announcement": "Marked as bought.",
   "arranged_announcement": "Marked as arranged.",
   "undo": "I haven’t bought it after all",
@@ -115,7 +117,7 @@
   "first_ideas": "First ideas (optional)",
   "first_ideas_hint": "One per line. Links from shops work, too.",
   "ideas_too_long": "Use up to 30 lines, with at most 120 characters each.",
-  "draft_kept": "Only on this device, for up to 24 hours.",
+  "draft_kept": "Not saved yet. Until then, it stays on this device for up to 24 hours.",
   "draft_not_kept": "This browser can’t keep your draft. Save it before you leave.",
   "discard": "Discard",
   "save_list": "Save list",
@@ -186,9 +188,41 @@
       }
     }
   ],
-  "idea_added_private": "Not in any link yet.",
-  "idea_added_details": "Add price or shop",
+  "idea_added_details": "Add its price or shop",
+  "new_ideas_hidden": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} new idea is not in any link yet: {titles}",
+        "countPlural=other": "{count} new ideas are not in any link yet: {titles}"
+      }
+    }
+  ],
+  "new_idea_partly": "Only part of “{title}” is shown so far.",
   "show_in": "Show in {link}",
+  "show_these_in": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Show it in {link}",
+        "countPlural=other": "Show these {count} in {link}"
+      }
+    }
+  ],
+  "shown_in": "Shown in {link}",
+  "hide_in": "Hide in {link}",
   "not_in_links": "Only you see this",
   "find_idea": "Find an idea",
   "sort_and_filter": "Sort and filter",
@@ -204,6 +238,7 @@
   "up_to": "Up to {amount}",
   "up_to_label": "Up to",
   "only_free": "Available",
+  "unpriced_hidden": "Ideas without a price are left out.",
   "showing": "Showing {count} of {total} ideas.",
   "nothing_matches": "No idea matches.",
   "hidden_by_filters": "It’s there, but your filters hide it.",
@@ -350,7 +385,8 @@
   "copy_review_intro": "Guests can read this once you select the idea for a link. Until then, only you see it on “{list}”.",
   "edit_idea_title": "Edit idea",
   "remove_this": "Remove this idea",
-  "preview_idea": "What people with a link see",
+  "preview_idea": "How the whole idea looks",
+  "preview_idea_hint": "New options and shop links stay private until you show them.",
   "shown_in_title": "Where it is shown",
   "shown_none": "Not shown",
   "shown_part": "Only part of it is shown",
@@ -447,7 +483,8 @@
   "ideas_shown": "shows {count} of {total}",
   "all_links": "Show all {count} links",
   "for_givers": "For gift givers",
-  "change_link": "Change this link",
+  "change_link": "Change what it shows",
+  "change_link_hint": "The address stays the same, so nobody needs a new one.",
   "link_label": "Name of the link",
   "family_and_friends": "Family and friends",
   "link_label_hint": "Such as “Class parents”. Only you see it.",
@@ -469,7 +506,8 @@
   "link_language_is": "Language of the page: {language}",
   "link_works_until": "Works until the end of {date}.",
   "link_ended": "Stopped working after {date}.",
-  "link_ended_hint": "To open it again, change the link and choose a later day. Any gift that was already chosen stays reserved.",
+  "link_ended_hint": "Any gift that was already chosen stays reserved.",
+  "choose_later_day": "Open it again",
   "audience_question": "Who will open it?",
   "givers": "Gift givers",
   "givers_hint": "They can reserve ideas, and they see what is already covered.",
@@ -488,7 +526,7 @@
   "preview_empty": "Tick an idea to see it here.",
   "not_created_yet": "The link doesn’t exist yet.",
   "back_to_choices": "Back",
-  "link_address": "Link",
+  "link_address": "Address of the link",
   "link_ready": "Your link is ready. Now send it to them.",
   "copy_link": "Copy link",
   "share": "Share",
@@ -503,11 +541,11 @@
   "recipient_link_advice": "Anyone with this link can open it. It never shows whether something was chosen.",
   "link_shows": "What it shows",
   "link_shows_nothing": "Nothing at the moment, because the ideas were removed.",
-  "replace_link": "Replace this link",
-  "replace_question": "Replace this link with a new one?",
-  "replace_consequence": "The current link stops working at once for everyone who has it. Any gift that was already chosen stays reserved.",
-  "replace_yes": "Yes, replace it",
-  "link_replaced": "The old link no longer works. Send the new one to the people who should have it.",
+  "replace_link": "Make a new address",
+  "replace_question": "Make a new address for this link?",
+  "replace_consequence": "The current address stops working at once for everyone who has it. Any gift that was already chosen stays reserved.",
+  "replace_yes": "Yes, make a new one",
+  "link_replaced": "The old address no longer works. Send the new one to the people who should have it.",
   "turn_off": "Turn off this link",
   "turn_off_question": "Turn off this link for good?",
   "turn_off_consequence": "Nobody can open it any more. Any gift that was already chosen stays reserved.",
@@ -515,7 +553,7 @@
   "link_off": "This link is turned off and can no longer be opened.",
   "back_to_list": "Back to the list",
   "link_failed": "We couldn’t load the link. Check your connection and try again.",
-  "link_unreadable": "This link still works, but we can’t show it again. Replace it to get a new one.",
+  "link_unreadable": "This link still works, but we can’t show its address again. Make a new address to get one you can send.",
   "own_list_title": "This is your own list",
   "own_list_body": "This link shows which gifts are already covered. Opening it could spoil the surprise.",
   "back_to_my_lists": "Back to my lists",

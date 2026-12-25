@@ -14,6 +14,7 @@ import { useKept } from "./kept.ts";
 import { IdeaPreview } from "./LinkPreview.tsx";
 import { hasEnded, type OwnLink, shownPart, useShowing } from "./Links.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
+import { startWith } from "./newIdeas.ts";
 import { OptionEditor } from "./OptionEditor.tsx";
 import type { Copied } from "./privateIdea.ts";
 import { explain, refusalOf } from "./refusals.ts";
@@ -58,13 +59,20 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
   const navigate = useNavigate();
   const add = useMutation(api.owner.wishes.add);
   const update = useMutation(api.owner.wishes.update);
-  /** What CopyPage took from a private idea. */
-  const { state } = useLocation() as { state: { copied?: Copied } | null };
+  /** What CopyPage took from a private idea, or what was already typed on the page of the list. */
+  const { state } = useLocation() as { state: { copied?: Copied; title?: string } | null };
   const copied = (!wish && state?.copied) || null;
-  // A copy starts from what was just taken along, and never from an earlier form.
-  const form = wish ? `idea ${wish.id}` : copied ? `copy ${list.id}` : `new idea ${list.id}`;
+  const title = (!wish && state?.title) || "";
+  // Whatever was taken along starts a form of its own, and never continues an earlier one.
+  const form = wish
+    ? `idea ${wish.id}`
+    : copied
+      ? `copy ${list.id}`
+      : `new idea ${list.id} ${title}`;
   const kept = useKept(form, () => ({
-    fields: copied ? fieldsFrom(copied, list.currency) : fieldsOf(wish, list.currency),
+    fields: copied
+      ? fieldsFrom(copied, list.currency)
+      : { ...fieldsOf(wish, list.currency), ...(title && { title }) },
     revision: wish?.revision ?? 0,
   }));
   const { fields, revision } = kept.value;
@@ -87,6 +95,7 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
       await update({ wishId: wish.id, revision: base, wish: input });
       saved = wish.id;
     } else {
+      startWith(list);
       saved = await add({ listId: list.id, wish: input });
       forgetView(list.id);
     }
@@ -100,6 +109,13 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
 
   const locked = wish?.kindLocked ?? false;
   const isWide = useIsWide();
+  const working = links.filter((link) => !hasEnded(link));
+  const showing = wish && working.length > 0 && <Showing wish={wish} links={working} />;
+  // On a phone it comes after a long form, except for an idea that nobody else can see yet.
+  const [isPrivate] = useState(
+    () => wish !== null && working.every((link) => shownPart(link, wish) === "none"),
+  );
+  const isFirst = isPrivate && !isWide;
   return (
     <Screen
       title={copied ? m.copy_review_title() : wish ? m.edit_idea_title() : m.add_idea()}
@@ -109,6 +125,7 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
     >
       {kept.wasKept && <Unsaved onDiscard={reload} />}
       <div className="mt-5 grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {isFirst && showing}
         <form ref={element} onSubmit={submit} noValidate className="grid gap-6">
           <Field label={m.idea_title()} error={showErrors ? errors.title : undefined}>
             {(control) => (
@@ -176,16 +193,19 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
             onCancel={kept.forget}
           />
         </form>
-        <div className="grid gap-6">
+        <div className="grid gap-6 lg:sticky lg:top-6">
           {isWide && (
             <section aria-labelledby="preview">
-              <h2 id="preview" className="mb-2 font-bold">
+              <h2 id="preview" className="font-bold">
                 {m.preview_idea()}
               </h2>
-              <IdeaPreview idea={previewOf(fields)} role="guest" />
+              {showing && <p className="text-muted">{m.preview_idea_hint()}</p>}
+              <div className="mt-2">
+                <IdeaPreview idea={previewOf(fields)} role="guest" />
+              </div>
             </section>
           )}
-          {wish && <Showing wish={wish} links={links} />}
+          {!isFirst && showing}
           {wish && <Remove wish={wish} onRemoving={onRemoving} onRemoved={kept.forget} />}
         </div>
       </div>
@@ -195,9 +215,7 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
 
 /** Which links show the idea. Takes effect at once, unlike everything in the form. */
 function Showing({ wish, links }: { wish: OwnWish; links: OwnLink[] }) {
-  const { busy, problem, change } = useShowing();
-  const working = links.filter((link) => !hasEnded(link));
-  if (working.length === 0) return null;
+  const { problem, change } = useShowing();
   const states = { none: m.shown_none(), part: m.shown_part(), all: m.shown_all() };
   const actions = { none: m.show(), part: m.show_whole(), all: m.hide() };
   return (
@@ -209,7 +227,7 @@ function Showing({ wish, links }: { wish: OwnWish; links: OwnLink[] }) {
         {m.shown_in_title()}
       </h2>
       <ul className="mt-1 divide-y divide-line">
-        {working.map((link) => {
+        {links.map((link) => {
           const part = shownPart(link, wish);
           return (
             <li key={link.id} className="flex flex-wrap items-center gap-x-3 py-1.5">
@@ -224,9 +242,8 @@ function Showing({ wish, links }: { wish: OwnWish; links: OwnLink[] }) {
               <Button
                 id={`${link.id}-do`}
                 look={part === "all" ? "plain" : "choice"}
-                disabled={busy}
                 aria-labelledby={`${link.id}-do ${link.id}-name`}
-                onClick={() => void change(link, [wish], part !== "all")}
+                onClick={() => change(link, [wish], part !== "all")}
               >
                 {actions[part]}
               </Button>

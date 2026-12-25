@@ -134,8 +134,9 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
         <Options
           kind={wish.kind}
           options={options}
-          action={(option, look) =>
-            canChoose && (
+          action={
+            canChoose &&
+            ((option, look) => (
               <Button
                 look={look}
                 aria-label={m.choose_option({
@@ -147,7 +148,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
               >
                 {pending?.request.optionId === option.id ? m.choosing() : chooseText(wish.kind)}
               </Button>
-            )
+            ))
           }
           onVisit={(offer, event) => {
             if (!canChoose || busy || !askFirst()) return;

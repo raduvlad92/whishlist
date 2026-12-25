@@ -141,10 +141,13 @@ test("a pasted link can become another shop or another option", async ({ page })
 test("ideas can be typed one after the other, or several at once", async ({ page }) => {
   await openLeosList(page);
   const field = page.getByLabel("New idea");
-  const added = page.getByRole("region", { name: "Ideas" }).getByRole("status").last();
+  const news = page.getByRole("region", { name: "Ideas" }).getByRole("status");
   await field.fill("A telescope");
   await field.press("Enter");
-  await expect(added).toHaveText("“A telescope” is on the list. Not in any link yet.");
+  await expect(news.filter({ hasText: "“A telescope” is on the list." })).toBeVisible();
+  await expect(
+    news.filter({ hasText: "1 new idea is not in any link yet: A telescope" }),
+  ).toBeVisible();
   await expect(ideaRow(page, "A telescope")).toContainText("Only you see this");
   // Ready for the next one.
   await expect(field).toBeFocused();
@@ -156,7 +159,11 @@ test("ideas can be typed one after the other, or several at once", async ({ page
   await field.pressSequentially("A ball");
   await expect(field).toHaveValue("A kite\nA ball");
   await field.press("Enter");
-  await expect(added).toContainText("2 ideas are on the list.");
+  await expect(news.filter({ hasText: "2 ideas are on the list." })).toBeVisible();
+  // Nobody has decided about the first one yet, so it is still part of this.
+  await expect(
+    news.filter({ hasText: "3 new ideas are not in any link yet: A telescope, A kite, A ball" }),
+  ).toBeVisible();
   await expect(ideaRows(page).getByRole("link")).toHaveText([
     "One space puzzle",
     "A telescope",

@@ -80,7 +80,7 @@ test("a link can have a greeting and a last day", async ({ page, browser }) => {
   await expect(guest.getByText("2099")).toHaveCount(0);
   await expectAccessible(guest);
 
-  await link(page, "Change this link").click();
+  await link(page, "Change what it shows").click();
   await expect(page.getByLabel("Last day (optional)")).toHaveValue("2099-03-14");
   await page.getByLabel("Greeting (optional)").fill("See you on Sunday.");
   await saveLink(page);
@@ -104,15 +104,15 @@ test("a link that has ended can be opened again with a later day", async ({ page
 
   const ended = page.getByText("Stopped working after January 10, 2026.");
   await expect(ended).toBeVisible();
-  await expect(page.getByLabel("Link", { exact: true })).toHaveCount(0);
-  await expect(button(page, "Replace this link")).toHaveCount(0);
+  await expect(page.getByLabel("Address of the link")).toHaveCount(0);
+  await expect(button(page, "Make a new address")).toHaveCount(0);
   await expectAccessible(page);
   await backToLeosList(page);
   await expect(ended).toBeVisible();
   await expectAccessible(page);
   await link(page, "Neighbours").click();
 
-  await link(page, "Change this link").click();
+  await link(page, "Open it again").click();
   await submitChoices(page, "Save");
   await expect(page.getByText("Choose today or a later day.")).toBeVisible();
   await page.getByLabel("Last day (optional)").fill("");
@@ -138,9 +138,9 @@ test("the QR code leads to the link, on screen and as a picture", async ({ page 
   expect(await scan(page, await readFile(await picture.path()))).toBe(address);
 
   // The picture shows the old link, so it must not stay on the screen.
-  await button(page, "Replace this link").click();
-  await button(page, "Yes, replace it").click();
-  await expect(page.getByText("The old link no longer works.")).toBeVisible();
+  await button(page, "Make a new address").click();
+  await button(page, "Yes, make a new one").click();
+  await expect(page.getByText("The old address no longer works.")).toBeVisible();
   await expect(code).toHaveCount(0);
   const fresh = await addressOn(page);
   expect(fresh).not.toBe(address);

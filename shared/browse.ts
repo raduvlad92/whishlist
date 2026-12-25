@@ -46,7 +46,10 @@ function hasWords(idea: Idea, text: string): boolean {
   const wanted = terms.map((term) => term.text);
   const labels = options.map(({ label }) => label);
   const shops = options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url)));
-  return containsWords([title, note, person, ...wanted, ...labels, ...shops, ...tags].join("\n"), text);
+  return containsWords(
+    [title, note, person, ...wanted, ...labels, ...shops, ...tags].join("\n"),
+    text,
+  );
 }
 
 /** Every word has to appear somewhere, in any order. */
@@ -72,6 +75,9 @@ const cheapest = (options: Idea["options"], currency: Currency): number =>
       .filter((price) => price.currency === currency)
       .map(({ amountMinor }) => amountMinor),
   );
+
+export const hasPrice = ({ options }: Idea, currency: Currency) =>
+  Number.isFinite(cheapest(options, currency));
 
 /** Whether an option of a matching idea is known to cost more than someone wants to spend. */
 export function isAbove(option: Idea["options"][number], upTo: Price | null): boolean {
@@ -112,6 +118,9 @@ export function currenciesOf(ideas: Idea[]): Currency[] {
 /** Round amounts, in whole units of a currency, that people might want to spend. */
 const ROUND = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500, 1_000, 2_000, 5_000];
 
+/** A limit that leaves fewer ideas than this is no help in choosing one. */
+const ENOUGH = 3;
+
 /** Up to three limits that each leave a different part of these ideas. */
 export function budgetsFor(ideas: Idea[], currency: Currency | null): Price[] {
   if (!currency) return [];
@@ -119,7 +128,8 @@ export function budgetsFor(ideas: Idea[], currency: Currency | null): Price[] {
   const within = (limit: number) => amounts.filter((amount) => amount <= limit).length;
   const useful = ROUND.map((units) => units * 100).filter((limit, index) => {
     const before = index === 0 ? 0 : within(ROUND[index - 1]! * 100);
-    return within(limit) > before && within(limit) < amounts.length;
+    const left = within(limit);
+    return left >= ENOUGH && left > before && left < amounts.length;
   });
   const last = useful.length - 1;
   const chosen = last < 3 ? useful : [useful[0]!, useful[Math.round(last / 2)]!, useful[last]!];

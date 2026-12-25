@@ -31,7 +31,9 @@ test("a list started without an account survives a refresh and is saved once", a
   await startList(page);
   await page.reload();
   await expect(page.getByLabel("Name of the list")).toHaveValue("Leo turns eight");
-  await expect(page.getByText("Only on this device, for up to 24 hours.")).toBeVisible();
+  await expect(
+    page.getByText("Not saved yet. Until then, it stays on this device for up to 24 hours."),
+  ).toBeVisible();
 
   await button(page, "Sign in to save").click();
   await expect(heading(page, "Sign in")).toBeFocused();

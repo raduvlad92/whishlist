@@ -9,7 +9,9 @@ import { Button, buttonStyle } from "../ui/Button.tsx";
 import { inputStyle } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { hasEnded, type OwnLink, shownPart, useShowing } from "./Links.tsx";
+import { useKept } from "./kept.ts";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
+import { decideAbout, newIdeas, startWith } from "./newIdeas.ts";
 import { explain } from "./refusals.ts";
 import { Notice } from "./Screen.tsx";
 
@@ -46,13 +48,22 @@ export function QuickAdd({ list, links, onAdded }: Props) {
   const start = useMutation(api.owner.imports.start);
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
-  const [text, setText] = useState("");
+  const { value: text, change, restart } = useKept(`quick ${list.id}`, () => "");
+  const setText = (typed: string) => (typed ? change(typed) : restart());
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [added, setAdded] = useState<string[]>([]);
 
+  /** What some link already shows needs no more attention. */
+  const settle = () => {
+    startWith(list);
+    const isShown = (wish: OwnWish) => links.some((link) => shownPart(link, wish) === "all");
+    decideAbout(list, list.wishes.filter(isShown));
+  };
+  useState(settle);
+
+  const titles = linesOf(text);
   async function save() {
-    const titles = linesOf(text);
     if (saving) return;
     setProblem(null);
     if (titles.length === 0) return void field.current?.focus();
@@ -65,12 +76,13 @@ export function QuickAdd({ list, links, onAdded }: Props) {
       if (hasLinks) {
         // Shops say little about what they sell in a link, so these get looked at first.
         const batchId = await start({ listId: list.id, draftKey: crypto.randomUUID(), text });
+        restart();
         return void navigate(`paste/${batchId}`);
       }
-      const ids: string[] = [];
+      settle();
       for (const [index, title] of titles.entries()) {
-        ids.push(await add({ listId: list.id, wish: justNamed(title) }));
-        setAdded([...ids]);
+        const id = await add({ listId: list.id, wish: justNamed(title) });
+        setAdded((ids) => (index === 0 ? [id] : [...ids, id]));
         // Whatever is left if the next one fails.
         setText(titles.slice(index + 1).join("\n"));
       }
@@ -118,9 +130,40 @@ export function QuickAdd({ list, links, onAdded }: Props) {
             {m.add()}
           </Button>
         </div>
+        <Link
+          to="wishes/new"
+          state={{ title: titles[0]?.slice(0, 120) }}
+          className={buttonStyle("quiet", "mt-1 -mb-1 -ml-2")}
+          // What was typed goes along. Whatever comes after the first line waits here.
+          onClick={() => setText(titles.slice(1).join("\n"))}
+        >
+          {m.add_with_details()}
+        </Link>
       </form>
-      <Added wishes={list.wishes.filter((wish) => added.includes(wish.id))} links={links} />
+      <Added wishes={list.wishes.filter((wish) => added.includes(wish.id))} />
+      <NewIdeas wishes={newIdeas(list)} links={links} />
       {problem && <Notice>{problem}</Notice>}
+    </div>
+  );
+}
+
+/** Says that it worked, and leads to everything else about a single idea. */
+function Added({ wishes }: { wishes: OwnWish[] }) {
+  const last = wishes.at(-1);
+  const isOne = wishes.length === 1;
+  return (
+    <div
+      className={last ? "mt-3 flex flex-wrap items-center gap-x-2 border-t border-line pt-2" : ""}
+    >
+      <p role="status" className="font-bold wrap-anywhere">
+        {last &&
+          (isOne ? m.idea_added({ title: last.title }) : m.ideas_added({ count: wishes.length }))}
+      </p>
+      {last && isOne && (
+        <Link to={`wishes/${last.id}`} className={buttonStyle("quiet", "-ml-2")}>
+          {m.idea_added_details()}
+        </Link>
+      )}
     </div>
   );
 }
@@ -128,61 +171,74 @@ export function QuickAdd({ list, links, onAdded }: Props) {
 /** More links than this are only shown when asked for. The newest come first. */
 const FEW = 3;
 
-/** What was just added, and the two things people most often want to do with it next. */
-function Added({ wishes, links }: { wishes: OwnWish[]; links: OwnLink[] }) {
-  const { busy, problem, change } = useShowing();
+type NewProps = {
+  /** Everything that came to the list during this visit, and that nobody decided about yet. */
+  wishes: OwnWish[];
+  links: OwnLink[];
+};
+
+/** Links never show new ideas by themselves, so this offers to put them there together. */
+function NewIdeas({ wishes, links }: NewProps) {
+  const { problem, change } = useShowing();
   const [showsAll, setShowsAll] = useState(false);
   const working = links.filter((link) => !hasEnded(link));
-  const [first] = wishes;
-  const last = wishes.at(-1);
   const isShownBy = (link: OwnLink) => wishes.every((wish) => shownPart(link, wish) === "all");
-  const isHidden = working.length > 0 && !working.some(isShownBy);
   return (
     <>
       {/* Always there, because screen readers only notice changes to a region they already know. */}
       <p role="status" className="wrap-anywhere">
-        {last && (
-          <span className="mt-3 block">
-            <span className="font-bold">
-              {wishes.length > 1
-                ? m.ideas_added({ count: wishes.length })
-                : m.idea_added({ title: last.title })}
-            </span>
-            {isHidden && ` ${m.idea_added_private()}`}
-          </span>
-        )}
+        {working.length > 0 && newsAbout(wishes, working)}
       </p>
-      {first && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+      {wishes.length > 0 && working.length > 0 && (
+        <ul className="mt-2 flex flex-wrap items-center gap-2">
           {working.slice(0, showsAll ? working.length : FEW).map((link) => {
             const isShown = isShownBy(link);
+            const name = { link: link.label };
             return (
-              <Button
-                key={link.id}
-                look="choice"
-                className="aria-pressed:bg-accent aria-pressed:text-on-accent"
-                aria-pressed={isShown}
-                disabled={busy}
-                onClick={() => void change(link, wishes, !isShown)}
-              >
-                {isShown && <Icon name="check" className="size-4" />}
-                {m.show_in({ link: link.label })}
-              </Button>
+              <li key={link.id} className="flex flex-wrap items-center">
+                {isShown && (
+                  <span className="flex items-center gap-1.5 font-bold wrap-anywhere">
+                    <Icon name="check" className="size-4 text-accent" />
+                    {m.shown_in(name)}
+                  </span>
+                )}
+                {/* The same button before and after, so that it keeps the focus. */}
+                <Button
+                  look={isShown ? "plain" : "choice"}
+                  aria-label={isShown ? m.hide_in(name) : undefined}
+                  onClick={() => change(link, wishes, !isShown)}
+                >
+                  {isShown
+                    ? m.hide()
+                    : wishes.length > 1
+                      ? m.show_these_in({ ...name, count: wishes.length })
+                      : m.show_in(name)}
+                </Button>
+              </li>
             );
           })}
           {working.length > FEW && !showsAll && (
-            <Button look="quiet" onClick={() => setShowsAll(true)}>
-              {m.all_links({ count: working.length })}
-            </Button>
+            <li>
+              <Button look="quiet" onClick={() => setShowsAll(true)}>
+                {m.all_links({ count: working.length })}
+              </Button>
+            </li>
           )}
-          {wishes.length === 1 && (
-            <Link to={`wishes/${first.id}`} className={buttonStyle("quiet", "first:-ml-2")}>
-              {m.idea_added_details()}
-            </Link>
-          )}
-        </div>
+        </ul>
       )}
       {problem && <Notice>{problem}</Notice>}
     </>
   );
+}
+
+function newsAbout(wishes: OwnWish[], links: OwnLink[]): string {
+  const isInAny = (wish: OwnWish, parts: string[]) =>
+    links.some((link) => parts.includes(shownPart(link, wish)));
+  const hidden = wishes.filter((wish) => !isInAny(wish, ["part", "all"]));
+  if (hidden.length > 0) {
+    const titles = hidden.map(({ title }) => title).join(", ");
+    return m.new_ideas_hidden({ count: hidden.length, titles });
+  }
+  const partly = wishes.find((wish) => !isInAny(wish, ["all"]));
+  return partly ? m.new_idea_partly({ title: partly.title }) : "";
 }

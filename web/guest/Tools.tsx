@@ -16,6 +16,8 @@ type Props = {
   isGiver: boolean;
   /** Whether what others already have is out of the way. */
   onlyFree: boolean;
+  /** Whether there is anything to hide that way. */
+  hasCovered: boolean;
   /** How many ideas are on the page now. */
   count: number;
   /** Something fits what was typed, and only the filters keep it away. */
@@ -31,7 +33,7 @@ const forRecipient: Sort[] = ["list", "wanted"];
 export function Tools({ view, arranged, isGiver, onlyFree, count, ...props }: Props) {
   const search = useRef<HTMLInputElement>(null);
   if (!arranged.isUseful) return null;
-  const { ideas, budgets, currency, upTo } = arranged;
+  const { ideas, budgets, currency, upTo, hasUnpriced } = arranged;
   const change = (changed: Partial<View>) => props.onChange({ ...view, ...changed });
   const isFiltered = arranged.isFiltered || onlyFree;
   const showAll = (text: string) => {
@@ -67,9 +69,11 @@ export function Tools({ view, arranged, isGiver, onlyFree, count, ...props }: Pr
               {amountOf(budget)}
             </Toggle>
           ))}
-          <Toggle isOn={onlyFree} onChange={props.onOnlyFree}>
-            {m.only_free()}
-          </Toggle>
+          {(props.hasCovered || onlyFree) && (
+            <Toggle isOn={onlyFree} onChange={props.onOnlyFree}>
+              {m.only_free()}
+            </Toggle>
+          )}
         </div>
       )}
       {/* Always there, because screen readers only notice changes to a region they already know. */}
@@ -88,6 +92,7 @@ export function Tools({ view, arranged, isGiver, onlyFree, count, ...props }: Pr
             {props.isHiddenByFilters ? m.show_hidden() : m.show_all()}
           </Button>
         )}
+        {upTo && hasUnpriced && <p className="w-full text-muted">{m.unpriced_hidden()}</p>}
       </div>
     </div>
   );

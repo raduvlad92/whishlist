@@ -1,6 +1,6 @@
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import type { Language } from "../../shared/languages.ts";
@@ -39,25 +39,24 @@ export function shownPart({ ideas }: OwnLink, wish: OwnWish): "none" | "part" | 
   return shown.options === wish.options.length && shown.offers === offers ? "all" : "part";
 }
 
-/** Puts ideas on a link or takes them off, one after the other. */
+/** Puts ideas on a link or takes them off. Nobody has to wait before pressing the next button. */
 export function useShowing() {
   const show = useMutation(api.owner.shares.showWish);
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const last = useRef(Promise.resolve());
   return {
-    busy,
     problem,
-    change: async (link: OwnLink, wishes: OwnWish[], shown: boolean) => {
-      setBusy(true);
+    change: (link: OwnLink, wishes: OwnWish[], shown: boolean) => {
       setProblem(null);
-      try {
-        for (const { id: wishId, revision } of wishes) {
-          await show({ shareId: link.id, wishId, revision, shown });
+      last.current = last.current.then(async () => {
+        try {
+          for (const { id: wishId, revision } of wishes) {
+            await show({ shareId: link.id, wishId, revision, shown });
+          }
+        } catch (error) {
+          setProblem(explain(error));
         }
-      } catch (error) {
-        setProblem(explain(error));
-      }
-      setBusy(false);
+      });
     },
   };
 }

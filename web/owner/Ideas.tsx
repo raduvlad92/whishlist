@@ -49,27 +49,24 @@ export function Ideas({ list, batches, links }: Props) {
   const { ideas, shown, isFiltered } = arranged;
   return (
     <section aria-labelledby="ideas">
-      <h2 id="ideas" className="text-2xl font-extrabold">
-        {m.ideas()}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h2 id="ideas" className="text-2xl font-extrabold">
+          {m.ideas()}
+        </h2>
+        {canChange && wishes.length > 1 && (
+          <Link to="order" className={buttonStyle("quiet", "-mr-2")}>
+            {m.change_order()}
+          </Link>
+        )}
+      </div>
       <p role="status" className={removed ? "mt-1 font-medium" : "sr-only"}>
         {announcement}
       </p>
       {canChange && (
         <>
           <QuickAdd list={list} links={links} onAdded={() => change(wholeList)} />
-          <div className="mt-1 -ml-2 flex flex-wrap">
-            <Link to="wishes/new" className={buttonStyle("quiet")}>
-              {m.add_with_details()}
-            </Link>
-            {wishes.length > 1 && (
-              <Link to="order" className={buttonStyle("quiet")}>
-                {m.change_order()}
-              </Link>
-            )}
-          </div>
           {batches.map(({ id, waiting }) => (
-            <Link key={id} to={`paste/${id}`} className={buttonStyle("secondary", "mt-2")}>
+            <Link key={id} to={`paste/${id}`} className={buttonStyle("secondary", "mt-3")}>
               {m.unfinished_paste({ count: waiting })}
             </Link>
           ))}
@@ -88,21 +85,22 @@ export function Ideas({ list, batches, links }: Props) {
         onShowAll={() => change({ ...wholeList, sort: view.sort, currency: view.currency })}
       />
       {canChange ? (
-        <ul className="mt-4 divide-y divide-line overflow-hidden rounded-md bg-surface shadow-sheet empty:hidden">
+        <ul
+          aria-labelledby="ideas"
+          className="mt-4 divide-y divide-line overflow-hidden rounded-md bg-surface shadow-sheet empty:hidden"
+        >
           {ideas.map((wish) => (
             <Row
               key={wish.id}
               wish={wish}
               isHidden={!shown.has(wish)}
               isSaved={saved === wish.id}
-              isPrivate={
-                links.length > 0 && links.every((link) => shownPart(link, wish) === "none")
-              }
+              hint={hintAbout(wish, links)}
             />
           ))}
         </ul>
       ) : (
-        <ul className="mt-4 grid gap-4 md:grid-cols-2">
+        <ul aria-labelledby="ideas" className="mt-4 grid gap-4 md:grid-cols-2">
           {ideas.map((wish) => {
             const kind = publicKind(wish.kind);
             return (
@@ -119,16 +117,23 @@ export function Ideas({ list, batches, links }: Props) {
   );
 }
 
+/** What people with a link don't see, unless it is what the organiser expects. */
+function hintAbout(wish: OwnWish, links: OwnLink[]): string | null {
+  const parts = links.map((link) => shownPart(link, wish));
+  if (parts.length > 0 && parts.every((part) => part === "none")) return m.not_in_links();
+  return parts.includes("part") ? m.shown_part() : null;
+}
+
 type RowProps = {
   wish: OwnWish;
   isHidden: boolean;
   /** The organiser just came back from changing it. */
   isSaved: boolean;
-  /** There are links, but none of them shows it. */
-  isPrivate: boolean;
+  /** What to know about its links, if anything. */
+  hint: string | null;
 };
 
-function Row({ wish, isHidden, isSaved, isPrivate }: RowProps) {
+function Row({ wish, isHidden, isSaved, hint }: RowProps) {
   const link = useRef<HTMLAnchorElement>(null);
   useLayoutEffect(() => {
     if (!isSaved) return;
@@ -165,10 +170,10 @@ function Row({ wish, isHidden, isSaved, isPrivate }: RowProps) {
           )}
         </h3>
         {line && <p className="truncate text-muted">{line}</p>}
-        {isPrivate && (
+        {hint && (
           <p className="flex items-center gap-1 text-sm font-semibold text-muted">
             <Icon name="hidden" className="size-4" />
-            {m.not_in_links()}
+            {hint}
           </p>
         )}
         {isSaved && (

@@ -111,7 +111,7 @@ test("shops can be left out of a link", async ({ page, browser }) => {
   await expect(shop(guest, "example.com")).toBeVisible();
   expect(await guest.content()).not.toContain("toys.example.org");
 
-  await page.getByRole("link", { name: "Change this link" }).click();
+  await page.getByRole("link", { name: "Change what it shows" }).click();
   await expect(box(page, "example.com")).toBeChecked();
   await expect(box(page, "toys.example.org")).not.toBeChecked();
 });
@@ -158,7 +158,7 @@ test("a link can be copied again", async ({ page }) => {
   await button(page, "Copy link").click();
   await expect(status).toContainText("you can copy it yourself");
   const selected = await page
-    .getByLabel("Link", { exact: true })
+    .getByLabel("Address of the link")
     .evaluate((field: HTMLInputElement) =>
       field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0),
     );
@@ -175,12 +175,12 @@ test("replacing a link locks out whoever has the old one", async ({ page, browse
   await puzzle(guest).click();
   await expect(reserved(guest)).toBeVisible();
 
-  await button(page, "Replace this link").click();
-  await expect(page.getByText("Replace this link with a new one?")).toBeFocused();
+  await button(page, "Make a new address").click();
+  await expect(page.getByText("Make a new address for this link?")).toBeFocused();
   await expectAccessible(page);
-  await button(page, "Yes, replace it").click();
-  await expect(page.getByText("The old link no longer works.")).toBeVisible();
-  await expect(page.getByLabel("Link", { exact: true })).not.toHaveValue(old);
+  await button(page, "Yes, make a new one").click();
+  await expect(page.getByText("The old address no longer works.")).toBeVisible();
+  await expect(page.getByLabel("Address of the link")).not.toHaveValue(old);
   const fresh = await addressOn(page);
 
   await returnToTab(guest);
@@ -219,7 +219,7 @@ test("turning off one link leaves the others open", async ({ page, browser }) =>
 test("what a link shows can be changed", async ({ page, browser }) => {
   await openLeosList(page);
   const guest = await openAsGuest(browser, await createLink(page, "Neighbours", ["Moon"]));
-  await page.getByRole("link", { name: "Change this link" }).click();
+  await page.getByRole("link", { name: "Change what it shows" }).click();
   await expect(box(page, "Moon")).toBeChecked();
   await box(page, "Moon").uncheck();
   await box(page, "Galaxy").check();

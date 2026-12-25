@@ -91,6 +91,7 @@ export function Ideas({ list, gifts, children }: Props) {
             arranged={arranged}
             isGiver={isGiver}
             onlyFree={hidden !== null}
+            hasCovered={wishes.some(isCovered)}
             count={count}
             isHiddenByFilters={
               count === 0 &&
@@ -105,6 +106,9 @@ export function Ideas({ list, gifts, children }: Props) {
       )}
       {settled.length > 0 && (
         <Section title={m.already_covered()} hidden={!settled.some(isShown)}>
+          {isGiver && gifts.length === 0 && !wishes.some((wish) => statusOf(wish) === "mine") && (
+            <p className="mt-0.5 text-muted">{m.chose_elsewhere()}</p>
+          )}
           <div className={GRID}>{cards(settled)}</div>
         </Section>
       )}

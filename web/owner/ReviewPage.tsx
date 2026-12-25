@@ -6,6 +6,7 @@ import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Missing, type OwnList } from "./ListPage.tsx";
+import { startWith } from "./newIdeas.ts";
 import { PastedRow } from "./PastedRow.tsx";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
@@ -25,6 +26,7 @@ export function ReviewPage() {
 
 function Review({ list, batch }: { list: OwnList; batch: Batch }) {
   const navigate = useNavigate();
+  useState(() => startWith(list));
   const add = useMutation(api.owner.imports.add);
   const startNext = useMutation(api.owner.imports.startNext);
   const progress = useRef<HTMLHeadingElement>(null);
@@ -71,11 +73,19 @@ function Review({ list, batch }: { list: OwnList; batch: Batch }) {
       back={{ to: `/lists/${list.id}`, label: list.title }}
     >
       <div className="mt-6">
-        <h2 ref={progress} tabIndex={-1} className="text-xl font-extrabold">
-          {finished ? m.review_done() : m.review_progress({ decided, total: rows.length })}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <h2 ref={progress} tabIndex={-1} className="text-xl font-extrabold">
+            {finished ? m.review_done() : m.review_progress({ decided, total: rows.length })}
+          </h2>
+          {/* Not beside the button below, which goes away and would let this slide into its place. */}
+          {!finished && (
+            <Link to={`/lists/${list.id}`} className={buttonStyle("quiet", "-mr-2")}>
+              {m.review_later()}
+            </Link>
+          )}
+        </div>
         {waiting > 0 && <p className="mt-1 text-muted">{m.links_waiting({ count: waiting })}</p>}
-        <div className="mt-3 flex flex-wrap gap-3">
+        <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
           {ready.length > 0 && (
             <Button disabled={busy} onClick={() => void addReady()}>
               {m.add_ready({ count: ready.length })}
@@ -86,12 +96,14 @@ function Review({ list, batch }: { list: OwnList; batch: Batch }) {
               {m.review_next()}
             </Button>
           )}
-          <Link
-            to={`/lists/${list.id}`}
-            className={buttonStyle(finished && waiting === 0 ? "primary" : "secondary")}
-          >
-            {finished ? m.back_to_list() : m.review_later()}
-          </Link>
+          {finished && (
+            <Link
+              to={`/lists/${list.id}`}
+              className={buttonStyle(waiting === 0 ? "primary" : "secondary")}
+            >
+              {m.back_to_list()}
+            </Link>
+          )}
         </div>
       </div>
       {problem && <Notice>{problem}</Notice>}

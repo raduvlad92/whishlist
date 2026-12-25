@@ -77,8 +77,8 @@ test("ideas can leave room for whoever chooses them", async ({ page, browser }) 
   await expect(card(page, "A warm jumper")).toContainText("No wool");
   await expectAccessible(page);
   await button(page, "Create a link").click();
-  await expect(field(page, "Link")).toHaveValue(/\/g\/.+#.{43}$/);
-  const guest = await openAddress(browser, await field(page, "Link").inputValue());
+  await expect(field(page, "Address of the link")).toHaveValue(/\/g\/.+#.{43}$/);
+  const guest = await openAddress(browser, await field(page, "Address of the link").inputValue());
   await expect(card(guest, "A warm jumper")).toContainText("What matters");
   await expect(card(guest, "Something for the garden")).toContainText("Gnomes");
   await expectAccessible(guest);

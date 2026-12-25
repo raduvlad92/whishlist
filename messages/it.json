@@ -7,8 +7,9 @@
   "show_more": "Mostra tutto",
   "your_gifts": "I tuoi regali",
   "choose_a_gift": "Scegli un regalo",
-  "choose_hint": "Gli altri vedono solo che è già preso, non da chi.",
+  "choose_hint": "Gli altri invitati vedono solo che è già preso, non da chi. Chi gestisce la lista non viene avvisato.",
   "already_covered": "Già presi",
+  "chose_elsewhere": "Hai scelto tu uno di questi? Apri il link dove lo hai scelto: sullo stesso dispositivo, nella stessa app.",
   "nothing_to_show": "Per ora qui non ci sono idee.",
   "choose": "Lo regalo io",
   "choose_similar": "Regalo qualcosa di simile",
@@ -37,6 +38,7 @@
       }
     }
   ],
+  "one_is_enough": "Ne basta uno.",
   "reserve_first": "Vuoi prima prenotare “{option}”?",
   "reserve_first_reason": "Guardare non basta per prenotare: nel frattempo potrebbe sceglierlo qualcun altro.",
   "just_looking": "Guarda solo il negozio",
@@ -47,12 +49,12 @@
   "reserved_next_step_experience": "Devi ancora organizzarlo.",
   "reserved_announcement": "Hai prenotato: {option}. {next}",
   "changed_since": "Da quando l’hai scelto, l’idea è stata modificata. Ora dice:",
-  "same_browser": "Per cambiare idea più tardi, torna qui con questo stesso browser.",
+  "same_browser": "Per cambiare idea più tardi, riapri il link su questo dispositivo, nella stessa app o nello stesso browser.",
   "confirm": "L’ho comprato",
   "confirm_experience": "L’ho organizzato",
   "bought_title": "L’hai comprato tu",
   "arranged_title": "L’hai organizzato tu",
-  "bought_next_step": "Tutti gli altri vedono che ci pensa già qualcuno.",
+  "bought_next_step": "Gli altri invitati vedono che ci pensa già qualcuno. Chi gestisce la lista non viene avvisato.",
   "bought_announcement": "Segnato come comprato.",
   "arranged_announcement": "Segnato come organizzato.",
   "undo": "In realtà non l’ho comprato",
@@ -115,7 +117,7 @@
   "first_ideas": "Prime idee (facoltativo)",
   "first_ideas_hint": "Una per riga. Vanno bene anche i link dei negozi.",
   "ideas_too_long": "Al massimo 30 righe, con non più di 120 caratteri ciascuna.",
-  "draft_kept": "Solo su questo dispositivo, per 24 ore al massimo.",
+  "draft_kept": "Non ancora salvata. Fino ad allora resta su questo dispositivo, per 24 ore al massimo.",
   "draft_not_kept": "Questo browser non può conservare la bozza. Salvala prima di uscire.",
   "discard": "Elimina la bozza",
   "save_list": "Salva la lista",
@@ -186,9 +188,41 @@
       }
     }
   ],
-  "idea_added_private": "Ancora in nessun link.",
-  "idea_added_details": "Aggiungi prezzo o negozio",
+  "idea_added_details": "Aggiungine il prezzo o il negozio",
+  "new_ideas_hidden": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} nuova idea non è ancora in nessun link: {titles}",
+        "countPlural=other": "{count} nuove idee non sono ancora in nessun link: {titles}"
+      }
+    }
+  ],
+  "new_idea_partly": "Per ora si vede solo una parte di «{title}».",
   "show_in": "Mostra in «{link}»",
+  "show_these_in": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Mostra in «{link}»",
+        "countPlural=other": "Mostra queste {count} in «{link}»"
+      }
+    }
+  ],
+  "shown_in": "Si vede in «{link}»",
+  "hide_in": "Nascondi in «{link}»",
   "not_in_links": "La vedi solo tu",
   "find_idea": "Cerca un’idea",
   "sort_and_filter": "Ordina e filtra",
@@ -204,6 +238,7 @@
   "up_to": "Fino a {amount}",
   "up_to_label": "Fino a",
   "only_free": "Disponibili",
+  "unpriced_hidden": "Le idee senza prezzo sono escluse.",
   "showing": "Idee mostrate: {count} di {total}.",
   "nothing_matches": "Nessuna idea corrisponde.",
   "hidden_by_filters": "C’è, ma i filtri lo nascondono.",
@@ -350,7 +385,8 @@
   "copy_review_intro": "Gli invitati possono leggerla quando selezioni l’idea per un link. Fino ad allora la vedi solo tu in “{list}”.",
   "edit_idea_title": "Modifica l’idea",
   "remove_this": "Rimuovi questa idea",
-  "preview_idea": "Cosa vede chi ha un link",
+  "preview_idea": "Come appare l’idea completa",
+  "preview_idea_hint": "Le nuove opzioni e i link ai negozi restano privati finché non li mostri.",
   "shown_in_title": "Dove si vede",
   "shown_none": "Non si vede",
   "shown_part": "Si vede solo in parte",
@@ -447,7 +483,8 @@
   "ideas_shown": "mostra {count} su {total}",
   "all_links": "Mostra tutti i {count} link",
   "for_givers": "Per chi fa i regali",
-  "change_link": "Modifica questo link",
+  "change_link": "Modifica cosa mostra",
+  "change_link_hint": "L’indirizzo resta lo stesso, quindi a nessuno serve uno nuovo.",
   "link_label": "Nome del link",
   "family_and_friends": "Famiglia e amici",
   "link_label_hint": "Per esempio “Genitori della classe”. Lo vedi solo tu.",
@@ -469,7 +506,8 @@
   "link_language_is": "Lingua della pagina: {language}",
   "link_works_until": "Funziona ancora. Ultimo giorno: {date}.",
   "link_ended": "Non funziona più. Ultimo giorno: {date}.",
-  "link_ended_hint": "Per riaprirlo, modifica il link e scegli un giorno successivo. I regali già scelti restano prenotati.",
+  "link_ended_hint": "I regali già scelti restano prenotati.",
+  "choose_later_day": "Riaprilo",
   "audience_question": "Chi lo aprirà?",
   "givers": "Chi fa i regali",
   "givers_hint": "Può prenotare le idee e vede a che cosa pensa già qualcuno.",
@@ -488,7 +526,7 @@
   "preview_empty": "Spunta un’idea per vederla qui.",
   "not_created_yet": "Il link non esiste ancora.",
   "back_to_choices": "Indietro",
-  "link_address": "Link",
+  "link_address": "Indirizzo del link",
   "link_ready": "Il tuo link è pronto. Ora puoi mandarlo.",
   "copy_link": "Copia il link",
   "share": "Condividi",
@@ -503,11 +541,11 @@
   "recipient_link_advice": "Chiunque abbia questo link può aprirlo. Non mostra mai se qualcosa è stato scelto.",
   "link_shows": "Che cosa mostra",
   "link_shows_nothing": "Per ora nulla, perché le idee sono state tolte.",
-  "replace_link": "Sostituisci questo link",
-  "replace_question": "Sostituire questo link con uno nuovo?",
-  "replace_consequence": "Il link attuale smette subito di funzionare per chiunque lo abbia. I regali già scelti restano prenotati.",
-  "replace_yes": "Sì, sostituisci",
-  "link_replaced": "Il vecchio link non funziona più. Manda quello nuovo a chi deve averlo.",
+  "replace_link": "Crea un nuovo indirizzo",
+  "replace_question": "Creare un nuovo indirizzo per questo link?",
+  "replace_consequence": "L’indirizzo attuale smette subito di funzionare per chiunque lo abbia. I regali già scelti restano prenotati.",
+  "replace_yes": "Sì, creane uno nuovo",
+  "link_replaced": "Il vecchio indirizzo non funziona più. Manda quello nuovo a chi deve averlo.",
   "turn_off": "Disattiva questo link",
   "turn_off_question": "Disattivare questo link per sempre?",
   "turn_off_consequence": "Nessuno potrà più aprirlo. I regali già scelti restano prenotati.",
@@ -515,7 +553,7 @@
   "link_off": "Questo link è disattivato e non si può più aprire.",
   "back_to_list": "Torna alla lista",
   "link_failed": "Non siamo riusciti a caricare il link. Controlla la connessione e riprova.",
-  "link_unreadable": "Questo link funziona ancora, ma non possiamo più mostrarlo. Sostituiscilo per averne uno nuovo.",
+  "link_unreadable": "Questo link funziona ancora, ma non possiamo più mostrarne l’indirizzo. Creane uno nuovo da mandare.",
   "own_list_title": "Questa è la tua lista",
   "own_list_body": "Questo link mostra a quali regali pensa già qualcuno. Aprirlo potrebbe rovinare la sorpresa.",
   "back_to_my_lists": "Torna alle mie liste",

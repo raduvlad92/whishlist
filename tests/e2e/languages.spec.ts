@@ -85,7 +85,7 @@ test("a link has a language, unless whoever opens it chose one", async ({ page, 
   await button(page, "Create a link").click();
   await expect(heading(page, "Nonna")).toBeVisible();
   await expect(page.getByText("Language of the page: Italiano")).toBeVisible();
-  const field = page.getByLabel("Link", { exact: true });
+  const field = page.getByLabel("Address of the link");
   await expect(field).toHaveValue(/#.{43}$/);
 
   // This browser prefers English.

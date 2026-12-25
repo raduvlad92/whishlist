@@ -1,6 +1,7 @@
 import {
   budgetsFor,
   currenciesOf,
+  hasPrice,
   type Idea,
   matches,
   type Sort,
@@ -46,6 +47,8 @@ export function arrange<T extends Idea>(ideas: T[], view: View) {
     currency,
     budgets: isUseful ? budgetsFor(ideas, currency) : [],
     upTo,
+    /** A limit leaves these out, because nobody knows what they cost. */
+    hasUnpriced: currency !== null && ideas.some((idea) => !hasPrice(idea, currency)),
     tags,
     tag,
     isFiltered: isUseful && Boolean(filter.text || tag || upTo),

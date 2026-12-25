@@ -81,7 +81,7 @@ export async function openLeosList(page: Page, more: string[] = []) {
 
 /** The ideas on the page of a list, as its organiser sees them. */
 export const ideaRows = (page: Page) =>
-  page.getByRole("region", { name: "Ideas", exact: true }).getByRole("listitem");
+  page.getByRole("list", { name: "Ideas", exact: true }).getByRole("listitem");
 export const ideaRow = (page: Page, title: string) =>
   ideaRows(page).filter({ has: page.getByRole("link", { name: title, exact: true }) });
 
@@ -93,7 +93,7 @@ export async function openIdea(page: Page, title: string) {
 
 /** The address on the page of a link, once it has loaded. */
 export async function addressOn(page: Page) {
-  const field = page.getByLabel("Link", { exact: true });
+  const field = page.getByLabel("Address of the link");
   await expect(field).toHaveValue(/\/g\/.+#.{43}$/);
   return field.inputValue();
 }

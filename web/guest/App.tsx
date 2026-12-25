@@ -157,10 +157,11 @@ const ORDER = { mine: 0, covered: 1, available: 2 };
 function Status({ wishes }: { wishes: GuestWish[] }) {
   const total = wishes.length;
   const free = wishes.filter(({ status }) => status === "available").length;
+  const isCountable = total <= COUNTABLE;
   const inOrder = [...wishes].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
   return (
     <div className="mt-4 border-t-2 border-dashed border-line pt-3">
-      {total <= COUNTABLE ? (
+      {isCountable && (
         <div
           aria-hidden
           className="mb-1.5 grid auto-cols-[minmax(0,1.75rem)] grid-flow-col gap-1.5"
@@ -176,7 +177,9 @@ function Status({ wishes }: { wishes: GuestWish[] }) {
             ),
           )}
         </div>
-      ) : (
+      )}
+      {/* An empty bar would look like something that is still loading. */}
+      {!isCountable && free < total && (
         <div aria-hidden className="mt-1 mb-2 border-2 border-dashed border-edge">
           <div
             className="h-3.5 bg-ribbon"

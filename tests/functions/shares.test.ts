@@ -134,7 +134,8 @@ test("an idea can be put on a link and taken off again without opening the link"
     wish: simpleWish("A football"),
   });
   const { revision } = (await list()).wishes.find(({ id }) => id === wishId)!;
-  const [link] = await owner.query(api.owner.shares.forList, { listId });
+  // The newest link comes first.
+  const link = (await owner.query(api.owner.shares.forList, { listId })).at(-1);
   const shareId = link!.id;
   const show = (shown: boolean) =>
     owner.mutation(api.owner.shares.showWish, { shareId, wishId, revision, shown });
@@ -145,7 +146,7 @@ test("an idea can be put on a link and taken off again without opening the link"
   await show(true);
   expect(await titles()).toEqual([...before, "A football"]);
   // The rest of what the link shows stays as it was.
-  const part = (await owner.query(api.owner.shares.forList, { listId }))[0]!.ideas;
+  const part = (await owner.query(api.owner.shares.forList, { listId })).at(-1)!.ideas;
   expect(part).toEqual([...link!.ideas, { wishId, options: 1, offers: 0 }]);
   await show(false);
   expect(await titles()).toEqual(before);

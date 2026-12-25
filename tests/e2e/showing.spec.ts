@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   addressOf,
   backToLeosList,
@@ -10,14 +10,12 @@ import {
   openIdea,
   openLeosList,
   returnToTab,
+  saveLink,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
   await Promise.all(browser.contexts().map((context) => context.close()));
 });
-
-const pressed = (page: Page, name: string, isPressed: boolean) =>
-  expect(button(page, name)).toHaveAttribute("aria-pressed", String(isPressed));
 
 test("a new idea reaches a link with one press, and leaves it the same way", async ({
   page,
@@ -30,16 +28,17 @@ test("a new idea reaches a link with one press, and leaves it the same way", asy
   await page.getByLabel("New idea").fill("A telescope");
   await button(page, "Add").click();
   // Nobody sees it until the organiser says so.
-  await pressed(page, "Show in Class parents", false);
-  await expect(page.getByText("Not in any link yet.")).toBeVisible();
+  const news = page.getByText("1 new idea is not in any link yet: A telescope");
+  await expect(news).toBeVisible();
   await returnToTab(guest);
   await expect(heading(guest, "One space puzzle")).toBeVisible();
   await expect(heading(guest, "A telescope")).toHaveCount(0);
 
-  await button(page, "Show in Class parents").click();
-  await pressed(page, "Show in Class parents", true);
-  await pressed(page, "Show in Family", false);
-  await expect(page.getByText("Not in any link yet.")).toHaveCount(0);
+  await button(page, "Show in Class parents").press("Enter");
+  await expect(page.getByText("Shown in Class parents")).toBeVisible();
+  await expect(button(page, "Hide in Class parents")).toBeFocused();
+  await expect(button(page, "Show in Family")).toBeVisible();
+  await expect(news).toHaveCount(0);
   await expect(ideaRow(page, "A telescope")).not.toContainText("Only you see this");
   await expectAccessible(page);
   await returnToTab(guest);
@@ -48,10 +47,61 @@ test("a new idea reaches a link with one press, and leaves it the same way", asy
   await expect(heading(grandma, "One space puzzle")).toBeVisible();
   await expect(heading(grandma, "A telescope")).toHaveCount(0);
 
-  await button(page, "Show in Class parents").click();
-  await pressed(page, "Show in Class parents", false);
+  await button(page, "Hide in Class parents").click();
+  await expect(button(page, "Show in Class parents")).toBeVisible();
   await returnToTab(guest);
   await expect(heading(guest, "A telescope")).toHaveCount(0);
+});
+
+test("new ideas wait together until somebody decides about them", async ({ page, browser }) => {
+  const { links } = await openLeosList(page);
+  await page.getByLabel("New idea").fill("A telescope");
+  await button(page, "Add").click();
+  await expect(ideaRow(page, "A telescope")).toBeVisible();
+
+  // What was typed goes along to the page with everything else, and so does the first idea.
+  await page.getByLabel("New idea").fill("A kite\nA ball");
+  await page.getByRole("link", { name: "Add with details" }).click();
+  await expect(page.getByLabel("What is it?")).toHaveValue("A kite");
+  await button(page, "Save").click();
+  await expect(
+    page.getByText("2 new ideas are not in any link yet: A telescope, A kite"),
+  ).toBeVisible();
+  await expect(page.getByLabel("New idea")).toHaveValue("A ball");
+  await expectAccessible(page);
+  await button(page, "Show these 2 in Family").click();
+  await expect(page.getByText("Shown in Family")).toBeVisible();
+  const grandma = await openAddress(browser, addressOf(links.family));
+  await expect(heading(grandma, "A telescope")).toBeVisible();
+  await expect(heading(grandma, "A kite")).toBeVisible();
+
+  // The next one starts over, because the others have found their link.
+  await button(page, "Add").click();
+  await expect(page.getByText("1 new idea is not in any link yet: A ball")).toBeVisible();
+  await button(page, "Show in Family").click();
+  await expect(page.getByText("Shown in Family")).toBeVisible();
+
+  // Links never show new shops by themselves, so the idea is only half there.
+  await page.getByRole("link", { name: "Add its price or shop" }).click();
+  await button(page, "Add a shop link").click();
+  await page.getByLabel("Shop link 1").fill("https://shop.example.com/ball");
+  await button(page, "Save").click();
+  await expect(page.getByText("Only part of “A ball” is shown so far.")).toBeVisible();
+  await expect(ideaRow(page, "A ball")).toContainText("Only part of it is shown");
+  await expectAccessible(page);
+  await button(page, "Show in Family").click();
+  await expect(ideaRow(page, "A ball")).not.toContainText("Only part of it is shown");
+
+  // Creating or changing a link is a decision about everything on the list.
+  await page.getByLabel("New idea").fill("A drum");
+  await button(page, "Add").click();
+  await expect(page.getByText("1 new idea is not in any link yet: A drum")).toBeVisible();
+  await page.getByRole("link", { name: "Family", exact: true }).click();
+  await page.getByRole("link", { name: "Change what it shows" }).click();
+  await saveLink(page);
+  await backToLeosList(page);
+  await expect(ideaRow(page, "A drum")).toContainText("Only you see this");
+  await expect(page.getByText("1 new idea is not in any link yet: A drum")).toHaveCount(0);
 });
 
 test("the page of an idea says which links show it, and changes that at once", async ({

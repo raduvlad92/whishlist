@@ -101,9 +101,12 @@ test("guests narrow the list by price, and private words lead nowhere", async ({
   const { links } = await seedMany();
   const guest = await openGuest(browser, links.family);
   await expect(guest.getByLabel("Tag")).toHaveCount(0);
-  await button(guest, "Up to €10").click();
-  await expect(names(guest)).toHaveText(["Ball", "Moon poster"]);
-  await expect(button(guest, "Up to €10")).toHaveAttribute("aria-pressed", "true");
+  // Only two ideas cost less than €10, which would leave them little to choose from.
+  await expect(guest.getByRole("button", { name: /^Up to/ })).toHaveText(["€15", "€20", "€40"]);
+  await button(guest, "Up to €15").click();
+  await expect(names(guest)).toHaveText([puzzle, "Ball", "Book", "Moon poster"]);
+  await expect(button(guest, "Up to €15")).toHaveAttribute("aria-pressed", "true");
+  await expect(guest.getByText("Ideas without a price are left out.")).toBeVisible();
   await button(guest, "Up to €20").click();
   await expect(names(guest)).toHaveText([puzzle, "Ball", "Book", "Moon poster", "Drum"]);
   // The most expensive puzzle does not fit, and the card says that it is there.
@@ -144,6 +147,8 @@ test("covered gifts can be hidden, but none disappears while someone looks at it
   const { links } = await seedMany();
   const guest = await openGuest(browser, links.family);
   const other = await openGuest(browser, links.family);
+  // As long as everything is available, there is nothing to hide.
+  await expect(button(guest, "Available")).toHaveCount(0);
   const choose = (page: Page, name: string) =>
     page.getByRole("button", { name: `I’ll get this: ${name}` });
   await choose(other, "Ball").click();

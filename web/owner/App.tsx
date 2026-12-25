@@ -13,6 +13,7 @@ import { CopyListPage } from "./CopyListPage.tsx";
 import { CopyPage } from "./CopyPage.tsx";
 import { Home, StartList } from "./Home.tsx";
 import { forgetForms } from "./kept.ts";
+import { forgetNewIdeas } from "./newIdeas.ts";
 import { LinkEditor } from "./LinkEditor.tsx";
 import { LinkPage } from "./LinkPage.tsx";
 import { ListPage } from "./ListPage.tsx";
@@ -98,6 +99,7 @@ function Header() {
           onClick={() => {
             forgetAllViews();
             forgetForms();
+            forgetNewIdeas();
             void forgetBrowser().then(signOut);
           }}
         >

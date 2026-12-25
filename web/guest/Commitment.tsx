@@ -112,7 +112,7 @@ export function Commitment({
           )}
         </div>
       )}
-      {!receipt.readOnly && <p className="mt-3 text-sm text-muted">{m.same_browser()}</p>}
+      {!receipt.readOnly && <p className="mt-3 text-muted">{m.same_browser()}</p>}
     </div>
   );
 }

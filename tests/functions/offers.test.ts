@@ -28,7 +28,8 @@ async function withOffers() {
     }));
   const optionOf = async (label: string) =>
     (await puzzle()).options.find((option) => option.label === label)!;
-  const [classLink] = await owner.query(api.owner.shares.forList, { listId });
+  // The newest link comes first.
+  const classLink = (await owner.query(api.owner.shares.forList, { listId })).at(-1);
   /** Changes what the class link shows for the puzzle. */
   const approve = async (optionIds: string[], offerIds: string[]) => {
     const { id: wishId, revision } = await puzzle();
@@ -133,7 +134,7 @@ test.each(["revoked", "replaced", "expired", "closed"])(
   "shops and the name of the list end with a link that is %s",
   async (how) => {
     const { t, links, openAs, reserve, mine, owner, listId, closeList } = await withOffers();
-    const [share] = await owner.query(api.owner.shares.forList, { listId });
+    const share = (await owner.query(api.owner.shares.forList, { listId })).at(-1);
     const shareId = share!.id;
     const parent = await openAs(links.class);
     await reserve(links.class, parent.session, "Moon");

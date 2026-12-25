@@ -57,6 +57,25 @@ test("reserving Mars on one phone closes the puzzle on the other", async ({ brow
   await expect(grandma.page.getByText("Someone has this covered.")).toBeVisible();
   await expect(grandma.page.getByRole("button")).toHaveCount(0);
   await expectAccessible(grandma.page);
+
+  // In another browser, a gift of your own looks like anybody's, so the page says where to look.
+  const hint = "Did you choose one of these? Open the link where you chose it";
+  await grandma.page.reload();
+  await expect(grandma.page.getByText(hint)).toBeVisible();
+  await expectAccessible(grandma.page);
+  await parent.page.reload();
+  await expect(parent.page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  await expect(parent.page.getByText(hint)).toHaveCount(0);
+});
+
+test("a card with several options says that one of them is enough", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const { page } = await visit(browser, links.class);
+  const hint = page.getByText("One of these is enough.");
+  await expect(hint).toBeVisible();
+  await choose(page, "Moon").click();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  await expect(hint).toHaveCount(0);
 });
 
 test("the class link never reveals Galaxy or its price", async ({ browser }) => {
