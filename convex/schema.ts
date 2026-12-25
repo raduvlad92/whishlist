@@ -1,0 +1,128 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+const price = v.object({
+  amountMinor: v.number(),
+  currency: v.union(v.literal("EUR"), v.literal("RON"), v.literal("GBP"), v.literal("USD")),
+});
+
+export default defineSchema({
+  accounts: defineTable({
+    tokenIdentifier: v.string(),
+  }).index("by_token", ["tokenIdentifier"]),
+
+  profiles: defineTable({
+    accountId: v.id("accounts"),
+    displayName: v.string(),
+  }).index("by_account", ["accountId"]),
+
+  lists: defineTable({
+    accountId: v.id("accounts"),
+    profileId: v.id("profiles"),
+    title: v.string(),
+    state: v.union(v.literal("draft"), v.literal("active"), v.literal("closed"), v.literal("archived")),
+    revision: v.number(),
+  }).index("by_account_and_state", ["accountId", "state"]),
+
+  // Nothing a reservation does may write to `lists`, `wishes` or `options`. Owners subscribe to
+  // these, so even an unrelated-looking change would tell them that something happened.
+  wishes: defineTable({
+    listId: v.id("lists"),
+    kind: v.union(v.literal("exact"), v.literal("any_one")),
+    title: v.string(),
+    note: v.union(v.string(), v.null()),
+    order: v.number(),
+    revision: v.number(),
+  }).index("by_list_and_order", ["listId", "order"]),
+
+  options: defineTable({
+    wishId: v.id("wishes"),
+    label: v.string(),
+    price: v.union(price, v.null()),
+    order: v.number(),
+  }).index("by_wish_and_order", ["wishId", "order"]),
+
+  shares: defineTable({
+    listId: v.id("lists"),
+    role: v.union(v.literal("guest"), v.literal("recipient")),
+    state: v.union(v.literal("active"), v.literal("revoked")),
+    /** Goes up when the link is rotated, which invalidates every grant issued before. */
+    version: v.number(),
+    publicId: v.string(),
+    secretDigest: v.string(),
+    /** Owner's private name for the link. Never sent to anyone who opens it. */
+    label: v.string(),
+    greeting: v.union(v.string(), v.null()),
+    expiresAt: v.union(v.number(), v.null()),
+  })
+    .index("by_public_id", ["publicId"])
+    .index("by_list", ["listId"]),
+
+  shareSelections: defineTable({
+    shareId: v.id("shares"),
+    wishId: v.id("wishes"),
+    /** Options this link may show and reserve, already filtered by the link's rules. */
+    optionIds: v.array(v.id("options")),
+    /** Random value that changes when what this link shows for this wish changes. */
+    view: v.string(),
+  })
+    .index("by_share_and_wish", ["shareId", "wishId"])
+    .index("by_wish", ["wishId"]),
+
+  /**
+   * One row for each change a link's visitors can see. Guests poll the newest value instead of
+   * recomputing the list. Rows are only ever added: if every reservation updated one row, guests
+   * choosing different gifts at the same moment would conflict with each other.
+   */
+  shareMarkers: defineTable({
+    shareId: v.id("shares"),
+    value: v.string(),
+    /** Not `_creationTime`, which can put a change behind one that readers have already seen. */
+    committedAt: v.commitTs(),
+  }).index("by_share_and_commit", ["shareId", "committedAt"]),
+
+  guestSessions: defineTable({
+    digest: v.string(),
+    expiresAt: v.number(),
+  }).index("by_digest", ["digest"]),
+
+  shareGrants: defineTable({
+    sessionId: v.id("guestSessions"),
+    shareId: v.id("shares"),
+    shareVersion: v.number(),
+    expiresAt: v.number(),
+  }).index("by_session_and_share", ["sessionId", "shareId"]),
+
+  /** Permission to manage one commitment. Survives rotation and revocation of the link. */
+  receiptGrants: defineTable({
+    sessionId: v.id("guestSessions"),
+    commitmentId: v.id("commitments"),
+    expiresAt: v.number(),
+  }).index("by_session_and_commitment", ["sessionId", "commitmentId"]),
+
+  /** Exactly one row per wish. Every competing reservation reads and writes this row. */
+  wishSlots: defineTable({
+    wishId: v.id("wishes"),
+    commitmentId: v.union(v.id("commitments"), v.null()),
+  }).index("by_wish", ["wishId"]),
+
+  commitments: defineTable({
+    wishId: v.id("wishes"),
+    optionId: v.id("options"),
+    state: v.literal("reserved"),
+    /** What the guest agreed to. Later edits by the owner never change it. */
+    snapshot: v.object({
+      wishTitle: v.string(),
+      optionLabel: v.string(),
+      price: v.union(price, v.null()),
+    }),
+  }).index("by_wish", ["wishId"]),
+
+  /** Completed writes by request key, so a retry returns the first result. */
+  operations: defineTable({
+    sessionId: v.id("guestSessions"),
+    requestKey: v.string(),
+    payload: v.string(),
+    commitmentId: v.id("commitments"),
+  }).index("by_session_and_key", ["sessionId", "requestKey"]),
+});

@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ListView, Receipt } from "../../shared/contracts.ts";
+import { exchange, getList, getVersion, type Result } from "./api.ts";
+
+const POLL_MS = 10_000;
+
+export type ListState =
+  | { status: "loading" | "unavailable" | "incomplete" | "failed" }
+  | { status: "ready"; list: ListView };
+
+/** Opens the link and keeps what it shows up to date while the page is visible. */
+export function useList(publicId: string) {
+  const [state, setState] = useState<ListState>({ status: "loading" });
+  /** True when the last check failed, so what is on screen may be out of date. */
+  const [stale, setStale] = useState(false);
+  const marker = useRef<string | null>(null);
+
+  const show = useCallback((list: ListView) => {
+    marker.current = list.marker;
+    setState({ status: "ready", list });
+    setStale(false);
+  }, []);
+
+  const open = useCallback(async () => {
+    setState({ status: "loading" });
+    const secret = location.hash.slice(1);
+    const result: Result<ListView> = secret
+      ? await exchange(publicId, secret)
+      : await getList(publicId);
+    // Keep the secret in the address until we have an answer, so that reloading still works.
+    if (secret && (result.ok || result.code !== "temporary")) {
+      history.replaceState(null, "", location.pathname);
+    }
+    if (result.ok) show(result.data);
+    else if (result.code === "temporary") setState({ status: "failed" });
+    else if (!secret || result.code === "invalid") setState({ status: "incomplete" });
+    else setState({ status: "unavailable" });
+  }, [publicId, show]);
+
+  const refresh = useCallback(async () => {
+    const result = await getList(publicId);
+    if (result.ok) show(result.data);
+    else if (result.code === "temporary") setStale(true);
+    else setState({ status: "unavailable" });
+  }, [publicId, show]);
+
+  const checking = useRef(false);
+  const check = useCallback(async () => {
+    if (checking.current || document.hidden) return;
+    checking.current = true;
+    const result = await getVersion(publicId);
+    if (!result.ok || result.data.marker !== marker.current) await refresh();
+    else setStale(false);
+    checking.current = false;
+  }, [publicId, refresh]);
+
+  /** Shows a confirmed reservation at once, without depending on another request. */
+  const confirm = useCallback((wishId: string, receipt: Receipt) => {
+    setState((current) => {
+      if (current.status !== "ready" || current.list.role !== "guest") return current;
+      const wishes = current.list.wishes.map((wish) =>
+        wish.id === wishId ? { ...wish, status: "mine" as const, receipt } : wish,
+      );
+      return { status: "ready", list: { ...current.list, wishes } };
+    });
+  }, []);
+
+  useEffect(() => {
+    void open();
+    // Opening a second link for the same list only changes the part after the #.
+    const onHashChange = () => {
+      if (location.hash.length > 1) void open();
+    };
+    addEventListener("hashchange", onHashChange);
+    return () => removeEventListener("hashchange", onHashChange);
+  }, [open]);
+
+  const ready = state.status === "ready";
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setInterval(check, POLL_MS);
+    addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [ready, check]);
+
+  return { state, stale, open, check, refresh, confirm };
+}

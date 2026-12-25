@@ -1,0 +1,87 @@
+import { v } from "convex/values";
+import type { GuestWish, ListView, OptionView, RecipientWish } from "../../shared/contracts.ts";
+import type { Doc } from "../_generated/dataModel";
+import { internalQuery, type QueryCtx } from "../_generated/server";
+import { findSession, openReceipt, openShare } from "./access.ts";
+
+const MAX_WISHES_PER_LIST = 200;
+
+type VisibleWish = { wish: Doc<"wishes">; view: string; options: OptionView[] };
+
+/** Everything the link shows, with nothing about reservations. */
+async function visibleWishes(ctx: QueryCtx, share: Doc<"shares">): Promise<VisibleWish[]> {
+  const selections = await ctx.db
+    .query("shareSelections")
+    .withIndex("by_share_and_wish", (q) => q.eq("shareId", share._id))
+    .take(MAX_WISHES_PER_LIST);
+  const visible: VisibleWish[] = [];
+  for (const { wishId, optionIds, view } of selections) {
+    const wish = await ctx.db.get("wishes", wishId);
+    const options = (await Promise.all(optionIds.map((id) => ctx.db.get("options", id))))
+      .filter((option) => option !== null)
+      .sort((a, b) => a.order - b.order)
+      .map(({ _id, label, price }) => ({ id: _id, label, price }));
+    if (wish && options.length > 0) visible.push({ wish, view, options });
+  }
+  return visible.sort((a, b) => a.wish.order - b.wish.order);
+}
+
+async function marker(ctx: QueryCtx, share: Doc<"shares">): Promise<string> {
+  const row = await ctx.db
+    .query("shareMarkers")
+    .withIndex("by_share_and_commit", (q) => q.eq("shareId", share._id))
+    .order("desc")
+    .first();
+  if (!row) throw new Error("Share has no marker");
+  return row.value;
+}
+
+function forRecipient({ wish, options }: VisibleWish): RecipientWish {
+  return { id: wish._id, title: wish.title, note: wish.note, options };
+}
+
+async function forGuest(
+  ctx: QueryCtx,
+  session: Doc<"guestSessions">,
+  { wish, view, options }: VisibleWish,
+  now: number,
+): Promise<GuestWish> {
+  const base = { id: wish._id, view, title: wish.title, note: wish.note, options };
+  const slot = await ctx.db
+    .query("wishSlots")
+    .withIndex("by_wish", (q) => q.eq("wishId", wish._id))
+    .unique();
+  if (!slot) throw new Error("Wish has no slot");
+  if (!slot.commitmentId) return { ...base, status: "available" };
+  const receipt = await openReceipt(ctx, session, slot.commitmentId, now);
+  return receipt ? { ...base, status: "mine", receipt } : { ...base, status: "covered" };
+}
+
+const access = { publicId: v.string(), sessionDigest: v.string(), now: v.number() };
+
+export const view = internalQuery({
+  args: access,
+  handler: async (ctx, { publicId, sessionDigest, now }): Promise<ListView | null> => {
+    const session = await findSession(ctx, sessionDigest, now);
+    const open = session && (await openShare(ctx, session, publicId, now));
+    if (!open) return null;
+    const { share, list } = open;
+    const visible = await visibleWishes(ctx, share);
+    const common = { marker: await marker(ctx, share), title: list.title, greeting: share.greeting };
+    if (share.role === "recipient") {
+      return { role: "recipient", ...common, wishes: visible.map(forRecipient) };
+    }
+    const wishes = await Promise.all(visible.map((wish) => forGuest(ctx, session, wish, now)));
+    return { role: "guest", ...common, wishes };
+  },
+});
+
+/** Cheap check that guests repeat while the page is visible. */
+export const version = internalQuery({
+  args: access,
+  handler: async (ctx, { publicId, sessionDigest, now }): Promise<{ marker: string } | null> => {
+    const session = await findSession(ctx, sessionDigest, now);
+    const open = session && (await openShare(ctx, session, publicId, now));
+    return open && { marker: await marker(ctx, open.share) };
+  },
+});

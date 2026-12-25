@@ -1,0 +1,80 @@
+import { type APIRequestContext, expect, test } from "@playwright/test";
+import { randomSecret } from "../../shared/crypto.ts";
+import { servicePaths } from "../../shared/contracts.ts";
+import { post, seedLeo } from "../backend.ts";
+
+/** The HTTP boundary itself. One browser engine is enough, because no page is involved. */
+test.skip(({ browserName }) => browserName !== "firefox");
+
+const origin = "http://127.0.0.1:4173";
+const own = { Origin: origin, "X-Wishlist": "1" };
+
+const send = (request: APIRequestContext, path: string, data: unknown, headers = own as object) =>
+  request.post(path, { data: data as object, headers: headers as Record<string, string> });
+
+test("writes are refused unless they come from our own page", async ({ request }) => {
+  const { links } = await seedLeo();
+  const attempts = [
+    { "X-Wishlist": "1" },
+    { Origin: origin },
+    { Origin: "https://evil.example", "X-Wishlist": "1" },
+    { Origin: "null", "X-Wishlist": "1" },
+  ];
+  for (const headers of attempts) {
+    const response = await send(request, "/api/guest/exchange", links.class, headers);
+    expect(response.status()).toBe(403);
+    expect(response.headers()["set-cookie"]).toBeUndefined();
+  }
+  expect((await send(request, "/api/guest/exchange", links.class)).status()).toBe(200);
+});
+
+test("a public ID alone, or a session for another link, reads nothing", async ({ request }) => {
+  const { links } = await seedLeo();
+  const read = (publicId: string) => request.get(`/api/guest/lists/${publicId}`);
+  expect((await read(links.class.publicId)).status()).toBe(404);
+
+  await send(request, "/api/guest/exchange", links.class);
+  expect((await read(links.class.publicId)).status()).toBe(200);
+
+  const hidden = await read(links.family.publicId);
+  const missing = await read(randomSecret().slice(0, 16));
+  expect([hidden.status(), missing.status()]).toEqual([404, 404]);
+  // An existing list must look exactly like one that was never there.
+  const code = async (response: typeof hidden) => (await response.json()).error.code;
+  expect(await code(hidden)).toBe(await code(missing));
+});
+
+test("malformed and oversized input is rejected", async ({ request }) => {
+  const { links } = await seedLeo();
+  for (const data of [{}, { ...links.class, extra: 1 }, { publicId: "x".repeat(10_000) }, "text"]) {
+    expect((await send(request, "/api/guest/exchange", data)).status()).toBe(400);
+  }
+});
+
+test("responses carry the expected protections", async ({ request }) => {
+  const { links } = await seedLeo();
+  const page = await request.get(`/g/${links.class.publicId}`);
+  expect(page.headers()).toMatchObject({
+    "content-security-policy": expect.stringContaining("default-src 'none'"),
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-robots-tag": "noindex",
+  });
+  // The page is generic. Not even the title depends on the list.
+  expect(await page.text()).not.toContain("Leo");
+
+  const list = await send(request, "/api/guest/exchange", links.class);
+  expect(list.headers()).toMatchObject({
+    "cache-control": "no-store",
+    "x-request-id": expect.stringMatching(/^[0-9a-f-]{36}$/),
+  });
+});
+
+test("Convex refuses callers that are not our Worker", async () => {
+  const { links } = await seedLeo();
+  const body = JSON.stringify({ publicId: links.class.publicId, sessionDigest: "a".repeat(43) });
+  for (const path of Object.values(servicePaths)) {
+    expect((await post(path, body)).status).toBe(401);
+    expect((await post(path, body, { Authorization: "Bearer nonsense" })).status).toBe(401);
+  }
+});

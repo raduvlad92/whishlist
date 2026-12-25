@@ -1,0 +1,196 @@
+import AxeBuilder from "@axe-core/playwright";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { internal } from "../../convex/_generated/api.js";
+import { randomSecret } from "../../shared/crypto.ts";
+import { runMutation, runQuery, seedLeo } from "../backend.ts";
+import type { Link } from "../fixtures/leo.ts";
+
+const address = ({ publicId, secret }: Link) => `/g/${publicId}#${secret}`;
+const choose = (page: Page, option: string) =>
+  page.getByRole("button", { name: `I’ll get this: ${option}` });
+
+/** Opens a link in a separate browser and records everything the server sends to it. */
+async function visit(browser: Browser, link: Link) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const received: string[] = [];
+  const hosts = new Set<string>();
+  page.on("request", (request) => hosts.add(new URL(request.url()).host));
+  page.on("response", async (response) => {
+    if (response.url().includes("/api/")) received.push(await response.text().catch(() => ""));
+  });
+  await page.goto(address(link));
+  await expect(page.getByRole("heading", { name: "One space puzzle" })).toBeVisible();
+  return { context, page, received, hosts };
+}
+
+/** Coming back to the tab makes the page check for changes. */
+const returnToTab = (page: Page) => page.evaluate(() => dispatchEvent(new Event("focus")));
+
+async function expectAccessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations).toEqual([]);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+}
+
+test("reserving Mars on one phone closes the puzzle on the other", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const parent = await visit(browser, links.class);
+  const grandma = await visit(browser, links.family);
+  await expect(choose(grandma.page, "Moon")).toBeVisible();
+  await expect(choose(grandma.page, "Galaxy")).toBeVisible();
+  await expectAccessible(parent.page);
+
+  await choose(parent.page, "Mars").click();
+  await expect(parent.page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  await expect(parent.page.getByText("You still need to buy it.", { exact: true })).toBeVisible();
+  await expect(parent.page.getByRole("status")).toHaveText(
+    "Mars is reserved for you. You still need to buy it.",
+  );
+  await expect(parent.page.getByRole("heading", { name: "One space puzzle" })).toBeFocused();
+  await expectAccessible(parent.page);
+
+  await returnToTab(grandma.page);
+  await expect(grandma.page.getByText("Someone has this covered.")).toBeVisible();
+  await expect(grandma.page.getByRole("button")).toHaveCount(0);
+  await expectAccessible(grandma.page);
+});
+
+test("the class link never reveals Galaxy or its price", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const { page, received } = await visit(browser, links.class);
+  await choose(page, "Moon").click();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+
+  expect(received.length).toBeGreaterThan(2);
+  const everything = received.join() + (await page.content());
+  for (const secret of ["Galaxy", '"amountMinor":2800', "€28", "Class parents"]) {
+    expect(everything).not.toContain(secret);
+  }
+});
+
+test("the secret leaves the address bar and scripts cannot read the session", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const { context, page } = await visit(browser, links.class);
+  await expect(page).toHaveURL(`/g/${links.class.publicId}`);
+  expect(await page.evaluate(() => document.cookie)).toBe("");
+  const [cookie] = await context.cookies();
+  expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/" });
+});
+
+test("the guest page contacts no other site", async ({ browser, baseURL }) => {
+  const { links } = await seedLeo();
+  const { page, hosts } = await visit(browser, links.class);
+  await choose(page, "Mars").click();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  expect([...hosts]).toEqual([new URL(baseURL!).host]);
+});
+
+test("Leo's own view looks the same before and after", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const recipient = await visit(browser, links.leo);
+  const before = await recipient.page.locator("main").innerHTML();
+  await expect(recipient.page.getByRole("button")).toHaveCount(0);
+
+  const parent = await visit(browser, links.class);
+  await choose(parent.page, "Mars").click();
+  await expect(parent.page.getByText("Reserved for you", { exact: true })).toBeVisible();
+
+  await recipient.page.reload();
+  await expect(recipient.page.getByRole("heading", { name: "One space puzzle" })).toBeVisible();
+  expect(await recipient.page.locator("main").innerHTML()).toBe(before);
+});
+
+test("a lost answer is never shown as success, and checking again settles it", async ({ browser }) => {
+  const { links, wish } = await seedLeo();
+  const { page } = await visit(browser, links.class);
+  let lost = false;
+  await page.route("**/api/guest/reservations", async (route) => {
+    if (lost) return route.continue();
+    lost = true;
+    await route.fetch(); // The server completes it, but the guest never hears back.
+    return route.abort();
+  });
+  // The page would also find out by itself at its next check. Block that, to cover the button.
+  await page.route("**/api/guest/lists/**", (route) => route.abort());
+
+  await choose(page, "Mars").click();
+  await expect(page.getByText("Please don’t buy it yet.").first()).toBeVisible();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeHidden();
+  await expectAccessible(page);
+
+  await page.getByRole("article").getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  const { commitments } = await runQuery(internal.testing.inspectWish, { wishId: wish.id });
+  expect(commitments).toHaveLength(1);
+});
+
+test("the page finds out by itself what happened to a lost answer", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const { page } = await visit(browser, links.class);
+  await page.route("**/api/guest/reservations", async (route) => {
+    await route.fetch();
+    return route.abort();
+  });
+  // Hold back its checks until the uncertain state has been seen.
+  await page.route("**/api/guest/lists/**", (route) => route.abort());
+  await choose(page, "Mars").click();
+  await expect(page.getByText("Please don’t buy it yet.").first()).toBeVisible();
+
+  await page.unroute("**/api/guest/lists/**");
+  await returnToTab(page);
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+});
+
+test("losing the race is explained", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const parent = await visit(browser, links.class);
+  const grandma = await visit(browser, links.family);
+  // Her page would notice the reservation at its next check. Block that, so she can still try.
+  const version = `/api/guest/lists/${links.family.publicId}/version`;
+  const unchanged = await (await grandma.context.request.get(version)).json();
+  await grandma.page.route(`**${version}`, (route) => route.fulfill({ json: unchanged }));
+
+  await choose(parent.page, "Mars").click();
+  await expect(parent.page.getByText("Reserved for you", { exact: true })).toBeVisible();
+
+  await choose(grandma.page, "Galaxy").click();
+  const message = "Someone just reserved this. Nothing has been reserved for you.";
+  await expect(grandma.page.getByRole("article").getByText(message)).toBeVisible();
+  await expect(grandma.page.getByText("Someone has this covered.")).toBeVisible();
+});
+
+test("broken links say what to do next", async ({ page }) => {
+  const { links } = await seedLeo();
+  const { publicId } = links.class;
+
+  await page.goto(`/g/${publicId}`);
+  await expect(page.getByRole("heading", { name: "Open the full link again" })).toBeVisible();
+  await expectAccessible(page);
+
+  await page.goto("about:blank");
+  await page.goto(`/g/${publicId}#${links.class.secret.slice(0, 20)}`);
+  await expect(page.getByRole("heading", { name: "Open the full link again" })).toBeVisible();
+
+  await page.goto("about:blank");
+  await page.goto(`/g/${publicId}#${randomSecret()}`);
+  await expect(page.getByRole("heading", { name: "This list isn’t available" })).toBeVisible();
+});
+
+test("a revoked link closes an open page", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const { page } = await visit(browser, links.class);
+  await runMutation(internal.testing.setShare, {
+    publicId: links.class.publicId,
+    state: "revoked",
+  });
+  await returnToTab(page);
+  await expect(page.getByRole("heading", { name: "This list isn’t available" })).toBeVisible();
+});

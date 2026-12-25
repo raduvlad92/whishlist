@@ -1,0 +1,12 @@
+node_modules/
+.cloudflare/
+.convex/
+.local/
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+web/paraglide/
+project.inlang/cache/
+test-results/
+playwright-report/
