@@ -13,11 +13,13 @@ if (!command) throw new Error("Usage: node scripts/local.mjs <command>");
 
 /** Every clone makes its own keys, so none ever needs to be committed or shared. */
 async function localKeys() {
-  if (existsSync(KEYS_FILE)) return JSON.parse(readFileSync(KEYS_FILE, "utf8"));
+  const saved = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, "utf8")) : {};
+  if (saved.linkKey) return saved;
   const { privateKey, publicKey } = await generateKeyPair("ES256", { extractable: true });
   const kid = "local-test-issuer";
   const keys = {
     serviceKey: { id: "local", secret: randomSecret() },
+    linkKey: { id: "local", secret: randomSecret() },
     ownerPrivateJwk: { ...(await exportJWK(privateKey)), kid, alg: "ES256" },
     ownerJwks: { keys: [{ ...(await exportJWK(publicKey)), kid, alg: "ES256", use: "sig" }] },
   };
@@ -51,6 +53,7 @@ writeFileSync(
   [
     "APP_ENV=local",
     `SERVICE_KEYS='${JSON.stringify({ [keys.serviceKey.id]: keys.serviceKey.secret })}'`,
+    `LINK_KEYS='${JSON.stringify([keys.linkKey])}'`,
     `TEST_AUTH_JWKS='${JSON.stringify(keys.ownerJwks)}'`,
   ].join("\n"),
 );

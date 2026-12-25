@@ -1,0 +1,46 @@
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
+import { api } from "../../convex/_generated/api.js";
+import type { Refusal } from "../../shared/wishes.ts";
+import type { Link } from "../fixtures/leo.ts";
+import { setup } from "./setup.ts";
+
+type OwnList = NonNullable<FunctionReturnType<typeof api.owner.lists.get>>;
+export type OwnWish = OwnList["wishes"][number];
+export type ListFields = FunctionArgs<typeof api.owner.lists.create>["list"];
+type WishFields = FunctionArgs<typeof api.owner.wishes.update>["wish"];
+
+export const refused = (code: Refusal) => ({ data: { code } });
+export const party: ListFields = {
+  title: "Party",
+  profileName: "Leo",
+  currency: "EUR",
+  occasionDate: null,
+};
+
+/** Leo's list, its organiser, and a second organiser who has nothing to do with it. */
+export async function withOwners() {
+  const context = await setup();
+  const { t, listId } = context;
+  const owner = t.withIdentity({ tokenIdentifier: "owner" });
+  const stranger = t.withIdentity({ tokenIdentifier: "stranger" });
+  await stranger.mutation(api.owner.account.ensure, {});
+
+  const list = async () => (await owner.query(api.owner.lists.get, { listId }))!;
+  const puzzle = async () => (await list()).wishes[0]!;
+  /** Saves the puzzle the way the form does: everything as it is, except for what changed. */
+  const editPuzzle = async (change: (wish: OwnWish) => Partial<WishFields>) => {
+    const wish = await puzzle();
+    const { id: wishId, revision, kind, title, note, options } = wish;
+    const edited = { kind, title, note, options, ...change(wish) };
+    return owner.mutation(api.owner.wishes.update, { wishId, revision, wish: edited });
+  };
+  const withdrawPuzzle = async () => {
+    const { id: wishId, revision } = await puzzle();
+    return owner.mutation(api.owner.wishes.withdraw, { wishId, revision });
+  };
+  const openAs = async (link: Link) => {
+    const session = (await context.exchange(link))!;
+    return { session, see: async () => (await context.view(link, session))! };
+  };
+  return { ...context, owner, stranger, list, puzzle, editPuzzle, withdrawPuzzle, openAs };
+}

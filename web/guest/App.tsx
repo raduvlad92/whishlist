@@ -1,17 +1,16 @@
 import { useState } from "react";
-import type { ListView, RecipientWish } from "../../shared/contracts.ts";
-import { formatPrice } from "../../shared/money.ts";
+import type { ListView } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
+import { Card } from "../ui/Card.tsx";
+import { Options } from "../ui/Options.tsx";
 import { Message, Page } from "../ui/Page.tsx";
 import { Gift } from "./Gift.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
 
 export function App({ publicId }: { publicId: string }) {
-  const { state, stale, open, check, refresh, applyReceipt, applyUnlisted } =
-    useList(publicId);
+  const { state, stale, open, check, refresh, applyReceipt, applyUnlisted } = useList(publicId);
   const [announcement, setAnnouncement] = useState("");
 
   return (
@@ -77,7 +76,11 @@ export function App({ publicId }: { publicId: string }) {
                     announce={setAnnouncement}
                   />
                 ))
-              : state.list.wishes.map((wish) => <RecipientCard key={wish.id} wish={wish} />)}
+              : state.list.wishes.map(({ id, title, note, options }) => (
+                  <Card key={id} title={title} note={note}>
+                    <Options options={options} />
+                  </Card>
+                ))}
           </div>
         </>
       )}
@@ -111,21 +114,4 @@ function Summary({ list }: { list: ListView }) {
   const allCovered =
     list.role === "guest" && list.wishes.every((wish) => wish.status === "covered");
   return allCovered ? <p className="mt-6 font-medium">{m.all_covered()}</p> : null;
-}
-
-function RecipientCard({ wish }: { wish: RecipientWish }) {
-  return (
-    <article className="rounded-2xl border border-line bg-surface p-5">
-      <h2 className="text-xl font-semibold text-balance">{wish.title}</h2>
-      {wish.note && <p className="mt-1 text-muted">{wish.note}</p>}
-      <ul className="mt-4 divide-y divide-line border-t border-line">
-        {wish.options.map((option) => (
-          <li key={option.id} className="py-3">
-            {option.label && <p className="font-medium">{option.label}</p>}
-            {option.price && <p className="text-muted">{formatPrice(option.price, getLocale())}</p>}
-          </li>
-        ))}
-      </ul>
-    </article>
-  );
 }

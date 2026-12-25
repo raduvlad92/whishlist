@@ -1,5 +1,4 @@
-import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useState } from "react";
 import type { CommitmentAction } from "../../shared/commitments.ts";
 import type { ChangeRequest, Receipt } from "../../shared/contracts.ts";
 import { formatPrice } from "../../shared/money.ts";
@@ -7,7 +6,8 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { changeReceipt } from "./api.ts";
 import { Button } from "../ui/Button.tsx";
-import { Uncertain } from "./Card.tsx";
+import { Question, useQuestion } from "../ui/Question.tsx";
+import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
 
 type Props = {
@@ -21,17 +21,12 @@ type Props = {
 
 /** A gift this guest has taken on, and what they can do with it. */
 export function Commitment({ receipt, disabled = false, onChanged, onOutdated, onAnswer }: Props) {
-  const [asking, setAsking] = useState(false);
+  const { asking, opener, ask, close } = useQuestion();
   const [problem, setProblem] = useState<string | null>(null);
-  const opener = useRef<HTMLButtonElement>(null);
-  const keep = () => {
-    flushSync(() => setAsking(false));
-    opener.current?.focus();
-  };
   const { pending, start, retry } = useWrite(
     (request: ChangeRequest) => changeReceipt(receipt.id, request),
     async (result) => {
-      setAsking(false);
+      if (asking) close();
       if (result.ok) {
         onChanged(result.data.receipt);
         return onAnswer(announcement(result.data.receipt));
@@ -68,17 +63,13 @@ export function Commitment({ receipt, disabled = false, onChanged, onOutdated, o
           <Button onClick={() => void retry()}>{m.check_again()}</Button>
         </Uncertain>
       ) : asking ? (
-        <div role="group" aria-label={m.release_question()} className="mt-4">
-          <p className="font-medium">{m.release_question()}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button autoFocus disabled={busy} onClick={() => change("release")}>
-              {m.release_yes()}
-            </Button>
-            <Button look="secondary" disabled={busy} onClick={keep}>
-              {m.release_no()}
-            </Button>
-          </div>
-        </div>
+        <Question
+          question={m.release_question()}
+          yes={m.release_yes()}
+          busy={busy}
+          onYes={() => change("release")}
+          onNo={close}
+        />
       ) : (
         <div className="mt-4 flex flex-wrap gap-2">
           {bought ? (
@@ -94,7 +85,7 @@ export function Commitment({ receipt, disabled = false, onChanged, onOutdated, o
                 ref={opener}
                 look="secondary"
                 disabled={busy}
-                onClick={() => setAsking(true)}
+                onClick={ask}
               >
                 {m.release()}
               </Button>

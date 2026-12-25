@@ -6,6 +6,8 @@ export default defineApp({
     APP_ENV: v.union(v.literal("local"), v.literal("test"), v.literal("production")),
     /** JSON object of key ID to secret, shared with the Worker. */
     SERVICE_KEYS: v.string(),
+    /** JSON array of { id, secret }. See shared/linkCopy.ts. */
+    LINK_KEYS: v.string(),
     CLERK_JWT_ISSUER_DOMAIN: v.optional(v.string()),
     /** Public keys of the test sign-in issuer. Ignored in production. */
     TEST_AUTH_JWKS: v.optional(v.string()),

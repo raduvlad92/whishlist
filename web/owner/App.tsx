@@ -6,6 +6,8 @@ import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { SignInForm, signOut } from "./auth.tsx";
 import { Home } from "./Home.tsx";
+import { LinkEditor } from "./LinkEditor.tsx";
+import { LinkPage } from "./LinkPage.tsx";
 import { ListPage } from "./ListPage.tsx";
 import { ListSettings } from "./ListSettings.tsx";
 import { Lists } from "./Lists.tsx";
@@ -23,6 +25,9 @@ export function App() {
           <Route path="/lists" element={<Lists />} />
           <Route path="/lists/:listId" element={<ListPage />} />
           <Route path="/lists/:listId/edit" element={<ListSettings />} />
+          <Route path="/lists/:listId/links/new" element={<LinkEditor />} />
+          <Route path="/lists/:listId/links/:shareId" element={<LinkPage />} />
+          <Route path="/lists/:listId/links/:shareId/edit" element={<LinkEditor />} />
           <Route path="/lists/:listId/wishes/new" element={<WishPage />} />
           <Route path="/lists/:listId/wishes/:wishId" element={<WishPage />} />
         </Route>

@@ -3,9 +3,8 @@ import { internal } from "../../convex/_generated/api.js";
 import { randomSecret } from "../../shared/crypto.ts";
 import { runMutation, runQuery, seedLeo } from "../backend.ts";
 import type { Link } from "../fixtures/leo.ts";
-import { expectAccessible } from "./page.ts";
+import { addressOf, expectAccessible, returnToTab } from "./page.ts";
 
-const address = ({ publicId, secret }: Link) => `/g/${publicId}#${secret}`;
 const choose = (page: Page, option: string) =>
   page.getByRole("button", { name: `I’ll get this: ${option}` });
 
@@ -19,7 +18,7 @@ async function visit(browser: Browser, link: Link) {
   page.on("response", async (response) => {
     if (response.url().includes("/api/")) received.push(await response.text().catch(() => ""));
   });
-  await page.goto(address(link));
+  await page.goto(addressOf(link));
   await expect(page.getByRole("heading", { name: "One space puzzle" })).toBeVisible();
   return { context, page, received, hosts };
 }
@@ -28,9 +27,6 @@ async function visit(browser: Browser, link: Link) {
 test.afterEach(async ({ browser }) => {
   await Promise.all(browser.contexts().map((context) => context.close()));
 });
-
-/** Coming back to the tab makes the page check for changes. */
-const returnToTab = (page: Page) => page.evaluate(() => dispatchEvent(new Event("focus")));
 
 test("reserving Mars on one phone closes the puzzle on the other", async ({ browser }) => {
   const { links } = await seedLeo();

@@ -4,16 +4,22 @@ import { m } from "../paraglide/messages.js";
 
 type Props = { title: string; intro?: ReactNode; children?: ReactNode };
 
+/** Browsers take care of focus for the first screen themselves. */
+let isFirstScreen = true;
+
 /** One screen of the organiser app. Moving to it also moves focus, as loading a page would. */
 export function Screen({ title, intro, children }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const arrived = useNavigationType() !== "POP";
+  const wentBack = useNavigationType() === "POP";
   useEffect(() => {
     document.title = `${title} · ${m.app_name()}`;
   }, [title]);
   useEffect(() => {
-    if (arrived) heading.current?.focus();
-  }, [arrived]);
+    // Going back should return to the same scroll position.
+    if (!isFirstScreen) heading.current?.focus({ preventScroll: wentBack });
+    isFirstScreen = false;
+    // Only when the screen appears.
+  }, []);
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8">

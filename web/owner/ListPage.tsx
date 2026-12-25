@@ -1,14 +1,15 @@
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { Link, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Question, useQuestion } from "../ui/Question.tsx";
 import { formatDate } from "./dates.ts";
+import { Links } from "./Links.tsx";
 import { explain, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 
@@ -29,9 +30,11 @@ export function Missing() {
 export function ListPage() {
   const { listId } = useParams();
   const list = useQuery(api.owner.lists.get, { listId: listId! });
+  const links = useQuery(api.owner.shares.forList, { listId: listId! });
   const [announcement, setAnnouncement] = useState("");
   const ideas = useRef<HTMLHeadingElement>(null);
-  if (list === undefined) return <Loading />;
+  // Together, so that the ideas do not jump when the links arrive.
+  if (list === undefined || links === undefined) return <Loading />;
   if (list === null) return <Missing />;
 
   const { title, profileName, occasionDate, wishes } = list;
@@ -44,7 +47,8 @@ export function ListPage() {
       <Link to="edit" className={buttonStyle("quiet", "mt-1 -ml-2")}>
         {m.edit_list()}
       </Link>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <Links list={list} links={links} />
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <h2 ref={ideas} tabIndex={-1} className="text-2xl font-semibold">
           {m.ideas()}
         </h2>
@@ -72,14 +76,9 @@ export function ListPage() {
 
 function Wish({ wish, onRemoved }: { wish: OwnWish; onRemoved: () => void }) {
   const withdraw = useMutation(api.owner.wishes.withdraw);
-  const [asking, setAsking] = useState(false);
+  const { asking, opener, ask, close } = useQuestion();
   const [removing, setRemoving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const opener = useRef<HTMLButtonElement>(null);
-  const keep = () => {
-    flushSync(() => setAsking(false));
-    opener.current?.focus();
-  };
 
   async function remove() {
     setRemoving(true);
@@ -88,7 +87,7 @@ function Wish({ wish, onRemoved }: { wish: OwnWish; onRemoved: () => void }) {
       onRemoved();
     } catch (error) {
       setRemoving(false);
-      setAsking(false);
+      close();
       setProblem(refusalOf(error) === "conflict" ? m.changed_while_removing() : explain(error));
     }
   }
@@ -105,19 +104,15 @@ function Wish({ wish, onRemoved }: { wish: OwnWish; onRemoved: () => void }) {
       {options.length > 0 && <ul className="mt-1">{options}</ul>}
       {problem && <Notice>{problem}</Notice>}
       {asking ? (
-        <div role="group" aria-label={m.remove_question()} className="mt-4">
-          <p className="font-medium">{m.remove_question()}</p>
-          {/* Always the same words. A different warning for a chosen gift would give it away. */}
-          <p className="mt-1 text-muted">{m.remove_consequence()}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button autoFocus disabled={removing} onClick={() => void remove()}>
-              {m.remove_yes()}
-            </Button>
-            <Button look="secondary" disabled={removing} onClick={keep}>
-              {m.release_no()}
-            </Button>
-          </div>
-        </div>
+        <Question
+          question={m.remove_question()}
+          // Always the same words. A different warning for a chosen gift would give it away.
+          consequence={m.remove_consequence()}
+          yes={m.remove_yes()}
+          busy={removing}
+          onYes={() => void remove()}
+          onNo={close}
+        />
       ) : (
         <div className="mt-2 -mb-2 -ml-2 flex flex-wrap gap-2">
           <Link
@@ -131,7 +126,7 @@ function Wish({ wish, onRemoved }: { wish: OwnWish; onRemoved: () => void }) {
             ref={opener}
             look="quiet"
             aria-label={m.remove_idea({ title: wish.title })}
-            onClick={() => setAsking(true)}
+            onClick={ask}
           >
             {m.remove()}
           </Button>

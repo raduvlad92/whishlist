@@ -62,9 +62,18 @@ export default defineSchema({
     label: v.string(),
     greeting: v.union(v.string(), v.null()),
     expiresAt: v.union(v.number(), v.null()),
+    /** Chosen by the form that created the link, so submitting it twice still makes one link. */
+    draftKey: v.string(),
   })
     .index("by_public_id", ["publicId"])
-    .index("by_list", ["listId"]),
+    .index("by_list_and_state", ["listId", "state"])
+    .index("by_list_and_draft_key", ["listId", "draftKey"]),
+
+  /** Encrypted copies for the owner. Kept apart so that nothing guests can reach loads them. */
+  shareSecrets: defineTable({
+    shareId: v.id("shares"),
+    copy: v.string(),
+  }).index("by_share", ["shareId"]),
 
   shareSelections: defineTable({
     shareId: v.id("shares"),

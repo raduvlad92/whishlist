@@ -21,6 +21,7 @@ import type * as lib_wishes from "../lib/wishes.js";
 import type * as owner_account from "../owner/account.js";
 import type * as owner_input from "../owner/input.js";
 import type * as owner_lists from "../owner/lists.js";
+import type * as owner_shares from "../owner/shares.js";
 import type * as owner_wishes from "../owner/wishes.js";
 import type * as testing from "../testing.js";
 
@@ -44,6 +45,7 @@ declare const fullApi: ApiFromModules<{
   "owner/account": typeof owner_account;
   "owner/input": typeof owner_input;
   "owner/lists": typeof owner_lists;
+  "owner/shares": typeof owner_shares;
   "owner/wishes": typeof owner_wishes;
   testing: typeof testing;
 }>;

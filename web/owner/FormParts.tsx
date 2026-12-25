@@ -23,6 +23,33 @@ export function CurrencyField(props: { value: Currency; onChange: (value: Curren
   );
 }
 
+type ChoiceProps = {
+  type: "radio" | "checkbox";
+  name?: string;
+  title: string;
+  hint?: string | undefined;
+  checked: boolean;
+  invalid?: boolean;
+  onChange: () => void;
+};
+
+/** A radio button or checkbox whose whole box can be pressed. */
+export function Choice({ title, hint, invalid = false, ...input }: ChoiceProps) {
+  return (
+    <label className="flex gap-3 rounded-xl border border-muted bg-surface p-3 has-checked:border-accent has-checked:ring-1 has-checked:ring-accent">
+      <input
+        {...input}
+        aria-invalid={invalid || undefined}
+        className="mt-0.5 size-5 shrink-0 accent-accent"
+      />
+      <span>
+        <span className="block font-semibold">{title}</span>
+        {hint && <span className="block text-sm text-muted">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
 type FooterProps = {
   saving: boolean;
   problem: string | null;

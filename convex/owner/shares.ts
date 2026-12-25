@@ -1,0 +1,250 @@
+import { v } from "convex/values";
+import { randomSecret, sha256 } from "../../shared/crypto.ts";
+import {
+  decryptSecret,
+  encryptSecret,
+  type LinkKeys,
+  type LinkVersion,
+} from "../../shared/linkCopy.ts";
+import { LIMITS, linkLabel } from "../../shared/wishes.ts";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
+import {
+  action,
+  env,
+  internalMutation,
+  internalQuery,
+  mutation,
+  type MutationCtx,
+  query,
+  type QueryCtx,
+} from "../_generated/server";
+import { insertShare, selectOptions, type SelectedWish } from "../lib/shares.ts";
+import { findOwnList, requireEditableList } from "./account.ts";
+import { check, refuse } from "./input.ts";
+
+/** A link of the signed-in owner, whatever its state. */
+async function findOwnShare(ctx: QueryCtx, shareId: string): Promise<Doc<"shares"> | null> {
+  const id = ctx.db.normalizeId("shares", shareId);
+  const share = id && (await ctx.db.get("shares", id));
+  return share && (await findOwnList(ctx, share.listId)) ? share : null;
+}
+
+/** A link that works and may still be changed. */
+async function requireActiveShare(ctx: QueryCtx, shareId: string): Promise<Doc<"shares">> {
+  const share = await findOwnShare(ctx, shareId);
+  if (share?.state !== "active") throw refuse("not_found");
+  await requireEditableList(ctx, share.listId);
+  return share;
+}
+
+function activeShares(ctx: QueryCtx, listId: Id<"lists">): Promise<Doc<"shares">[]> {
+  return ctx.db
+    .query("shares")
+    .withIndex("by_list_and_state", (q) => q.eq("listId", listId).eq("state", "active"))
+    .take(LIMITS.linksPerList);
+}
+
+async function selectionOf(ctx: QueryCtx, share: Doc<"shares">) {
+  const rows = await ctx.db
+    .query("shareSelections")
+    .withIndex("by_share_and_wish", (q) => q.eq("shareId", share._id))
+    .take(LIMITS.wishesPerList);
+  return rows.filter(({ optionIds }) => optionIds.length > 0);
+}
+
+export const forList = query({
+  args: { listId: v.string() },
+  handler: async (ctx, { listId }) => {
+    const list = await findOwnList(ctx, listId);
+    if (!list) return [];
+    const shares = await activeShares(ctx, list._id);
+    return Promise.all(
+      shares.map(async (share) => {
+        const { length: ideas } = await selectionOf(ctx, share);
+        return { id: share._id, label: share.label, role: share.role, ideas };
+      }),
+    );
+  },
+});
+
+export const get = query({
+  args: { shareId: v.string() },
+  handler: async (ctx, { shareId }) => {
+    const share = await findOwnShare(ctx, shareId);
+    if (!share) return null;
+    const { _id, listId, label, role, state, version } = share;
+    const rows = await selectionOf(ctx, share);
+    const selection = Object.fromEntries(rows.map(({ wishId, optionIds }) => [wishId, optionIds]));
+    return { id: _id, listId, label, role, state, version, selection };
+  },
+});
+
+const approval = {
+  label: v.string(),
+  /** Versions of everything the organiser saw in the preview. */
+  listRevision: v.number(),
+  wishes: v.array(
+    v.object({ wishId: v.string(), revision: v.number(), optionIds: v.array(v.string()) }),
+  ),
+};
+type Approval = {
+  listRevision: number;
+  wishes: { wishId: string; revision: number; optionIds: string[] }[];
+};
+
+/** What the organiser approved, provided that nothing changed since they previewed it. */
+async function checkApproval(
+  ctx: MutationCtx,
+  list: Doc<"lists">,
+  { listRevision, wishes }: Approval,
+): Promise<SelectedWish[]> {
+  const distinct = new Set(wishes.map(({ wishId }) => wishId));
+  if (wishes.length === 0 || distinct.size < wishes.length) throw refuse("invalid");
+  if (wishes.length > LIMITS.wishesPerList) throw refuse("limit");
+  if (list.revision !== listRevision) throw refuse("conflict");
+  return Promise.all(
+    wishes.map(async ({ wishId, revision, optionIds }) => {
+      const id = ctx.db.normalizeId("wishes", wishId);
+      const wish = id && (await ctx.db.get("wishes", id));
+      const usable = wish?.listId === list._id && wish.state === "listed";
+      if (!usable || wish.revision !== revision) throw refuse("conflict");
+      const options = await ctx.db
+        .query("options")
+        .withIndex("by_wish_and_order", (q) => q.eq("wishId", wish._id))
+        .collect();
+      const approved = options.map(({ _id }) => _id).filter((option) => optionIds.includes(option));
+      if (approved.length === 0 || approved.length !== optionIds.length) throw refuse("invalid");
+      return { wishId: wish._id, optionIds: approved };
+    }),
+  );
+}
+
+/** A new secret for a link, in the two forms that are stored. */
+async function newSecret(link: LinkVersion) {
+  const secret = randomSecret();
+  const copy = await encryptSecret(JSON.parse(env.LINK_KEYS) as LinkKeys, link, secret);
+  return { secretDigest: await sha256(secret), copy };
+}
+const storedSecret = { secretDigest: v.string(), copy: v.string() };
+
+const newShare = {
+  listId: v.string(),
+  /** Chosen once by the form, so that pressing the button again cannot make a second link. */
+  draftKey: v.string(),
+  role: v.union(v.literal("guest"), v.literal("recipient")),
+  ...approval,
+};
+
+/** An action, because only actions have real randomness. Mutations use a repeatable imitation. */
+export const publish = action({
+  args: newShare,
+  handler: async (ctx, args): Promise<Id<"shares">> => {
+    const publicId = randomSecret().slice(0, 16);
+    const secret = await newSecret({ publicId, version: 1 });
+    return ctx.runMutation(internal.owner.shares.insert, { ...args, publicId, ...secret });
+  },
+});
+
+export const insert = internalMutation({
+  args: { ...newShare, publicId: v.string(), ...storedSecret },
+  handler: async (ctx, { copy, publicId, secretDigest, draftKey, role, ...args }) => {
+    const list = await requireEditableList(ctx, args.listId);
+    const existing = await ctx.db
+      .query("shares")
+      .withIndex("by_list_and_draft_key", (q) => q.eq("listId", list._id).eq("draftKey", draftKey))
+      .unique();
+    if (existing) return existing._id;
+
+    const label = check(linkLabel, args.label);
+    const wishes = await checkApproval(ctx, list, args);
+    if ((await activeShares(ctx, list._id)).length >= LIMITS.linksPerList) throw refuse("limit");
+    const fields = { listId: list._id, draftKey, role, label, greeting: null, publicId };
+    const shareId = await insertShare(ctx, { ...fields, secretDigest }, wishes);
+    await ctx.db.insert("shareSecrets", { shareId, copy });
+    // Links only open lists that are in use.
+    if (list.state === "draft") await ctx.db.patch("lists", list._id, { state: "active" });
+    return shareId;
+  },
+});
+
+export const update = mutation({
+  args: { shareId: v.string(), ...approval },
+  handler: async (ctx, { shareId, ...args }): Promise<null> => {
+    const share = await requireActiveShare(ctx, shareId);
+    const list = await requireEditableList(ctx, share.listId);
+    const label = check(linkLabel, args.label);
+    const wishes = await checkApproval(ctx, list, args);
+    await ctx.db.patch("shares", share._id, { label });
+    await selectOptions(ctx, share._id, wishes);
+    return null;
+  },
+});
+
+export const readCopy = internalQuery({
+  args: { shareId: v.string() },
+  handler: async (ctx, { shareId }) => {
+    const { _id, publicId, version } = await requireActiveShare(ctx, shareId);
+    const secret = await ctx.db
+      .query("shareSecrets")
+      .withIndex("by_share", (q) => q.eq("shareId", _id))
+      .unique();
+    return { publicId, version, copy: secret?.copy ?? null };
+  },
+});
+
+/** The link itself, to copy again. `secret` is null if only a replacement can help. */
+export const reveal = action({
+  args: { shareId: v.string() },
+  handler: async (ctx, args): Promise<{ publicId: string; secret: string | null }> => {
+    const { copy, ...link } = await ctx.runQuery(internal.owner.shares.readCopy, args);
+    const keys = JSON.parse(env.LINK_KEYS) as LinkKeys;
+    return { publicId: link.publicId, secret: copy && (await decryptSecret(keys, link, copy)) };
+  },
+});
+
+/**
+ * Replaces a link's secret. The old link stops working at once, also for guests who already have
+ * the list open. Their gifts stay theirs, because receipts do not depend on the link.
+ */
+export const rotate = action({
+  args: { shareId: v.string(), version: v.number() },
+  handler: async (ctx, { shareId, version }): Promise<null> => {
+    const { publicId } = await ctx.runQuery(internal.owner.shares.readCopy, { shareId });
+    const secret = await newSecret({ publicId, version: version + 1 });
+    await ctx.runMutation(internal.owner.shares.replaceSecret, { shareId, version, ...secret });
+    return null;
+  },
+});
+
+export const replaceSecret = internalMutation({
+  args: { shareId: v.string(), version: v.number(), ...storedSecret },
+  handler: async (ctx, { shareId, version, secretDigest, copy }): Promise<null> => {
+    const share = await requireActiveShare(ctx, shareId);
+    if (share.version !== version) throw refuse("conflict");
+    await ctx.db.patch("shares", share._id, { version: version + 1, secretDigest });
+    await deleteCopy(ctx, share._id);
+    await ctx.db.insert("shareSecrets", { shareId: share._id, copy });
+    return null;
+  },
+});
+
+/** Turns a link off for good. Repeating it changes nothing. */
+export const revoke = mutation({
+  args: { shareId: v.string() },
+  handler: async (ctx, { shareId }): Promise<null> => {
+    const share = await findOwnShare(ctx, shareId);
+    if (!share) throw refuse("not_found");
+    await ctx.db.patch("shares", share._id, { state: "revoked" });
+    await deleteCopy(ctx, share._id);
+    return null;
+  },
+});
+
+async function deleteCopy(ctx: MutationCtx, shareId: Id<"shares">): Promise<void> {
+  const old = await ctx.db
+    .query("shareSecrets")
+    .withIndex("by_share", (q) => q.eq("shareId", shareId))
+    .unique();
+  if (old) await ctx.db.delete("shareSecrets", old._id);
+}
