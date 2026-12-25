@@ -1,0 +1,65 @@
+import { z } from "zod";
+import { CURRENCIES } from "./money.ts";
+
+/** What an organiser may enter. Forms check it for quick feedback, and Convex checks it again. */
+
+/** Pilot limits per organiser, from PRD section 9.5. */
+export const LIMITS = { profiles: 10, lists: 25, wishesPerList: 200, optionsPerWish: 10 };
+
+const line = (max: number) => z.string().trim().min(1).max(max);
+
+const priceInput = z.strictObject({
+  amountMinor: z.int().positive(),
+  currency: z.enum(CURRENCIES),
+});
+
+const optionInput = z.strictObject({
+  /** Null for an option that does not exist yet. */
+  id: z.string().nullable(),
+  /** What sets this option apart. May be empty when it is the only one. */
+  label: z.string().trim().max(120),
+  price: priceInput.nullable(),
+});
+
+const wishFields = {
+  title: line(120),
+  note: z
+    .string()
+    .trim()
+    .max(1_000)
+    .transform((note) => note || null)
+    .nullable(),
+};
+
+export const wishInput = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("exact"),
+    ...wishFields,
+    options: z.array(optionInput).length(1),
+  }),
+  z.strictObject({
+    kind: z.literal("any_one"),
+    ...wishFields,
+    options: z
+      .array(optionInput.extend({ label: line(120) }))
+      .min(2)
+      .max(LIMITS.optionsPerWish),
+  }),
+]);
+export type WishInput = z.output<typeof wishInput>;
+
+export const listInput = z.strictObject({
+  title: line(120),
+  /** A nickname is enough. We never ask for a child's full name. */
+  profileName: line(60),
+  currency: z.enum(CURRENCIES),
+  /** A calendar date without a time, because a birthday is a day and not a moment. */
+  occasionDate: z.iso.date().nullable(),
+});
+export type ListInput = z.output<typeof listInput>;
+
+/** Ideas typed on the start page, one per line. */
+export const firstWishes = z.array(line(120)).max(30);
+
+/** Why an organiser's change was refused. Never says anything about reservations. */
+export type Refusal = "not_found" | "invalid" | "conflict" | "limit" | "kind_locked";

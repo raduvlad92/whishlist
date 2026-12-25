@@ -19,6 +19,9 @@ npm run seed    # in another: adds Leo's birthday and prints its three links
 
 Open the class link in one browser and the family link in another, then reserve something.
 
+To organise lists, open the address that `npm run dev` prints. Signing in only asks for a name,
+and every name is a separate account. This works on your machine only.
+
 ## Check it
 
 ```sh

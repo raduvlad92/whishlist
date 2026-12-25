@@ -1,10 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-
-const price = v.object({
-  amountMinor: v.number(),
-  currency: v.union(v.literal("EUR"), v.literal("RON"), v.literal("GBP"), v.literal("USD")),
-});
+import { currency, price } from "./lib/validators.ts";
 
 export default defineSchema({
   accounts: defineTable({
@@ -20,9 +16,17 @@ export default defineSchema({
     accountId: v.id("accounts"),
     profileId: v.id("profiles"),
     title: v.string(),
+    /** Suggested for new prices. Existing prices keep the currency they were entered in. */
+    currency,
+    /** Such as "2027-03-14". */
+    occasionDate: v.union(v.string(), v.null()),
     state: v.union(v.literal("draft"), v.literal("active"), v.literal("closed"), v.literal("archived")),
     revision: v.number(),
-  }).index("by_account_and_state", ["accountId", "state"]),
+    /** Chosen by the browser that started the list, so saving it twice still makes one list. */
+    draftKey: v.string(),
+  })
+    .index("by_account_and_state", ["accountId", "state"])
+    .index("by_account_and_draft_key", ["accountId", "draftKey"]),
 
   // Nothing a reservation does may write to `lists`, `wishes` or `options`. Owners subscribe to
   // these, so even an unrelated-looking change would tell them that something happened.
@@ -31,12 +35,16 @@ export default defineSchema({
     kind: v.union(v.literal("exact"), v.literal("any_one")),
     title: v.string(),
     note: v.union(v.string(), v.null()),
+    state: v.union(v.literal("listed"), v.literal("withdrawn")),
     order: v.number(),
     revision: v.number(),
-  }).index("by_list_and_order", ["listId", "order"]),
+  })
+    .index("by_list_and_order", ["listId", "order"])
+    .index("by_list_and_state_and_order", ["listId", "state", "order"]),
 
   options: defineTable({
     wishId: v.id("wishes"),
+    /** What sets it apart. Empty if the wish has only this one option and no more to say. */
     label: v.string(),
     price: v.union(price, v.null()),
     order: v.number(),

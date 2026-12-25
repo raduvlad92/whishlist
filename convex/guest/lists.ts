@@ -1,11 +1,10 @@
 import { v } from "convex/values";
 import type { GuestWish, ListView, OptionView, RecipientWish } from "../../shared/contracts.ts";
+import { LIMITS } from "../../shared/wishes.ts";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
 import { getSlot } from "../lib/slots.ts";
-import { findSession, openReceipt, openShare } from "./access.ts";
-
-const MAX_WISHES_PER_LIST = 200;
+import { findSession, heldGifts, openReceipt, openShare } from "./access.ts";
 
 type VisibleWish = { wish: Doc<"wishes">; view: string; options: OptionView[] };
 
@@ -14,7 +13,7 @@ async function visibleWishes(ctx: QueryCtx, share: Doc<"shares">): Promise<Visib
   const selections = await ctx.db
     .query("shareSelections")
     .withIndex("by_share_and_wish", (q) => q.eq("shareId", share._id))
-    .take(MAX_WISHES_PER_LIST);
+    .take(LIMITS.wishesPerList);
   const visible: VisibleWish[] = [];
   for (const { wishId, optionIds, view } of selections) {
     const wish = await ctx.db.get("wishes", wishId);
@@ -69,7 +68,11 @@ export const view = internalQuery({
       return { role: "recipient", ...common, wishes: visible.map(forRecipient) };
     }
     const wishes = await Promise.all(visible.map((wish) => forGuest(ctx, session, wish, now)));
-    return { role: "guest", ...common, wishes };
+    const shown = new Set(visible.map(({ wish }) => wish._id));
+    const unlistedGifts = (await heldGifts(ctx, session, now))
+      .filter(({ listId, wishId }) => listId === list._id && !shown.has(wishId))
+      .map(({ receipt }) => receipt);
+    return { role: "guest", ...common, wishes, unlistedGifts };
   },
 });
 

@@ -3,10 +3,11 @@ import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { localSignIn } from "./scripts/localSignIn.ts";
 
 /** Fails the build if the guest page could load sign-in code or talk to Convex directly. */
 function guestBundleGuard(): Plugin {
-  const forbidden = /node_modules\/(@clerk|convex)\/|\/web\/owner\/|\/convex\//;
+  const forbidden = /node_modules\/(@clerk|convex|react-router|zod)\/|\/web\/owner\/|\/convex\//;
   return {
     name: "guest-bundle-guard",
     applyToEnvironment: (environment) => environment.name === "client",
@@ -33,6 +34,8 @@ export default defineConfig({
   // A fixed port keeps the links printed by `npm run seed` correct.
   server: { port: 5190, strictPort: true },
   plugins: [
+    // First, so that it answers before the Worker does.
+    localSignIn(),
     paraglideVitePlugin({
       project: "./project.inlang",
       outdir: "./web/paraglide",
@@ -46,7 +49,7 @@ export default defineConfig({
   ],
   environments: {
     client: {
-      build: { rolldownOptions: { input: { home: "index.html", guest: "guest.html" } } },
+      build: { rolldownOptions: { input: { owner: "index.html", guest: "guest.html" } } },
     },
   },
 });

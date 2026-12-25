@@ -56,11 +56,14 @@ writeFileSync(
 );
 await run("npx convex env set --force --from-file .local/convex.env");
 
-const siteUrl = readFileSync(".env.local", "utf8").match(/^VITE_CONVEX_SITE_URL=(.+)$/m)?.[1];
-if (!siteUrl) throw new Error(".env.local has no VITE_CONVEX_SITE_URL. Delete it and try again.");
+const settings = readFileSync(".env.local", "utf8");
+const url = settings.match(/^VITE_CONVEX_URL=(.+)$/m)?.[1];
+const siteUrl = settings.match(/^VITE_CONVEX_SITE_URL=(.+)$/m)?.[1];
+if (!url || !siteUrl) throw new Error(".env.local is incomplete. Delete it and try again.");
 writeFileSync(
   ".dev.vars",
   [
+    `CONVEX_URL=${url.trim()}`,
     `CONVEX_SITE_URL=${siteUrl.trim()}`,
     `SERVICE_KEY_ID=${keys.serviceKey.id}`,
     `SERVICE_KEY_SECRET=${keys.serviceKey.secret}`,

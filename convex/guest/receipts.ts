@@ -3,9 +3,7 @@ import { nextState } from "../../shared/commitments.ts";
 import type { ConflictCode, Receipt } from "../../shared/contracts.ts";
 import { internalMutation, internalQuery } from "../_generated/server";
 import { freeSlot } from "../lib/slots.ts";
-import { findSession, openReceipt } from "./access.ts";
-
-const MAX_RECEIPTS = 100;
+import { findSession, heldGifts, openReceipt } from "./access.ts";
 
 /** Gifts this browser has taken on, newest first. Works even after their links were turned off. */
 export const mine = internalQuery({
@@ -13,15 +11,7 @@ export const mine = internalQuery({
   handler: async (ctx, { sessionDigest, now }): Promise<Receipt[]> => {
     const session = await findSession(ctx, sessionDigest, now);
     if (!session) return [];
-    const grants = await ctx.db
-      .query("receiptGrants")
-      .withIndex("by_session", (q) => q.eq("sessionId", session._id))
-      .order("desc")
-      .take(MAX_RECEIPTS);
-    const receipts = await Promise.all(
-      grants.map(({ commitmentId }) => openReceipt(ctx, session, commitmentId, now)),
-    );
-    return receipts.filter((receipt) => receipt !== null).filter(({ state }) => state !== "released");
+    return (await heldGifts(ctx, session, now)).map(({ receipt }) => receipt);
   },
 });
 

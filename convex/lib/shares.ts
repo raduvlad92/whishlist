@@ -28,6 +28,15 @@ export async function announceAvailability(ctx: MutationCtx, wishId: Id<"wishes"
   }
 }
 
+/** Tells everyone with a link, including the recipient, that the list itself was edited. */
+export async function announceEdit(ctx: MutationCtx, listId: Id<"lists">): Promise<void> {
+  const shares = await ctx.db
+    .query("shares")
+    .withIndex("by_list", (q) => q.eq("listId", listId))
+    .collect();
+  for (const share of shares) if (share.state === "active") await changeMarker(ctx, share._id);
+}
+
 /** The only way to change what a link shows for a wish. It invalidates what guests have loaded. */
 export async function setSelectedOptions(
   ctx: MutationCtx,

@@ -3,13 +3,15 @@ import type { ListView, RecipientWish } from "../../shared/contracts.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
-import { Button } from "./Button.tsx";
-import { Message, Page } from "./Page.tsx";
+import { Button } from "../ui/Button.tsx";
+import { Message, Page } from "../ui/Page.tsx";
+import { Gift } from "./Gift.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
 
 export function App({ publicId }: { publicId: string }) {
-  const { state, stale, open, check, refresh, applyReceipt } = useList(publicId);
+  const { state, stale, open, check, refresh, applyReceipt, applyUnlisted } =
+    useList(publicId);
   const [announcement, setAnnouncement] = useState("");
 
   return (
@@ -37,7 +39,8 @@ export function App({ publicId }: { publicId: string }) {
           <h1 className="text-3xl font-bold text-balance">{state.list.title}</h1>
           {state.list.greeting && <p className="mt-2 text-lg text-muted">{state.list.greeting}</p>}
           {state.list.role === "guest" &&
-            state.list.wishes.some(({ status }) => status === "mine") && <MyGiftsLink />}
+            (state.list.unlistedGifts.length > 0 ||
+              state.list.wishes.some(({ status }) => status === "mine")) && <MyGiftsLink />}
           {stale && (
             <div className="mt-6 rounded-xl border border-line p-4">
               <p>{m.stale()}</p>
@@ -48,6 +51,17 @@ export function App({ publicId }: { publicId: string }) {
           )}
           <Summary list={state.list} />
           <div className="mt-6 grid gap-4">
+            {state.list.role === "guest" &&
+              state.list.unlistedGifts.map((receipt) => (
+                <Gift
+                  key={receipt.id}
+                  receipt={receipt}
+                  disabled={stale}
+                  onChanged={applyUnlisted}
+                  onOutdated={refresh}
+                  announce={setAnnouncement}
+                />
+              ))}
             {state.list.role === "guest"
               ? state.list.wishes.map((wish) => (
                   <WishCard
@@ -107,7 +121,7 @@ function RecipientCard({ wish }: { wish: RecipientWish }) {
       <ul className="mt-4 divide-y divide-line border-t border-line">
         {wish.options.map((option) => (
           <li key={option.id} className="py-3">
-            <p className="font-medium">{option.label}</p>
+            {option.label && <p className="font-medium">{option.label}</p>}
             {option.price && <p className="text-muted">{formatPrice(option.price, getLocale())}</p>}
           </li>
         ))}

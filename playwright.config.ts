@@ -25,6 +25,7 @@ export default defineConfig({
     { name: "iphone", use: devices["iPhone 15"] },
     { name: "android", use: devices["Pixel 7"] },
     { name: "small-phone", use: { ...devices["Pixel 7"], viewport: { width: 320, height: 640 } } },
+    { name: "tablet", use: { ...devices["Desktop Chrome"], viewport: { width: 768, height: 1024 } } },
     { name: "firefox", use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 } } },
   ],
 });

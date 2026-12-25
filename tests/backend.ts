@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { ConvexHttpClient } from "convex/browser";
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
-import { importJWK, SignJWT } from "jose";
 import { internal } from "../convex/_generated/api.js";
-import { TEST_AUDIENCE, TEST_ISSUER } from "../shared/authProviders.ts";
+import { signOwnerToken } from "../scripts/ownerToken.ts";
+import { TEST_ISSUER } from "../shared/authProviders.ts";
 import type { CommitmentAction } from "../shared/commitments.ts";
 import { servicePaths, type ListView, type Receipt } from "../shared/contracts.ts";
 import { randomSecret, sha256 } from "../shared/crypto.ts";
@@ -34,21 +34,18 @@ export const runQuery = <F extends Internal<"query">>(fn: F, args: FunctionArgs<
 
 /** A Convex client signed in as an owner through the test issuer. */
 export async function ownerClient(subject: string): Promise<ConvexHttpClient> {
-  const token = await new SignJWT({})
-    .setProtectedHeader({ alg: "ES256", kid: keys.ownerPrivateJwk.kid, typ: "JWT" })
-    .setIssuer(TEST_ISSUER)
-    .setAudience(TEST_AUDIENCE)
-    .setSubject(subject)
-    .setIssuedAt()
-    .setExpirationTime("10m")
-    .sign(await importJWK(keys.ownerPrivateJwk, "ES256"));
   const client = new ConvexHttpClient(settings.VITE_CONVEX_URL!);
-  client.setAuth(token);
+  client.setAuth(await signOwnerToken(keys.ownerPrivateJwk, subject));
   return client;
 }
 
 /** A new copy of Leo's list with its own links, so tests never affect each other. */
-export async function seedLeo(overrides: Partial<Pick<typeof leo, "wishes" | "shares">> = {}) {
+export async function seedLeo(
+  overrides: {
+    wishes?: FunctionArgs<typeof internal.testing.seedList>["wishes"];
+    shares?: typeof leo.shares;
+  } = {},
+) {
   const { shares, ...list } = { ...leo, ...overrides };
   const owner = `owner-${randomSecret().slice(0, 8)}`;
   const { links, rows } = await issueLinks(shares);
