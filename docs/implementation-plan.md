@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 still has to be put online, which waits for the same accounts. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 still has to be put online, which waits for the same accounts. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, ticket 1 is done: ideas can also be *Something like this*, *Surprise me* or an experience. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -217,7 +217,7 @@ The two tracks are independent and can run in parallel.
 
 | # | Ticket | PRD |
 | --- | --- | --- |
-| 1 | Remaining wish types: something like this, surprise me, experience | ORG-03 |
+| 1 | Remaining wish types: something like this, surprise me, experience. *Done* | ORG-03 |
 | 2 | Contribution pledges | PLG-01, T09 |
 | 3 | Budget caps, exclusion reasons and approval of material edits (D4) | SHR-01, T04, T12 |
 | 4 | QR code, native share, expiry, greeting, generic link preview | SHR-01 |
@@ -325,6 +325,9 @@ Resolved as described.
 | Closing turns off guest access, but nothing says what happens to the links themselves | They are revoked for good, and the stored copies of their secrets are deleted. A closed list cannot be opened again, so no link could ever come back |
 | Limits name 25 active lists, but not how many closed ones may pile up | 200 lists per organiser in total. Drafts count towards the 25, closed and archived lists do not |
 | Copying "selected wishes" without "private data" leaves tags and the order open | Both come along, because they are part of the organiser's own ideas and stay visible to the organiser only. All ideas are ticked at first. We cannot say which ones were given, because that would spoil the surprise |
+| ORG-03 lists what each type asks for, but not which parts are optional or shown | *Something like this* needs to say what matters. Likes, things to avoid, place and time are optional. Whoever sees the idea sees all of them, and a receipt keeps them as they were when the guest agreed |
+| Telling guests that an idea is "any of these" could reveal options their link leaves out | A link never says it. Such an idea looks like any other product with the options that the link shows |
+| *Surprise me* has optional offers like every wish | It has a budget but no shop links, because choosing is up to the guest |
 | The guest list endpoint is described with filters and pages | It has neither. A link shows at most 200 ideas, so the page loads all of them, then searches and filters by itself. A search can then never find something the link leaves out |
 | Rate limits are described as if global | Cloudflare's limiter counts per location. Use it for traffic spikes, and enforce exact limits for email and imports in Convex |
 | Resend remembers email keys for only 24 hours | Never automatically resend a message of uncertain delivery after that. Mark it for review |

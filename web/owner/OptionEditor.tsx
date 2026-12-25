@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { flushSync } from "react-dom";
+import type { Kind } from "../../shared/kinds.ts";
 import type { Currency } from "../../shared/money.ts";
 import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
@@ -9,6 +10,7 @@ import { Field } from "../ui/Field.tsx";
 import {
   emptyOffer,
   emptyOption,
+  isLabelled,
   type OfferRow,
   type OptionErrors,
   type OptionRow,
@@ -27,8 +29,9 @@ type Props = {
 export function OptionEditor({ fields, errors, onChange }: Props) {
   const rows = rowsOf(fields);
   const list = useRows(rows, (options) => onChange({ options }));
-  const editor = (row: OptionRow, label: string, hint?: string) => (
+  const editor = (row: OptionRow, label: string | null, hint?: string) => (
     <OptionFields
+      kind={fields.kind}
       row={row}
       label={label}
       hint={hint}
@@ -42,6 +45,7 @@ export function OptionEditor({ fields, errors, onChange }: Props) {
   );
 
   if (fields.kind === "exact") return editor(rows[0]!, m.details(), m.details_hint());
+  if (!isLabelled(fields.kind)) return editor(rows[0]!, null, m.price_hint());
   return (
     <>
       {rows.map((row, index) => {
@@ -96,32 +100,37 @@ function useRows<Row extends { key: string }>(rows: Row[], onChange: (rows: Row[
 }
 
 type OptionFieldsProps = {
+  kind: Kind;
   row: OptionRow;
-  label: string;
+  /** Null if this type has nothing to say about an option. */
+  label: string | null;
   hint?: string | undefined;
   currency: Currency;
   errors: OptionErrors | undefined;
   onChange: (changed: Partial<OptionRow>) => void;
 };
 
-function OptionFields({ row, label, hint, currency, errors, onChange }: OptionFieldsProps) {
+function OptionFields(props: OptionFieldsProps) {
+  const { kind, row, label, hint, currency, errors, onChange } = props;
   const shops = useRows(row.offers, (offers) => onChange({ offers }));
   return (
     <div>
       <div className={columns}>
-        <Field label={label} hint={hint} error={errors?.label}>
-          {(control) => (
-            <input
-              {...control}
-              value={row.label}
-              maxLength={120}
-              autoComplete="off"
-              onChange={(event) => onChange({ label: event.target.value })}
-            />
-          )}
-        </Field>
+        {label !== null && (
+          <Field label={label} hint={hint} error={errors?.label}>
+            {(control) => (
+              <input
+                {...control}
+                value={row.label}
+                maxLength={120}
+                autoComplete="off"
+                onChange={(event) => onChange({ label: event.target.value })}
+              />
+            )}
+          </Field>
+        )}
         <AmountField
-          label={m.price_in({ currency })}
+          label={kind === "surprise" ? m.budget_in({ currency }) : m.price_in({ currency })}
           // A hint beside a hint, so that both inputs start at the same height.
           hint={hint && m.price_hint()}
           error={errors?.amount}
@@ -132,6 +141,7 @@ function OptionFields({ row, label, hint, currency, errors, onChange }: OptionFi
       {row.offers.map((offer, index) => (
         <OfferFields
           key={offer.key}
+          kind={kind}
           row={offer}
           number={index + 1}
           currency={currency}
@@ -140,14 +150,14 @@ function OptionFields({ row, label, hint, currency, errors, onChange }: OptionFi
           onRemove={() => shops.remove(offer.key)}
         />
       ))}
-      {row.offers.length < LIMITS.offersPerOption && (
+      {kind !== "surprise" && row.offers.length < LIMITS.offersPerOption && (
         <Button
           ref={shops.adder}
           look="quiet"
           className="mt-2 -ml-2"
           onClick={() => onChange({ offers: [...row.offers, emptyOffer()] })}
         >
-          {m.add_shop()}
+          {kind === "experience" ? m.add_website() : m.add_shop()}
         </Button>
       )}
     </div>
@@ -157,6 +167,7 @@ function OptionFields({ row, label, hint, currency, errors, onChange }: OptionFi
 const columns = "grid gap-4 sm:grid-cols-[1fr_9rem]";
 
 type OfferFieldsProps = {
+  kind: Kind;
   row: OfferRow;
   number: number;
   currency: Currency;
@@ -165,11 +176,17 @@ type OfferFieldsProps = {
   onRemove: () => void;
 };
 
-function OfferFields({ row, number, currency, errors, onChange, onRemove }: OfferFieldsProps) {
+function OfferFields(props: OfferFieldsProps) {
+  const { kind, row, number, currency, errors, onChange, onRemove } = props;
+  const isWebsite = kind === "experience";
   return (
     <div className="mt-4 border-l-2 border-line pl-4">
       <div className={columns}>
-        <Field label={m.shop_link({ number })} hint={m.shop_link_hint()} error={errors?.url}>
+        <Field
+          label={isWebsite ? m.website_link({ number }) : m.shop_link({ number })}
+          hint={isWebsite ? m.website_link_hint() : m.shop_link_hint()}
+          error={errors?.url}
+        >
           {(control) => (
             <input
               {...control}
@@ -191,7 +208,7 @@ function OfferFields({ row, number, currency, errors, onChange, onRemove }: Offe
         />
       </div>
       <Button look="quiet" className="-ml-2" onClick={onRemove}>
-        {m.remove_shop({ number })}
+        {isWebsite ? m.remove_website({ number }) : m.remove_shop({ number })}
       </Button>
     </div>
   );

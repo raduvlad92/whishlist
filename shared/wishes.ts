@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type Kind, TERM_NAMES, TERMS } from "./kinds.ts";
 import { CURRENCIES } from "./money.ts";
 import { parseShopLink } from "./shopLink.ts";
 import { uniqueTags } from "./tags.ts";
@@ -16,6 +17,8 @@ export const LIMITS = {
   optionsPerWish: 10,
   offersPerOption: 5,
   linksPerList: 10,
+  /** Of each thing that matters about an idea, see shared/kinds.ts. */
+  termLength: 500,
   tagsPerWish: 10,
   tagLength: 30,
   /** Of all people together, including what was bought or dismissed. */
@@ -83,15 +86,49 @@ const wishFields = {
   tags,
 };
 
+/** Each at most once, and in the usual order, so that equal ideas are also stored alike. */
+const termsOf = (kind: Kind) =>
+  z
+    .array(z.strictObject({ name: z.enum(TERM_NAMES), text: line(LIMITS.termLength) }))
+    .refine((terms) => {
+      const names = terms.map(({ name }) => name);
+      return names.join() === TERMS[kind].filter((name) => names.includes(name)).join();
+    });
+
+/** The only option of an idea whose title and terms already say everything. */
+const unnamed = optionInput.extend({ label: z.literal("") });
+
 export const wishInput = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("exact"),
     ...wishFields,
+    terms: termsOf("exact"),
     options: z.array(optionInput).length(1),
+  }),
+  z.strictObject({
+    kind: z.literal("similar"),
+    ...wishFields,
+    // Without them, nobody could tell what is similar enough.
+    terms: termsOf("similar").min(1),
+    options: z.array(unnamed).length(1),
+  }),
+  z.strictObject({
+    kind: z.literal("surprise"),
+    ...wishFields,
+    terms: termsOf("surprise"),
+    // A shop would say what to get, and that is up to the guest.
+    options: z.array(unnamed.extend({ offers: z.array(offerInput).length(0) })).length(1),
+  }),
+  z.strictObject({
+    kind: z.literal("experience"),
+    ...wishFields,
+    terms: termsOf("experience"),
+    options: z.array(unnamed).length(1),
   }),
   z.strictObject({
     kind: z.literal("any_one"),
     ...wishFields,
+    terms: termsOf("any_one"),
     options: z
       .array(optionInput.extend({ label: line(120) }))
       .min(2)

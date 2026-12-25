@@ -5,6 +5,7 @@ import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Options, PriceSource } from "../ui/Options.tsx";
 import { Message, Page } from "../ui/Page.tsx";
+import { Terms } from "../ui/Terms.tsx";
 import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
 import { useList } from "./useList.ts";
@@ -92,7 +93,8 @@ export function App({ publicId }: { publicId: string }) {
                 />
               ) : (
                 <Card title={wish.title} note={wish.note} mostWanted={wish.mostWanted}>
-                  <Options options={wish.options} />
+                  <Terms {...wish} />
+                  <Options kind={wish.kind} options={wish.options} />
                 </Card>
               )
             }

@@ -1,6 +1,13 @@
 import { v } from "convex/values";
 import { isOpen, type ListState } from "../../shared/lists.ts";
-import { firstWishes, LIMITS, type ListInput, listInput, type WishInput } from "../../shared/wishes.ts";
+import {
+  firstWishes,
+  LIMITS,
+  type ListInput,
+  listInput,
+  type WishInput,
+  wishInput,
+} from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { announceEdit } from "../lib/shares.ts";
@@ -95,6 +102,7 @@ async function describeWish(ctx: QueryCtx, wish: Doc<"wishes">) {
     title: wish.title,
     note: wish.note,
     mostWanted: wish.mostWanted,
+    terms: wish.terms,
     tags: wish.tags,
     revision: wish.revision,
     addedAt: wish._creationTime,
@@ -162,7 +170,7 @@ export const create = mutation({
     if (saved) return saved._id;
     const wishes = check(firstWishes, input.wishes).map((title): WishInput => {
       const options = [{ id: null, label: "", price: null, offers: [] }];
-      return { kind: "exact", title, note: null, mostWanted: false, tags: [], options };
+      return { kind: "exact", title, note: null, mostWanted: false, terms: [], tags: [], options };
     });
     return insertList(ctx, account, draftKey, check(listInput, input.list), wishes);
   },
@@ -203,14 +211,14 @@ export const copy = mutation({
 
 /** What the organiser wrote about an idea, without anything that identifies it. */
 async function contentOf(ctx: QueryCtx, wish: Doc<"wishes">): Promise<WishInput> {
-  const { kind, title, note, mostWanted, tags } = wish;
+  const { kind, title, note, mostWanted, terms, tags } = wish;
   const options = (await optionsOf(ctx, wish._id)).map(({ label, price, offers }) => ({
     id: null,
     label,
     price,
     offers: offers.map((offer) => ({ id: null, url: offer.url, price: offer.price })),
   }));
-  return { kind, title, note, mostWanted, tags, options };
+  return check(wishInput, { kind, title, note, mostWanted, terms, tags, options });
 }
 
 /**

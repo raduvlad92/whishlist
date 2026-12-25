@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { COMMITMENT_ACTIONS, type CommitmentState } from "./commitments.ts";
+import type { PublicKind, Term } from "./kinds.ts";
 import type { Price } from "./money.ts";
 
 /** Request shapes are checked by the Worker and again by Convex. */
@@ -76,6 +77,9 @@ export type Receipt = {
   wishTitle: string;
   optionLabel: string;
   price: Price | null;
+  kind: PublicKind;
+  /** What the guest agreed to. The organiser may have changed the idea since. */
+  terms: Term[];
   state: CommitmentState;
   revision: number;
   /** The organiser closed the list, so this can no longer be changed. */
@@ -84,14 +88,17 @@ export type Receipt = {
   withdrawn: boolean;
 };
 
-export type GuestWish = {
+type WishView = {
   id: string;
-  view: string;
+  kind: PublicKind;
   title: string;
   note: string | null;
   mostWanted: boolean;
+  terms: Term[];
   options: OptionView[];
-} & ({ status: "available" | "covered" } | { status: "mine"; receipt: Receipt });
+};
+
+export type GuestWish = WishView & { view: string } & ({ status: "available" | "covered" } | { status: "mine"; receipt: Receipt });
 
 export type GuestView = {
   role: "guest";
@@ -103,13 +110,7 @@ export type GuestView = {
   unlistedGifts: Receipt[];
 };
 
-export type RecipientWish = {
-  id: string;
-  title: string;
-  note: string | null;
-  mostWanted: boolean;
-  options: OptionView[];
-};
+export type RecipientWish = WishView;
 
 export type RecipientView = {
   role: "recipient";

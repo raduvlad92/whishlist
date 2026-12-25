@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import type { GuestWish, ListView, OptionView, RecipientWish } from "../../shared/contracts.ts";
+import { publicKind } from "../../shared/kinds.ts";
 import { LIMITS } from "../../shared/wishes.ts";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
@@ -42,8 +43,8 @@ async function marker(ctx: QueryCtx, share: Doc<"shares">): Promise<string> {
 }
 
 /** The only parts of a wish that leave through a link. */
-const published = ({ _id, title, note, mostWanted }: Doc<"wishes">) => {
-  return { id: _id, title, note, mostWanted };
+const published = ({ _id, kind, title, note, mostWanted, terms }: Doc<"wishes">) => {
+  return { id: _id, kind: publicKind(kind), title, note, mostWanted, terms };
 };
 
 function forRecipient({ wish, options }: VisibleWish): RecipientWish {

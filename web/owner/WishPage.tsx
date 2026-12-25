@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
+import { type Kind, TERMS } from "../../shared/kinds.ts";
 import { m } from "../paraglide/messages.js";
 import { Field } from "../ui/Field.tsx";
 import { Choice, CurrencyField, FormFooter } from "./FormParts.tsx";
@@ -10,6 +11,7 @@ import { OptionEditor } from "./OptionEditor.tsx";
 import type { Copied } from "./privateIdea.ts";
 import { Loading, Screen } from "./Screen.tsx";
 import { TagsField } from "./TagsField.tsx";
+import { TermField } from "./TermField.tsx";
 import { useForm } from "./useForm.ts";
 import { forgetView } from "./views.ts";
 import { fieldsFrom, fieldsOf, readFields, type WishFields, withKind } from "./wishForm.ts";
@@ -83,6 +85,15 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
           locked={locked}
           onChange={(kind) => setFields(withKind(fields, kind))}
         />
+        {TERMS[fields.kind].map((name) => (
+          <TermField
+            key={name}
+            name={name}
+            value={fields.terms[name]}
+            error={name === "must" && showErrors ? errors.must : undefined}
+            onChange={(text) => change({ terms: { ...fields.terms, [name]: text } })}
+          />
+        ))}
         <OptionEditor fields={fields} errors={showErrors ? errors : null} onChange={change} />
         {locked && <p className="text-sm text-muted">{m.new_stay_private()}</p>}
         <CurrencyField value={fields.currency} onChange={(currency) => change({ currency })} />
@@ -120,12 +131,13 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
   );
 }
 
-type Kind = WishFields["kind"];
-
 function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind) => void }) {
   const kinds = [
     { kind: "exact", name: m.exact(), hint: m.exact_hint() },
     { kind: "any_one", name: m.any_one(), hint: m.any_one_hint() },
+    { kind: "similar", name: m.similar(), hint: m.similar_hint() },
+    { kind: "surprise", name: m.surprise(), hint: m.surprise_hint() },
+    { kind: "experience", name: m.experience(), hint: m.experience_hint() },
   ] as const;
   return (
     <fieldset disabled={props.locked}>

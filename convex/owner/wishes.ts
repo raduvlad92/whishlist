@@ -3,7 +3,7 @@ import { moveBefore } from "../../shared/order.ts";
 import { LIMITS, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
-import { offer, price } from "../lib/validators.ts";
+import { kind, offer, price, terms } from "../lib/validators.ts";
 import {
   announceMove,
   insertWish,
@@ -17,10 +17,11 @@ import { requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
 
 const wishFields = v.object({
-  kind: v.union(v.literal("exact"), v.literal("any_one")),
+  kind,
   title: v.string(),
   note: v.union(v.string(), v.null()),
   mostWanted: v.boolean(),
+  terms,
   tags: v.array(v.string()),
   options: v.array(
     v.object({

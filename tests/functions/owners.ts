@@ -15,7 +15,8 @@ export const plain = { id: null, label: "", price: null, offers: [] };
 /** An idea that is only a title. */
 export const simpleWish = (title: string) => {
   const kind = "exact" as const;
-  return { kind, title, note: null, mostWanted: false, tags: [], options: [plain] };
+  const extras = { note: null, mostWanted: false, terms: [], tags: [] };
+  return { kind, title, ...extras, options: [plain] };
 };
 export const party: ListFields = {
   title: "Party",
@@ -26,8 +27,8 @@ export const party: ListFields = {
 
 /** The part of an idea that its form saves. */
 export function editable(wish: Omit<OwnWish, "id" | "revision">) {
-  const { kind, title, note, mostWanted, tags, options } = wish;
-  return { kind, title, note, mostWanted, tags, options };
+  const { kind, title, note, mostWanted, terms, tags, options } = wish;
+  return { kind, title, note, mostWanted, terms, tags, options };
 }
 
 /** Leo's list, its organiser, and a second organiser who has nothing to do with it. */

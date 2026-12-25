@@ -53,6 +53,7 @@ test("a copy has room for nothing but what guests may know", () => {
     title: "Ring",
     note: null,
     mostWanted: false,
+    terms: [],
     tags: [],
     options: [
       {

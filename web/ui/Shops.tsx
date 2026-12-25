@@ -1,5 +1,6 @@
 import type { ComponentProps, MouseEvent } from "react";
 import type { OfferView } from "../../shared/contracts.ts";
+import type { Kind } from "../../shared/kinds.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
@@ -18,13 +19,15 @@ export function ShopLink({ children, ...props }: ComponentProps<"a">) {
 
 type Props = {
   offers: OfferView[];
+  /** Experiences have websites rather than shops. */
+  kind?: Kind;
   className?: string;
   /** Called before the shop opens, and may prevent it. */
   onVisit?: ((offer: OfferView, event: MouseEvent) => void) | undefined;
 };
 
 /** Where an option is sold. Each link says which shop it leads to before anyone presses it. */
-export function Shops({ offers, className = "", onVisit }: Props) {
+export function Shops({ offers, kind, className = "", onVisit }: Props) {
   if (offers.length === 0) return null;
   return (
     <ul className={`flex flex-wrap gap-x-4 ${className}`}>
@@ -35,7 +38,9 @@ export function Shops({ offers, className = "", onVisit }: Props) {
             className={buttonStyle("quiet", "-ml-2 wrap-anywhere")}
             onClick={(event) => onVisit?.(offer, event)}
           >
-            {m.view_shop({ shop: shopHost(offer.url) })}
+            {kind === "experience"
+              ? m.view_website({ website: shopHost(offer.url) })
+              : m.view_shop({ shop: shopHost(offer.url) })}
           </ShopLink>
           {offer.price && (
             <span className="text-muted">{formatPrice(offer.price, getLocale())}</span>

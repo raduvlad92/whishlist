@@ -176,6 +176,7 @@ export const add = mutation({
         title: row.title,
         note: null,
         mostWanted: false,
+        terms: [],
         tags: [],
         options: [asOption(row, "")],
       });
@@ -220,12 +221,16 @@ export const join = mutation({
     const other = prices.find((known) => known && known.currency !== row.price?.currency);
     if (row.price && other) throw refuse("other_currency");
 
+    // The other types are not about one product, so there is nothing to be an alternative to.
+    const isProduct = wish.kind === "exact" || wish.kind === "any_one";
+    if (!args.optionId && !isProduct) throw refuse("invalid");
     const joined = args.optionId
       ? { kind: wish.kind, options: withShop(current, args.optionId, row) }
       : { kind: "any_one", options: withOption(current, wish, row) };
     if (joined.kind !== wish.kind && (await isShared(ctx, wish._id))) throw refuse("kind_locked");
-    const { title, note, mostWanted, tags } = wish;
-    const { options, ...fields } = check(wishInput, { title, note, mostWanted, tags, ...joined });
+    const { title, note, mostWanted, terms, tags } = wish;
+    const edited = { title, note, mostWanted, terms, tags, ...joined };
+    const { options, ...fields } = check(wishInput, edited);
     await ctx.db.patch("wishes", wish._id, { ...fields, revision: wish.revision + 1 });
     await saveOptions(ctx, wish._id, options);
     await ctx.db.patch("batchRows", row._id, { wishId: wish._id, skipped: false });

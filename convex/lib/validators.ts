@@ -9,6 +9,33 @@ export const currency = v.union(
 
 export const price = v.object({ amountMinor: v.number(), currency });
 
+/** See shared/kinds.ts for what these mean. */
+export const kind = v.union(
+  v.literal("exact"),
+  v.literal("any_one"),
+  v.literal("similar"),
+  v.literal("surprise"),
+  v.literal("experience"),
+);
+export const publicKind = v.union(
+  v.literal("exact"),
+  v.literal("similar"),
+  v.literal("surprise"),
+  v.literal("experience"),
+);
+export const terms = v.array(
+  v.object({
+    name: v.union(
+      v.literal("must"),
+      v.literal("likes"),
+      v.literal("avoid"),
+      v.literal("where"),
+      v.literal("when"),
+    ),
+    text: v.string(),
+  }),
+);
+
 /** One shop that sells an option. */
 export const offer = v.object({
   id: v.string(),

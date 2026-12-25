@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import type { ConflictCode, Receipt } from "../../shared/contracts.ts";
+import { publicKind } from "../../shared/kinds.ts";
 import { internalMutation } from "../_generated/server";
 import { announceAvailability } from "../lib/shares.ts";
 import { getSlot } from "../lib/slots.ts";
@@ -83,7 +84,13 @@ export const reserve = internalMutation({
       return conflict(own ? "already_yours" : "already_reserved");
     }
 
-    const snapshot = { wishTitle: wish.title, optionLabel: option.label, price: option.price };
+    const snapshot = {
+      wishTitle: wish.title,
+      optionLabel: option.label,
+      price: option.price,
+      kind: publicKind(wish.kind),
+      terms: wish.terms,
+    };
     const commitmentId = await ctx.db.insert("commitments", {
       wishId,
       optionId,

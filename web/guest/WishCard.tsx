@@ -5,10 +5,13 @@ import { reserve } from "./api.ts";
 import { Button } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
+import { Terms } from "../ui/Terms.tsx";
+import { chooseText } from "../ui/words.ts";
 import { BeforeYouGo } from "./BeforeYouGo.tsx";
 import { announcement, Commitment } from "./Commitment.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
+import { wordsFor } from "./words.ts";
 
 type Props = {
   publicId: string;
@@ -21,6 +24,7 @@ type Props = {
 };
 
 export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, announce }: Props) {
+  const words = wordsFor(wish.kind);
   const [problem, setProblem] = useState<string | null>(null);
   const [answers, setAnswers] = useState(0);
   const returnToTitle = () => setAnswers((count) => count + 1);
@@ -41,7 +45,7 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
         onReceipt(receipt);
         return answered(announcement(receipt));
       }
-      if (result.code === "temporary") return answered(m.uncertain());
+      if (result.code === "temporary") return answered(words.uncertain);
       if (result.code !== "too_many") await onOutdated();
       if (result.code === "already_yours") return answered(m.reserved_title());
       const message = refusal(result.code);
@@ -63,6 +67,7 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
   );
   return (
     <Card title={wish.title} note={wish.note} mostWanted={wish.mostWanted} answers={answers}>
+      <Terms {...wish} />
       {wish.status === "mine" && (
         <Commitment
           receipt={wish.receipt}
@@ -84,7 +89,7 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
       )}
       {problem && wish.status !== "mine" && <p className="mt-2 text-muted">{problem}</p>}
       {uncertain && (
-        <Uncertain message={m.uncertain()}>
+        <Uncertain message={words.uncertain}>
           <Button onClick={() => void retry()}>{m.check_again()}</Button>
         </Uncertain>
       )}
@@ -93,6 +98,7 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
         !uncertain &&
         (leaving ? (
           <BeforeYouGo
+            kind={wish.kind}
             name={nameOf(leaving.option)}
             offer={leaving.offer}
             busy={busy}
@@ -104,14 +110,18 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
           />
         ) : (
           <Options
+            kind={wish.kind}
             options={wish.options}
             action={(option) => (
               <Button
-                aria-label={m.choose_option({ option: nameOf(option) })}
+                aria-label={m.choose_option({
+                  action: chooseText(wish.kind),
+                  option: nameOf(option),
+                })}
                 disabled={busy}
                 onClick={() => choose(option)}
               >
-                {pending?.request.optionId === option.id ? m.choosing() : m.choose()}
+                {pending?.request.optionId === option.id ? m.choosing() : chooseText(wish.kind)}
               </Button>
             )}
             onVisit={(offer, event) => {

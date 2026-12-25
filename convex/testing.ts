@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { wishInput } from "../shared/wishes.ts";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery } from "./_generated/server";
 import { existing, insertShare, newOpaqueValue, setSelected } from "./lib/shares.ts";
@@ -28,6 +29,7 @@ export const seedList = internalMutation({
         title: wishFields.title,
         note: wishFields.note,
         mostWanted: wishFields.mostWanted,
+        terms: wishFields.terms,
         tags: wishFields.tags,
         options: v.array(
           v.object({
@@ -77,7 +79,7 @@ export const seedList = internalMutation({
         ...option,
         offers: offers.map((offer) => ({ id: null, ...offer })),
       }));
-      const id = await insertWish(ctx, listId, { ...fields, options: input });
+      const id = await insertWish(ctx, listId, wishInput.parse({ ...fields, options: input }));
       seeded.push({ id, rows: await optionsOf(ctx, id) });
     }
     for (const { optionLabels, ...share } of shares) {

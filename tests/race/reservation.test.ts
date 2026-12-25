@@ -87,8 +87,8 @@ test("a gift released while 30 others want it ends up with one holder at most", 
 // no row that another gift's reservation would also update" checks the rule itself.
 test("100 guests who pick different gifts at the same moment all succeed", async () => {
   const [puzzle] = leo.wishes;
-  const options = puzzle!.options.slice(0, 1);
-  const wishes = Array.from({ length: 100 }, (_, i) => ({ ...puzzle!, title: `Puzzle ${i}`, options }));
+  const moon = { ...puzzle!, kind: "exact" as const, options: puzzle!.options.slice(0, 1) };
+  const wishes = Array.from({ length: 100 }, (_, i) => ({ ...moon, title: `Puzzle ${i}` }));
   const { links } = await seedLeo({ wishes });
   const guests = await Promise.all(
     wishes.map((_, i) => openLink(i % 2 ? links.class : links.family)),
