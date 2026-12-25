@@ -25,6 +25,7 @@ export const party: ListFields = {
   profileName: "Leo",
   currency: "EUR",
   occasionDate: null,
+  theme: "calm",
 };
 
 /** The part of an idea that its form saves. */

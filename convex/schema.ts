@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { currency, kind, offer, price, publicKind, terms } from "./lib/validators.ts";
+import { currency, kind, offer, price, publicKind, terms, theme } from "./lib/validators.ts";
 
 export default defineSchema({
   accounts: defineTable({
@@ -21,6 +21,8 @@ export default defineSchema({
     currency,
     /** Such as "2027-03-14". */
     occasionDate: v.union(v.string(), v.null()),
+    /** Missing on lists from before there were themes. They look like DEFAULT_THEME. */
+    theme: v.optional(theme),
     state: v.union(v.literal("draft"), v.literal("active"), v.literal("closed"), v.literal("archived")),
     /** When it was closed, also if it is archived by now. Guests keep their receipts for a while. */
     closedAt: v.union(v.number(), v.null()),

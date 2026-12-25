@@ -7,6 +7,8 @@ export const currency = v.union(
   v.literal("USD"),
 );
 
+export const theme = v.union(v.literal("calm"), v.literal("warm"), v.literal("bright"));
+
 export const price = v.object({ amountMinor: v.number(), currency });
 
 /** See shared/kinds.ts for what these mean. */

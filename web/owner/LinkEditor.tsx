@@ -11,6 +11,7 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
+import { Cover } from "../ui/Cover.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Greeting } from "../ui/Greeting.tsx";
 import { Options, PriceSource } from "../ui/Options.tsx";
@@ -292,8 +293,12 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
 
   return (
     <Screen key="preview" title={m.preview_title()} intro={m.preview_intro()}>
-      <div className="mt-6 rounded-3xl border-2 border-dashed border-muted p-4 sm:p-6">
-        <h2 className="text-3xl font-bold text-balance">{list.title}</h2>
+      <div
+        data-theme={list.theme}
+        className="mt-6 rounded-3xl border-2 border-dashed border-muted bg-canvas p-4 text-ink sm:p-6"
+      >
+        <Cover theme={list.theme} />
+        <h2 className="mt-6 text-3xl font-bold text-balance">{list.title}</h2>
         <Greeting>{fields.greeting.trim()}</Greeting>
         <PriceSource wishes={shown} />
         <div className="mt-6 grid gap-4">

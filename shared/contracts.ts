@@ -2,6 +2,7 @@ import { z } from "zod";
 import { COMMITMENT_ACTIONS, type CommitmentState } from "./commitments.ts";
 import type { PublicKind, Term } from "./kinds.ts";
 import type { Price } from "./money.ts";
+import type { Theme } from "./themes.ts";
 
 /** Request shapes are checked by the Worker and again by Convex. */
 
@@ -104,6 +105,7 @@ export type GuestView = {
   role: "guest";
   marker: string;
   title: string;
+  theme: Theme;
   greeting: string | null;
   wishes: GuestWish[];
   /** This guest's own gifts from the same list that the link no longer shows. */
@@ -116,6 +118,7 @@ export type RecipientView = {
   role: "recipient";
   marker: string;
   title: string;
+  theme: Theme;
   greeting: string | null;
   wishes: RecipientWish[];
 };
