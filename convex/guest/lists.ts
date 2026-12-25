@@ -90,6 +90,7 @@ export const view = internalQuery({
       title: list.title,
       theme: list.theme ?? DEFAULT_THEME,
       greeting: share.greeting,
+      language: share.language ?? null,
     };
     if (share.role === "recipient") {
       return { role: "recipient", ...common, wishes: visible.map(forRecipient) };

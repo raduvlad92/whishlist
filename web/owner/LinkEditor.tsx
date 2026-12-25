@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { publicKind } from "../../shared/kinds.ts";
+import { type Language, LANGUAGES } from "../../shared/languages.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { selectedWishes, type Selection } from "../../shared/selection.ts";
 import { shopHost } from "../../shared/shopLink.ts";
@@ -14,13 +15,14 @@ import { Card } from "../ui/Card.tsx";
 import { Cover } from "../ui/Cover.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Greeting } from "../ui/Greeting.tsx";
+import { languageNames } from "../ui/language.ts";
 import { Options, PriceSource } from "../ui/Options.tsx";
 import { Terms } from "../ui/Terms.tsx";
 import { chooseText, kindText, priceText } from "../ui/words.ts";
 import { endOf, lastDayBefore, today } from "./dates.ts";
 import { Choice } from "./FormParts.tsx";
 import type { OwnShare } from "./LinkPage.tsx";
-import { hasEnded, type Role, worksUntil } from "./Links.tsx";
+import { hasEnded, languageOf, type Role, worksUntil } from "./Links.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
@@ -42,6 +44,7 @@ type Fields = {
   role: Role;
   greeting: string;
   expiresAt: number | null;
+  language: Language | null;
   selection: Selection;
 };
 
@@ -64,7 +67,14 @@ function Editor({ list, share }: { list: OwnList; share: OwnShare | null }) {
       share
         ? { ...share, greeting: share.greeting ?? "" }
         : // Nothing is selected at first. Sharing is always a choice.
-          { label: "", role: "guest", greeting: "", expiresAt: null, selection: [] },
+          {
+            label: "",
+            role: "guest",
+            greeting: "",
+            expiresAt: null,
+            language: null,
+            selection: [],
+          },
   );
   const [search] = useSearchParams();
   const shown = selectedWishes(list.wishes, fields.selection);
@@ -170,6 +180,24 @@ function Choices({
                 onChange({ expiresAt: value ? endOf(value) : null })
               }
             />
+          )}
+        </Field>
+        <Field label={m.link_language()} hint={m.link_language_hint()}>
+          {(control) => (
+            <select
+              {...control}
+              value={fields.language ?? ""}
+              onChange={({ target: { value } }) =>
+                onChange({ language: (value as Language) || null })
+              }
+            >
+              <option value="">{m.link_language_auto()}</option>
+              {LANGUAGES.map((language) => (
+                <option key={language} value={language} lang={language}>
+                  {languageNames[language]}
+                </option>
+              ))}
+            </select>
           )}
         </Field>
         <fieldset aria-describedby={problem && "selection-error"}>
@@ -283,8 +311,9 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
       optionIds: options.map((option) => option.id),
       offerIds: options.flatMap(({ offers }) => offers.map((offer) => offer.id)),
     }));
-    const { label, greeting, expiresAt } = fields;
-    const approval = { label, greeting, expiresAt, listRevision: list.revision, wishes };
+    const { label, greeting, expiresAt, language } = fields;
+    const details = { label, greeting, expiresAt, language };
+    const approval = { ...details, listRevision: list.revision, wishes };
     const shareId = share
       ? (await update({ shareId: share.id, ...approval }), share.id)
       : await publish({ listId: list.id, draftKey, role: fields.role, ...approval });
@@ -320,6 +349,7 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
         </div>
       </div>
       {fields.expiresAt !== null && <p className="mt-4">{worksUntil(fields.expiresAt)}</p>}
+      {fields.language && <p className="mt-4">{languageOf(fields.language)}</p>}
       <form onSubmit={submit}>
         {problem && <Notice>{problem}</Notice>}
         {conflict && <Notice>{m.preview_outdated()}</Notice>}

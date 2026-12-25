@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { currency, kind, offer, price, publicKind, terms, theme } from "./lib/validators.ts";
+import { currency, kind, language, offer, price, publicKind, terms, theme } from "./lib/validators.ts";
 
 export default defineSchema({
   accounts: defineTable({
@@ -122,6 +122,8 @@ export default defineSchema({
     label: v.string(),
     greeting: v.union(v.string(), v.null()),
     expiresAt: v.union(v.number(), v.null()),
+    /** Null for whatever the browser prefers. Missing on links from before there were languages. */
+    language: v.optional(v.union(language, v.null())),
     /** Chosen by the form that created the link, so submitting it twice still makes one link. */
     draftKey: v.string(),
   })

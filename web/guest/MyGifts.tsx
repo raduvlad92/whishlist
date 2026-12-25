@@ -16,10 +16,7 @@ export function MyGifts() {
     const result = await getReceipts();
     setState(result.ok ? { status: "ready", ...result.data } : { status: "failed" });
   }, []);
-  useEffect(() => {
-    document.title = m.my_gifts();
-    void load();
-  }, [load]);
+  useEffect(() => void load(), [load]);
 
   const replace = (changed: Receipt) =>
     setState((current) =>
@@ -32,7 +29,7 @@ export function MyGifts() {
     );
 
   return (
-    <Page announcement={announcement}>
+    <Page title={m.my_gifts()} announcement={announcement}>
       {state.status === "loading" && <p className="text-muted">{m.loading_gifts()}</p>}
       {state.status === "failed" && (
         <Message title={m.failed_gifts_title()} body={m.failed_body()}>

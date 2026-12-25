@@ -4,6 +4,7 @@ import { parseShopLink } from "../../shared/shopLink.ts";
 import { readTags } from "../../shared/tags.ts";
 import { LIMITS, type WishInput, wishInput } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
+import { getLocale } from "../paraglide/runtime.js";
 import type { OwnWish } from "./ListPage.tsx";
 import type { Copied } from "./privateIdea.ts";
 
@@ -38,7 +39,7 @@ export const emptyOption = (): OptionRow => ({ ...emptyRow(), label: "", offers:
 const savedRow = ({ id, price }: { id: string; price: Price | null }): Row => ({
   key: id,
   id,
-  amount: price ? amountText(price) : "",
+  amount: price ? amountText(price, getLocale()) : "",
 });
 
 export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFields {
@@ -83,7 +84,7 @@ export function fieldsFrom({ title, details, url, price }: Copied, listCurrency:
   const option = {
     ...emptyOption(),
     label: details,
-    amount: price ? amountText(price) : "",
+    amount: price ? amountText(price, getLocale()) : "",
     offers: url ? [{ ...emptyOffer(), url }] : [],
   };
   return { ...fieldsOf(null, price?.currency ?? listCurrency), title, options: [option] };

@@ -23,7 +23,7 @@ export function App({ publicId }: { publicId: string }) {
   useLayoutEffect(() => void (document.documentElement.dataset.theme = theme), [theme]);
 
   return (
-    <Page announcement={announcement}>
+    <Page title={m.share_title()} announcement={announcement}>
       {state.status === "loading" && <p className="text-muted">{m.loading()}</p>}
       {state.status === "unavailable" && (
         <Message title={m.unavailable_title()} body={m.unavailable_body()}>

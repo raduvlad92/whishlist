@@ -4,6 +4,7 @@ import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
+import { LanguagePicker } from "../ui/LanguagePicker.tsx";
 import { SignInForm, useSignOut } from "./auth.tsx";
 import { forgetBrowser, recogniseBrowser } from "./browser.ts";
 import { Archive } from "./Archive.tsx";
@@ -58,6 +59,11 @@ export function App() {
           element={<Screen title={m.not_found_title()} intro={m.not_found_body()} />}
         />
       </Routes>
+      <footer className="mx-auto max-w-2xl px-4 pb-8">
+        <div className="-ml-2">
+          <LanguagePicker />
+        </div>
+      </footer>
     </>
   );
 }

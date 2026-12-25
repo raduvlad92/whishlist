@@ -176,7 +176,7 @@ function EditForm({ row, list, onDone }: FormProps) {
   const edit = useMutation(api.owner.imports.edit);
   const [title, setTitle] = useState(row.title);
   const [url, setUrl] = useState(row.url);
-  const [amount, setAmount] = useState(row.price ? amountText(row.price) : "");
+  const [amount, setAmount] = useState(row.price ? amountText(row.price, getLocale()) : "");
   const currency = row.price?.currency ?? list.currency;
   const amountMinor = parseAmount(amount);
   const errors = {

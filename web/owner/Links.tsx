@@ -1,9 +1,11 @@
 import type { FunctionReturnType } from "convex/server";
 import { Link } from "react-router";
 import type { api } from "../../convex/_generated/api.js";
+import type { Language } from "../../shared/languages.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { buttonStyle } from "../ui/Button.tsx";
+import { languageNames } from "../ui/language.ts";
 import { formatDate, lastDayBefore } from "./dates.ts";
 import type { OwnList } from "./ListPage.tsx";
 
@@ -19,6 +21,9 @@ export const hasEnded = ({ expiresAt }: Expiring) => expiresAt !== null && expir
 const lastDay = (expiresAt: number) => ({ date: formatDate(lastDayBefore(expiresAt), getLocale()) });
 export const worksUntil = (expiresAt: number) => m.link_works_until(lastDay(expiresAt));
 export const endedOn = (expiresAt: number) => m.link_ended(lastDay(expiresAt));
+
+export const languageOf = (language: Language) =>
+  m.link_language_is({ language: languageNames[language] });
 
 type Props = { list: OwnList; links: FunctionReturnType<typeof api.owner.shares.forList> };
 
