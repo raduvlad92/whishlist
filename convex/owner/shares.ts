@@ -70,7 +70,8 @@ export const forList = query({
   handler: async (ctx, { listId }) => {
     const list = await findOwnList(ctx, listId);
     if (!list) return [];
-    const shares = await activeShares(ctx, list._id);
+    // The newest first, because a phone only has room for some of them beside the ideas.
+    const shares = (await activeShares(ctx, list._id)).reverse();
     return Promise.all(
       shares.map(async (share) => {
         // How much of each idea it shows. An option that was added later is not part of it yet.

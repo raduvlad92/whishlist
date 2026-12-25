@@ -5,13 +5,17 @@ import { internal } from "../../convex/_generated/api.js";
 import { runMutation } from "../backend.ts";
 import {
   addressOn,
+  backToLeosList,
   button,
   createLink,
   expectAccessible,
   heading,
   openAddress,
   openLeosList,
+  openPreview,
   returnToTab,
+  saveLink,
+  submitChoices,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -50,16 +54,18 @@ test("a link can have a greeting and a last day", async ({ page, browser }) => {
   await link(page, "Create a link").click();
   await page.getByLabel("Name of the link").fill("Neighbours");
   await page.getByLabel("Greeting (optional)").fill("Thank you all!\nLeo loves space.");
+  await button(page, "Last day and language").click();
   await page.getByLabel("Last day (optional)").fill("2020-01-01");
   await page.getByRole("checkbox", { name: "Moon" }).check();
-  await button(page, "Preview").click();
+  await submitChoices(page);
   await expect(page.getByLabel("Last day (optional)")).toBeFocused();
   await expect(page.getByText("Choose today or a later day.")).toBeVisible();
   await expectAccessible(page);
 
   await page.getByLabel("Last day (optional)").fill("2099-03-14");
-  await button(page, "Preview").click();
-  await expect(page.getByText("Leo loves space.")).toBeVisible();
+  await openPreview(page);
+  // Beside the preview, the same words are still in the form.
+  await expect(page.getByText("Leo loves space.").last()).toBeVisible();
   await expect(page.getByText("Works until the end of March 14, 2099.")).toBeVisible();
   await expectAccessible(page);
   await button(page, "Create a link").click();
@@ -74,8 +80,7 @@ test("a link can have a greeting and a last day", async ({ page, browser }) => {
   await link(page, "Change this link").click();
   await expect(page.getByLabel("Last day (optional)")).toHaveValue("2099-03-14");
   await page.getByLabel("Greeting (optional)").fill("See you on Sunday.");
-  await button(page, "Preview").click();
-  await button(page, "Save").click();
+  await saveLink(page);
   await expect(heading(page, "Neighbours")).toBeVisible();
   await expect(page.getByText("See you on Sunday.")).toBeVisible();
   await returnToTab(guest);
@@ -99,17 +104,16 @@ test("a link that has ended can be opened again with a later day", async ({ page
   await expect(page.getByLabel("Link", { exact: true })).toHaveCount(0);
   await expect(button(page, "Replace this link")).toHaveCount(0);
   await expectAccessible(page);
-  await link(page, "Back to the list").click();
+  await backToLeosList(page);
   await expect(ended).toBeVisible();
   await expectAccessible(page);
   await link(page, "Neighbours").click();
 
   await link(page, "Change this link").click();
-  await button(page, "Preview").click();
+  await submitChoices(page, "Save");
   await expect(page.getByText("Choose today or a later day.")).toBeVisible();
   await page.getByLabel("Last day (optional)").fill("");
-  await button(page, "Preview").click();
-  await button(page, "Save").click();
+  await saveLink(page);
   expect(await addressOn(page)).toBe(address);
   await guest.reload();
   await expect(heading(guest, "One space puzzle")).toBeVisible();
@@ -133,7 +137,7 @@ test("the QR code leads to the link, on screen and as a picture", async ({ page 
   // The picture shows the old link, so it must not stay on the screen.
   await button(page, "Replace this link").click();
   await button(page, "Yes, replace it").click();
-  await expect(page.getByRole("status")).toContainText("The old link no longer works.");
+  await expect(page.getByText("The old link no longer works.")).toBeVisible();
   await expect(code).toHaveCount(0);
   const fresh = await addressOn(page);
   expect(fresh).not.toBe(address);
@@ -156,11 +160,11 @@ test("phones offer their own menu for sharing", async ({ page }) => {
   await openLeosList(page);
   const url = await createLink(page, "Neighbours", ["Moon"]);
   const share = button(page, "Share");
-  const status = page.getByRole("status");
+  const status = page.getByRole("status").last();
   await share.click();
   // Not even the name of the list, because the message shows it to people without the link.
   const shared = () => page.evaluate(() => (globalThis as unknown as { shared: object[] }).shared);
-  expect(await shared()).toEqual([{ title: "A wishlist for you", url }]);
+  expect(await shared()).toEqual([{ title: "A list of gift ideas", url }]);
   await expectAccessible(page);
 
   // Closing the menu again is not a mistake.

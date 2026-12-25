@@ -300,12 +300,13 @@ function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind)
         {kinds.map(({ kind, name }) => (
           <label
             key={kind}
-            className="flex min-h-11 cursor-pointer items-center rounded-md border-2 border-edge bg-surface px-3.5 font-bold hover:border-accent has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-not-allowed has-[:disabled:not(:checked)]:hidden"
+            className="relative flex min-h-11 cursor-pointer items-center rounded-md border-2 border-edge bg-surface px-3.5 font-bold hover:border-accent has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-not-allowed has-[:disabled:not(:checked)]:hidden"
           >
             <input
               type="radio"
               name="kind"
-              className="sr-only"
+              // As large as its label, so that screen readers on phones can find and outline it.
+              className="absolute inset-0 cursor-[inherit] opacity-0"
               checked={props.value === kind}
               onChange={() => props.onChange(kind)}
             />

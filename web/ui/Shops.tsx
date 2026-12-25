@@ -16,10 +16,11 @@ export function ShopLink({ children, ...props }: ComponentProps<"a">) {
   return (
     <a target="_blank" rel="noopener noreferrer" {...props}>
       <span>
-        {children}
+        {/* The arrow stands in room that belongs to the last word, so it never starts a line. */}
+        <span className="pr-5">{children}</span>
+        <Icon name="out" className="mb-0.5 -ml-4 inline size-4" />
         <span className="sr-only"> {m.new_tab()}</span>
       </span>
-      <Icon name="out" className="size-4" />
     </a>
   );
 }
@@ -44,7 +45,7 @@ export function Shops({ offers, kind, className = "", onVisit }: Props) {
             href={offer.url}
             // Longer than what is visible, because a bare address says little out of context.
             aria-label={`${nameOf(offer, kind)} ${m.new_tab()}`}
-            className={buttonStyle("quiet", `-ml-2 gap-1 text-left wrap-anywhere ${LEAVING}`)}
+            className={buttonStyle("quiet", `-ml-2 text-left wrap-break-word ${LEAVING}`)}
             onClick={(event) => onVisit?.(offer, event)}
           >
             {shopHost(offer.url)}

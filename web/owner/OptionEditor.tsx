@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { flushSync } from "react-dom";
 import type { Kind } from "../../shared/kinds.ts";
 import type { Currency } from "../../shared/money.ts";
@@ -30,7 +30,7 @@ type Props = {
 export function OptionEditor({ fields, errors, onChange }: Props) {
   const rows = rowsOf(fields);
   const list = useRows(rows, (options) => onChange({ options }));
-  const editor = (row: OptionRow, label: string | null, hint?: string) => (
+  const editor = (row: OptionRow, label: string | null, hint?: string, remove?: ReactNode) => (
     <OptionFields
       kind={fields.kind}
       row={row}
@@ -42,7 +42,9 @@ export function OptionEditor({ fields, errors, onChange }: Props) {
         // All rows, not only the visible ones: the rest stays in case they switch back.
         onChange({ options: withChange(fields.options, row.key, changed) })
       }
-    />
+    >
+      {remove}
+    </OptionFields>
   );
 
   if (fields.kind === "exact") return editor(rows[0]!, m.details(), m.details_hint());
@@ -58,15 +60,15 @@ export function OptionEditor({ fields, errors, onChange }: Props) {
             aria-label={name}
             className="rounded-md bg-surface p-4 shadow-sheet"
           >
-            {editor(row, name)}
-            {rows.length > 2 && (
-              <Button
-                look="plain"
-                className="mt-2 -ml-2"
-                onClick={() => list.remove(row.key)}
-              >
-                {m.remove_option({ number: index + 1 })}
-              </Button>
+            {editor(
+              row,
+              name,
+              undefined,
+              rows.length > 2 && (
+                <Button look="plain" onClick={() => list.remove(row.key)}>
+                  {m.remove_option({ number: index + 1 })}
+                </Button>
+              ),
             )}
           </div>
         );
@@ -110,6 +112,8 @@ type OptionFieldsProps = {
   currency: Currency;
   errors: OptionErrors | undefined;
   onChange: (changed: Partial<OptionRow>) => void;
+  /** For taking the option away. */
+  children: ReactNode;
 };
 
 function OptionFields(props: OptionFieldsProps) {
@@ -152,17 +156,19 @@ function OptionFields(props: OptionFieldsProps) {
           onRemove={() => shops.remove(offer.key)}
         />
       ))}
-      {kind !== "surprise" && row.offers.length < LIMITS.offersPerOption && (
-        <Button
-          ref={shops.adder}
-          look="quiet"
-          className="mt-2 -ml-2"
-          onClick={() => onChange({ offers: [...row.offers, emptyOffer()] })}
-        >
-          <Icon name="plus" className="size-4" />
-          {kind === "experience" ? m.add_website() : m.add_shop()}
-        </Button>
-      )}
+      <div className="-mx-2 mt-2 -mb-1 flex flex-wrap justify-between empty:hidden">
+        {kind !== "surprise" && row.offers.length < LIMITS.offersPerOption && (
+          <Button
+            ref={shops.adder}
+            look="quiet"
+            onClick={() => onChange({ offers: [...row.offers, emptyOffer()] })}
+          >
+            <Icon name="plus" className="size-4" />
+            {kind === "experience" ? m.add_website() : m.add_shop()}
+          </Button>
+        )}
+        {props.children}
+      </div>
     </div>
   );
 }
@@ -182,12 +188,14 @@ type OfferFieldsProps = {
 function OfferFields(props: OfferFieldsProps) {
   const { kind, row, number, currency, errors, onChange, onRemove } = props;
   const isWebsite = kind === "experience";
+  // Whoever has saved one already knows how it works.
+  const isNew = row.id === null;
   return (
     <div className="mt-4 border-l-4 border-line pl-4">
       <div className={columns}>
         <Field
           label={isWebsite ? m.website_link({ number }) : m.shop_link({ number })}
-          hint={isWebsite ? m.website_link_hint() : m.shop_link_hint()}
+          hint={isNew ? (isWebsite ? m.website_link_hint() : m.shop_link_hint()) : undefined}
           error={errors?.url}
         >
           {(control) => (
@@ -204,7 +212,7 @@ function OfferFields(props: OfferFieldsProps) {
         </Field>
         <AmountField
           label={m.shop_price({ currency })}
-          hint={m.shop_price_hint()}
+          hint={isNew ? m.shop_price_hint() : undefined}
           error={errors?.amount}
           value={row.amount}
           onChange={(amount) => onChange({ amount })}

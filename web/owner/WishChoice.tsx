@@ -1,7 +1,7 @@
 import type { Selection } from "../../shared/selection.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
-import { amountOf, kindText, priceText } from "../ui/words.ts";
+import { amountOf, kindText, priceSummary } from "../ui/words.ts";
 import { Choice } from "./FormParts.tsx";
 import type { OwnWish } from "./ListPage.tsx";
 
@@ -22,9 +22,9 @@ type Props = {
 export function WishChoice({ wish, selection, invalid, onSelect }: Props) {
   const isAlone = wish.options.length === 1;
   const boxes = wish.options.map((option) => {
-    const { id, label, price, offers } = option;
+    const { id, label, offers } = option;
     const isSelected = selection.includes(id);
-    const amount = price && priceText(wish.kind, price);
+    const amount = priceSummary(wish.kind, [option]);
     const details = [kindText(wish.kind), label, amount].filter(Boolean).join(" · ");
     return (
       <div key={id}>

@@ -7,7 +7,9 @@ import {
   button,
   expectAccessible,
   heading,
+  ideaRow,
   openLeosList,
+  saveLink,
   shop,
   signIn,
   someone,
@@ -33,7 +35,10 @@ async function save(owner: string, ideas: (Partial<Idea> & { profileName: string
   }
 }
 
-const SIX = [
+const NINE = [
+  { profileName: "Mia", title: "Wooden train" },
+  { profileName: "Mia", title: "Blue scarf" },
+  { profileName: "Mia", title: "Puppet theatre" },
   { profileName: "Anna", title: "Silver ring", tags: ["Anniversary"] },
   { profileName: "Anna", note: "A weekend by the sea" },
   { profileName: "Grandpa Ion", url: "https://tools.example.com/garden-shears" },
@@ -75,7 +80,8 @@ test("an idea for someone without an account can be saved, bought and deleted", 
   await expectAccessible(page);
   await button(page, "Save").click();
   const ring = card(page, "Silver ring");
-  await expect(ring).toContainText("Size 54 · €80.50");
+  await expect(ring).toContainText("Size 54");
+  await expect(ring).toContainText("€80.50");
   await expect(ring).toContainText("For Anna · May 2, 2027");
   await expect(shop(ring, "jeweller.example.com")).toHaveAttribute(
     "href",
@@ -128,10 +134,10 @@ test("someone new can be added next to the people already known", async ({ page 
 
 test("private ideas are found by person, by tag and by what is in them", async ({ page }) => {
   const { owner } = await seedLeo();
-  await save(owner, SIX);
+  await save(owner, NINE);
   await page.goto("/private");
   await signIn(page, owner);
-  await expect(names(page)).toHaveCount(6);
+  await expect(names(page)).toHaveCount(9);
   await button(page, "Mark as bought: Telescope").click();
   await expect(names(page).last()).toHaveText("Telescope");
 
@@ -142,13 +148,13 @@ test("private ideas are found by person, by tag and by what is in them", async (
   await search.fill("leo");
   await expect(names(page)).toHaveText(["Rain boots", "Whale book", "Telescope"]);
   await search.fill("");
-  await page.getByText("Sort and filter").click();
+  await button(page, "Sort and filter").click();
   await page.getByLabel("Tag").selectOption("Rainy days");
   await expect(names(page)).toHaveText(["Whale book"]);
   await button(page, "Show all").click();
   await page.getByLabel("Person").selectOption("Anna");
   await expect(names(page)).toHaveText(["A weekend by the sea", "Silver ring"]);
-  await expect(page.getByText("Showing 2 of 6 ideas.")).toBeVisible();
+  await expect(page.getByText("Showing 2 of 9 ideas.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bought" })).toHaveCount(0);
   await expectAccessible(page);
 
@@ -159,10 +165,10 @@ test("private ideas are found by person, by tag and by what is in them", async (
   // Whoever signs in next in this tab starts without any trace of this.
   await button(page, "Sign out").click();
   const next = someone();
-  await save(next, SIX);
+  await save(next, NINE);
   await signIn(page, next);
   await expect(page).toHaveURL("/private");
-  await expect(names(page)).toHaveCount(6);
+  await expect(names(page)).toHaveCount(9);
   await expect(page.getByText("Showing")).toHaveCount(0);
 });
 
@@ -198,20 +204,20 @@ test("a copy on a list never carries anything private", async ({ page, browser }
   await expect(page.getByLabel("Details")).toHaveValue("Size 54");
   await expect(page.getByLabel("Price in EUR")).toHaveValue("");
   await expect(page.getByLabel("Note for guests")).toHaveValue("");
-  await expect(page.getByLabel("Tags")).toHaveValue("");
+  // This would be open if there were any tags.
+  await button(page, "Tags and currency").click();
+  await expect(page.getByLabel("Tags (optional)")).toHaveValue("");
   await expect(page.getByLabel("Shop link 1")).toHaveCount(0);
   await expectAccessible(page);
   await page.getByLabel("Note for guests").fill("Any silver ring is fine");
   await button(page, "Save").click();
-  await expect(card(page, "Silver ring")).toContainText("Any silver ring is fine");
+  await expect(ideaRow(page, "Silver ring")).toContainText("Only you see this");
 
   // A link shows it only once the organiser selects it there.
   await link(page, "Family").click();
   await link(page, "Change this link").click();
   await page.getByRole("checkbox", { name: "Silver ring" }).check();
-  await button(page, "Preview").click();
-  await expect(heading(page, "This is what they will see")).toBeFocused();
-  await button(page, "Save").click();
+  await saveLink(page);
   await expect(heading(page, "Family")).toBeVisible();
 
   const guest = await (await browser.newContext()).newPage();
@@ -221,6 +227,7 @@ test("a copy on a list never carries anything private", async ({ page, browser }
   });
   await guest.goto(addressOf(links.family));
   await expect(heading(guest, "Silver ring")).toBeVisible();
+  await expect(guest.getByText("Any silver ring is fine")).toBeVisible();
   await expect.poll(() => received.join()).toContain("Silver ring");
   const everything = received.join() + (await guest.content());
   // Random IDs may contain any four digits, so numbers are looked for the way they would be sent.

@@ -167,7 +167,7 @@ function Added({ wishes, links }: { wishes: OwnWish[]; links: OwnLink[] }) {
             );
           })}
           {wishes.length === 1 && (
-            <Link to={`wishes/${first.id}`} className={buttonStyle("quiet")}>
+            <Link to={`wishes/${first.id}`} className={buttonStyle("quiet", "first:-ml-2")}>
               {m.idea_added_details()}
             </Link>
           )}

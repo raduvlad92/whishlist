@@ -27,7 +27,7 @@ async function choose(page: Page, name: string) {
 }
 
 for (const name of ["Warm", "Bright"]) {
-  test(`the ${name.toLowerCase()} look reaches guests, and not our own pages`, async ({
+  test(`the ${name.toLowerCase()} look is on every page about the list, and on no other`, async ({
     page,
     browser,
   }) => {
@@ -35,7 +35,12 @@ for (const name of ["Warm", "Bright"]) {
     const own = await background(page);
     await page.getByRole("link", { name: "Edit list details" }).click();
     await expect(look(page, "Calm")).toBeChecked();
-    await page.goBack();
+    // Trying one out shows it right away, and leaving without saving brings the old one back.
+    await look(page, name).check();
+    await expect.poll(() => background(page)).not.toBe(own);
+    await page.getByRole("link", { name: "Cancel" }).click();
+    await expect(heading(page, "Leo's birthday")).toBeVisible();
+    expect(await background(page)).toBe(own);
     await choose(page, name);
     const address = await createLink(page, "Class parents", ["Mars", "Moon"]);
 
@@ -48,13 +53,15 @@ for (const name of ["Warm", "Bright"]) {
     await expect(guest.getByText("Reserved for you", { exact: true })).toBeVisible();
     await expectAccessible(guest);
 
-    // What the organiser checks before sharing looks like what guests get.
-    await page.getByRole("link", { name: "Change this link" }).click();
-    await button(page, "Preview").click();
-    await expect(button(page, "Save")).toBeVisible();
+    // The organiser sees the same, also right after a reload.
+    expect(await background(page)).toBe(chosen);
+    await page.reload();
+    await expect(heading(page, "Class parents")).toBeVisible();
+    await expect.poll(() => background(page)).toBe(chosen);
+    await expectAccessible(page);
+    await page.getByRole("link", { name: "Wishlist" }).click();
+    await expect(heading(page, "My lists")).toBeVisible();
     expect(await background(page)).toBe(own);
-    const preview = page.locator("[data-theme]");
-    await expect(preview).toHaveCSS("background-color", chosen);
     await expectAccessible(page);
   });
 }

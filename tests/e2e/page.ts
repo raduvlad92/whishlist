@@ -64,6 +64,18 @@ export async function openLeosList(page: Page, more: string[] = []) {
   return seeded;
 }
 
+/** The ideas on the page of a list, as its organiser sees them. */
+export const ideaRows = (page: Page) =>
+  page.getByRole("region", { name: "Ideas", exact: true }).getByRole("listitem");
+export const ideaRow = (page: Page, title: string) =>
+  ideaRows(page).filter({ has: page.getByRole("link", { name: title, exact: true }) });
+
+/** Goes from the list to the page of one idea. */
+export async function openIdea(page: Page, title: string) {
+  await ideaRow(page, title).getByRole("link").click();
+  await expect(heading(page, "Edit idea")).toBeVisible();
+}
+
 /** The address on the page of a link, once it has loaded. */
 export async function addressOn(page: Page) {
   const field = page.getByLabel("Link", { exact: true });
@@ -71,13 +83,39 @@ export async function addressOn(page: Page) {
   return field.inputValue();
 }
 
+/** With enough room, the preview of a link is beside the choices. On a phone it is a second step. */
+export const isWide = (page: Page) => page.viewportSize()!.width >= 1024;
+
+/** The button below the choices for a link. */
+export const submitChoices = (page: Page, last: "Create a link" | "Save" = "Create a link") =>
+  button(page, isWide(page) ? last : "Preview").click();
+
+export async function openPreview(page: Page) {
+  if (!isWide(page)) await button(page, "Preview").click();
+  await expect(heading(page, "This is what they will see")).toBeVisible();
+}
+export async function publishLink(page: Page) {
+  await openPreview(page);
+  await button(page, "Create a link").click();
+}
+/** Saves changes to a link that already exists. */
+export async function saveLink(page: Page) {
+  await openPreview(page);
+  await button(page, "Save").click();
+}
+
+/** From the page of a link or an idea to Leo's list, which they belong to. */
+export async function backToLeosList(page: Page) {
+  await page.getByRole("link", { name: "Leo's birthday", exact: true }).click();
+  await expect(heading(page, "Leo's birthday")).toBeVisible();
+}
+
 /** Creates a link to some options of the puzzle on Leo's list, and returns its address. */
 export async function createLink(page: Page, name: string, options: string[]) {
   await page.getByRole("link", { name: "Create a link" }).click();
   await page.getByLabel("Name of the link").fill(name);
   for (const label of options) await page.getByRole("checkbox", { name: label }).check();
-  await button(page, "Preview").click();
-  await button(page, "Create a link").click();
+  await publishLink(page);
   await expect(heading(page, name)).toBeVisible();
   return addressOn(page);
 }

@@ -35,7 +35,12 @@ export function Card({ idea, look = "open", status, answers = 0, children }: Pro
     if (answers > 0) heading.current?.focus();
   }, [answers]);
   const name = (size: string) => (
-    <h3 id={headingId} ref={heading} tabIndex={-1} className={`font-extrabold wrap-anywhere ${size}`}>
+    <h3
+      id={headingId}
+      ref={heading}
+      tabIndex={-1}
+      className={`font-extrabold wrap-anywhere hyphens-auto [hyphenate-limit-chars:12_4_4] ${size}`}
+    >
       {title}
     </h3>
   );
@@ -59,6 +64,7 @@ export function Card({ idea, look = "open", status, answers = 0, children }: Pro
   return (
     <article
       aria-labelledby={headingId}
+      data-mine={isMine || undefined}
       className={`flex h-full flex-col overflow-hidden rounded-md shadow-sheet ${isMine ? "bg-mine" : "bg-surface"}`}
     >
       {isMine && <Wrapping isNew={answers > 0} />}

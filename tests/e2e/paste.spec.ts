@@ -1,14 +1,23 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { button, expectAccessible, heading, openLeosList, shop } from "./page.ts";
+import {
+  button,
+  expectAccessible,
+  heading,
+  ideaRow,
+  ideaRows,
+  openIdea,
+  openLeosList,
+  someone,
+  signIn,
+} from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
   await Promise.all(browser.contexts().map((context) => context.close()));
 });
 
 async function paste(page: Page, text: string) {
-  await page.getByRole("link", { name: "Paste links" }).click();
-  await page.getByLabel("Links or text").fill(text);
-  await button(page, "Check them").click();
+  await page.getByLabel("New idea").fill(text);
+  await button(page, "Add").click();
   await expect(heading(page, "Check what you pasted")).toBeFocused();
 }
 
@@ -17,14 +26,9 @@ const press = (within: Locator, name: string) => within.getByRole("button", { na
 
 test("a mixed paste keeps every row through a reload and adds each idea once", async ({ page }) => {
   await openLeosList(page);
-  await page.getByRole("link", { name: "Paste links" }).click();
-  await expect(heading(page, "Paste shop links")).toBeFocused();
-  await button(page, "Check them").click();
-  await expect(page.getByText("Paste at least one link.")).toBeVisible();
-  await expectAccessible(page);
-
   const many = Array.from({ length: 27 }, (_, i) => `Toy ${i + 1} https://example.com/toy/${i + 1}`);
-  await page.getByLabel("Links or text").fill(
+  await paste(
+    page,
     [
       "Moon lamp https://example.com/lamp?utm_source=chat",
       "Lamp https://example.com/lamp",
@@ -33,10 +37,6 @@ test("a mixed paste keeps every row through a reload and adds each idea once", a
       ...many,
     ].join("\n"),
   );
-  await expect(
-    page.getByText("30 links found. The last one comes after the others."),
-  ).toBeVisible();
-  await button(page, "Check them").click();
   await expect(heading(page, "0 of 30 decided")).toBeVisible();
   await expect(page.getByText("1 more is waiting after these.")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(30);
@@ -58,9 +58,9 @@ test("a mixed paste keeps every row through a reload and adds each idea once", a
   await expect(row(page, "4. A football")).toContainText("Added to the list.");
 
   await page.getByRole("link", { name: "Finish later" }).click();
-  await expect(heading(page, "Moon lamp")).toHaveCount(1);
-  await expect(heading(page, "A football")).toHaveCount(1);
-  await expect(heading(page, "Lamp")).toHaveCount(0);
+  await expect(ideaRow(page, "Moon lamp")).toHaveCount(1);
+  await expect(ideaRow(page, "A football")).toHaveCount(1);
+  await expect(ideaRow(page, "Lamp")).toHaveCount(0);
   await page.getByRole("link", { name: "3 pasted links are waiting for you" }).click();
 
   await press(row(page, "2. Lamp"), "Skip Lamp");
@@ -87,7 +87,7 @@ test("a mixed paste keeps every row through a reload and adds each idea once", a
   await button(page, "Add 1 ready idea").click();
   await page.getByRole("link", { name: "Back to the list" }).click();
   await expect(page.getByText(/waiting for you/)).toHaveCount(0);
-  await expect(heading(page, "Toy 27")).toHaveCount(1);
+  await expect(ideaRow(page, "Toy 27")).toHaveCount(1);
 });
 
 test("a pasted link can become another shop or another option", async ({ page }) => {
@@ -125,7 +125,62 @@ test("a pasted link can become another shop or another option", async ({ page })
   await expect(heading(page, "2 of 3 decided")).toBeVisible();
 
   await page.getByRole("link", { name: "Finish later" }).click();
-  const puzzle = page.getByRole("article", { name: "One space puzzle" });
-  await expect(shop(puzzle, "shop.example.com")).toBeVisible();
-  await expect(puzzle.getByText("Space puzzle saturn")).toBeVisible();
+  await openIdea(page, "One space puzzle");
+  const option = (number: number) => page.getByRole("group", { name: `Option ${number}` });
+  await expect(option(2).getByLabel("Shop link 1")).toHaveValue("https://shop.example.com/mars");
+  await expect(option(4).getByLabel("Option 4", { exact: true })).toHaveValue(
+    "Space puzzle saturn",
+  );
+});
+
+test("ideas can be typed one after the other, or several at once", async ({ page }) => {
+  await openLeosList(page);
+  const field = page.getByLabel("New idea");
+  const added = page.getByRole("region", { name: "Ideas" }).getByRole("status").last();
+  await field.fill("A telescope");
+  await field.press("Enter");
+  await expect(added).toHaveText("“A telescope” is on the list. Not in any link yet.");
+  await expect(ideaRow(page, "A telescope")).toContainText("Only you see this");
+  // Ready for the next one.
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expectAccessible(page);
+
+  await field.fill("A kite");
+  await field.press("Shift+Enter");
+  await field.pressSequentially("A ball");
+  await expect(field).toHaveValue("A kite\nA ball");
+  await field.press("Enter");
+  await expect(added).toContainText("2 ideas are on the list.");
+  await expect(ideaRows(page).getByRole("link")).toHaveText([
+    "One space puzzle",
+    "A telescope",
+    "A kite",
+    "A ball",
+  ]);
+  await expectAccessible(page);
+
+  await field.fill("x".repeat(121));
+  await field.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("at most 120 characters");
+  await expect(field).toHaveValue("x".repeat(121));
+  await expect(ideaRows(page)).toHaveCount(4);
+});
+
+test("a new list can start with names and links together", async ({ page }) => {
+  await page.goto("/lists/new");
+  await signIn(page, someone());
+  await page.getByLabel("Who is it for?").fill("Mia");
+  await page.getByLabel("Name of the list").fill("Mia turns one");
+  await page
+    .getByLabel("First ideas (optional)")
+    .fill("A swing\nTeddy https://example.com/teddy\nhttps://example.com/p/3");
+  await button(page, "Save list").click();
+  // Names become ideas at once. Links say little about what they lead to, so they come first.
+  await expect(heading(page, "0 of 2 decided")).toBeVisible();
+  await button(page, "Add 1 ready idea").click();
+  await page.getByRole("link", { name: "Finish later" }).click();
+  await expect(heading(page, "Mia turns one")).toBeVisible();
+  await expect(ideaRows(page).getByRole("link")).toHaveText(["A swing", "Teddy"]);
+  await expect(page.getByRole("link", { name: "1 pasted link is waiting for you" })).toBeVisible();
 });

@@ -28,11 +28,11 @@ export function Options({ kind, options, action, onVisit }: Props) {
     if (!button && !price && only.offers.length === 0) return null;
     return (
       <div className="mt-auto flex flex-wrap items-end gap-x-4 gap-y-2 pt-3">
-        <div className="min-w-0 flex-1 basis-28">
+        <div className="flex-1 basis-20">
           {price && <PriceTag>{price}</PriceTag>}
           <Shops kind={kind} offers={only.offers} onVisit={onVisit} className="-mb-1" />
         </div>
-        {button}
+        {button && <div className="ml-auto">{button}</div>}
       </div>
     );
   }

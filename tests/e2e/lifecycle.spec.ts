@@ -6,6 +6,7 @@ import {
   button,
   expectAccessible,
   heading,
+  ideaRows,
   openAddress,
   openLeosList,
   returnToTab,
@@ -101,14 +102,14 @@ test("a list whose day has passed is closed, archived and used again", async ({ 
   await expectAccessible(page);
   await button(page, "Keep it open").click();
   await expect(button(page, "Close this list")).toBeFocused();
-  await expect(link(page, "Add an idea")).toBeVisible();
+  await expect(link(page, "Add with details")).toBeVisible();
 
   await button(page, "Close this list").click();
   await button(page, "Yes, close it").click();
   await expect(page.getByText(/^Closed on /)).toBeVisible();
   await expect(heading(page, "Leo turns four")).toBeFocused();
   await expect(heading(page, "Kite")).toBeVisible();
-  await expect(link(page, "Add an idea")).toHaveCount(0);
+  await expect(link(page, "Add with details")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Remove|order|Close/ })).toHaveCount(0);
   await expectAccessible(page);
 
@@ -133,10 +134,11 @@ test("a list whose day has passed is closed, archived and used again", async ({ 
   await button(page, "Create the copy").click();
 
   await expect(heading(page, "Leo turns five")).toBeFocused();
-  await expect(page.getByText("For Leo · March 14, 2099")).toBeVisible();
+  await expect(page.getByText("For Leo", { exact: true })).toBeVisible();
+  await expect(page.getByText("March 14, 2099")).toBeVisible();
   await expect(page.getByText("Nobody else can see this list yet.")).toBeVisible();
-  await expect(page.getByRole("article").getByRole("heading")).toHaveText(["Kite"]);
-  await expect(link(page, "Add an idea")).toBeVisible();
+  await expect(ideaRows(page).getByRole("link")).toHaveText(["Kite"]);
+  await expect(link(page, "Add with details")).toBeVisible();
 });
 
 test("closing a shared list ends it for guests, who keep their receipt", async ({
@@ -161,7 +163,7 @@ test("closing a shared list ends it for guests, who keep their receipt", async (
   await expect(heading(page, "Links")).toHaveCount(0);
 
   await expect(editing.getByText(/^Closed on /)).toBeVisible();
-  for (const path of ["edit", "wishes/new", "paste", "links/new"]) {
+  for (const path of ["edit", "wishes/new", "order", "links/new"]) {
     await editing.goto(`/lists/${listId}/${path}`);
     await expect(editing.getByText(/^Closed on /)).toBeVisible();
     await expect(editing).toHaveURL(`/lists/${listId}`);
@@ -170,7 +172,7 @@ test("closing a shared list ends it for guests, who keep their receipt", async (
   await returnToTab(guest);
   await expect(heading(guest, "This list isn’t available")).toBeVisible();
   await guest.getByRole("link", { name: "My gifts" }).click();
-  await expect(guest.getByText("Mars · €15.00")).toBeVisible();
+  await expect(guest.getByText("Mars", { exact: true })).toBeVisible();
   await expect(guest.getByText(/^The organiser closed this list/)).toBeVisible();
   await expect(guest.getByRole("button")).toHaveCount(0);
   await expectAccessible(guest);

@@ -3,8 +3,11 @@ import {
   button,
   expectAccessible,
   heading,
+  ideaRow,
   openAddress,
+  openIdea,
   openLeosList,
+  openPreview,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -17,7 +20,7 @@ const website = (within: Locator, host: string) =>
   within.getByRole("link", { name: `View website · ${host} (opens in a new tab)` });
 
 async function startIdea(page: Page, title: string, kind: string) {
-  await page.getByRole("link", { name: "Add an idea" }).click();
+  await page.getByRole("link", { name: "Add with details" }).click();
   await field(page, "What is it?").fill(title);
   await page.getByRole("radio", { name: new RegExp(`^${kind}`) }).check();
 }
@@ -26,7 +29,7 @@ test("ideas can leave room for whoever chooses them", async ({ page, browser }) 
   await openLeosList(page);
 
   // It starts as one specific thing, until the organiser notices that others would do as well.
-  await page.getByRole("link", { name: "Add an idea" }).click();
+  await page.getByRole("link", { name: "Add with details" }).click();
   await field(page, "What is it?").fill("A warm jumper");
   await field(page, "Details (optional)").fill("Size 128");
   await page.getByRole("radio", { name: /^Something like this/ }).check();
@@ -38,7 +41,7 @@ test("ideas can leave room for whoever chooses them", async ({ page, browser }) 
   await expectAccessible(page);
   await field(page, "What matters").fill("Size 128\nNo wool");
   await button(page, "Save").click();
-  await expect(card(page, "A warm jumper")).toContainText("Something like this");
+  await expect(ideaRow(page, "A warm jumper")).toContainText("Something like this");
 
   await startIdea(page, "Something for the garden", "Surprise me");
   await expect(button(page, "Add a shop link")).toHaveCount(0);
@@ -46,8 +49,7 @@ test("ideas can leave room for whoever chooses them", async ({ page, browser }) 
   await field(page, "Budget in EUR").fill("20");
   await expectAccessible(page);
   await button(page, "Save").click();
-  await expect(card(page, "Something for the garden")).toContainText("Budget €20.00");
-  await expect(card(page, "Something for the garden")).not.toContainText("Likes");
+  await expect(ideaRow(page, "Something for the garden")).toContainText("Budget €20");
 
   await startIdea(page, "A trip to the planetarium", "An experience");
   await field(page, "Where (optional)").fill("Bucharest");
@@ -56,12 +58,12 @@ test("ideas can leave room for whoever chooses them", async ({ page, browser }) 
   await field(page, "Website 1").fill("https://planetarium.example.org/tickets");
   await expectAccessible(page);
   await button(page, "Save").click();
-  const trip = card(page, "A trip to the planetarium");
-  await expect(website(trip, "planetarium.example.org")).toBeVisible();
+  const trip = ideaRow(page, "A trip to the planetarium");
+  await expect(trip).toContainText("planetarium.example.org");
   await expectAccessible(page);
 
   // Editing starts with what was saved.
-  await page.getByRole("link", { name: "Edit A trip to the planetarium" }).click();
+  await openIdea(page, "A trip to the planetarium");
   await expect(field(page, "Where (optional)")).toHaveValue("Bucharest");
   await button(page, "Save").click();
 
@@ -69,8 +71,9 @@ test("ideas can leave room for whoever chooses them", async ({ page, browser }) 
   await field(page, "Name of the link").fill("Neighbours");
   await button(page, "Select all").click();
   await expectAccessible(page);
-  await button(page, "Preview").click();
-  await expect(button(page, "I’ll choose something")).toBeDisabled();
+  await openPreview(page);
+  await expect(card(page, "Something for the garden")).toContainText("I’ll choose something");
+  await expect(card(page, "Something for the garden")).not.toContainText("Likes");
   await expect(card(page, "A warm jumper")).toContainText("No wool");
   await expectAccessible(page);
   await button(page, "Create a link").click();
@@ -103,7 +106,7 @@ test("ideas can leave room for whoever chooses them", async ({ page, browser }) 
   await guest.getByRole("link", { name: "My gifts" }).click();
   await expect(card(guest, "A trip to the planetarium")).toContainText("You arranged this");
   await expect(card(guest, "A warm jumper")).toContainText("No wool");
-  await expect(card(guest, "Something for the garden")).toContainText("Budget €20.00");
+  await expect(card(guest, "Something for the garden")).toContainText("Budget €20");
   await expectAccessible(guest);
   await button(guest, "I haven’t arranged it after all").click();
   await expect(button(guest, "I arranged it")).toBeVisible();

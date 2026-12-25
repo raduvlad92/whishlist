@@ -25,13 +25,15 @@ export function IdeaPreview({ idea, role }: IdeaPreviewProps) {
     </span>
   );
   return (
-    <Card idea={idea}>
-      <Options
-        kind={idea.kind}
-        options={idea.options}
-        action={role === "guest" ? button : undefined}
-      />
-    </Card>
+    <div>
+      <Card idea={idea}>
+        <Options
+          kind={idea.kind}
+          options={idea.options}
+          action={role === "guest" ? button : undefined}
+        />
+      </Card>
+    </div>
   );
 }
 
