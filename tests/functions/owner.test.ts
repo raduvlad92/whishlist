@@ -73,7 +73,9 @@ test("input that the form would reject is also rejected here", async () => {
     editPuzzle(({ options }) => ({ options: options.map((option) => ({ ...option, label: "" })) })),
     editPuzzle(() => ({ tags: ["LEGO", "lego"] })),
     editPuzzle(() => ({ tags: ["x".repeat(LIMITS.tagLength + 1)] })),
-    editPuzzle(() => ({ tags: Array.from({ length: LIMITS.tagsPerWish + 1 }, (_, i) => `Tag ${i}`) })),
+    editPuzzle(() => ({
+      tags: Array.from({ length: LIMITS.tagsPerWish + 1 }, (_, i) => `Tag ${i}`),
+    })),
     owner.mutation(api.owner.wishes.add, {
       listId,
       wish: {
@@ -100,14 +102,16 @@ test("an account cannot grow past the pilot limits", async () => {
 });
 
 test("an edit based on an older version is refused and changes nothing", async () => {
-  const { owner, listId, list, puzzle } = await withOwners();
+  const { owner, listId, list, puzzle, everywhere } = await withOwners();
   const wish = await puzzle();
   const { id: wishId, revision, title, options } = wish;
+  const links = await everywhere(wishId);
   const save = (name: string) =>
     owner.mutation(api.owner.wishes.update, {
       wishId,
       revision,
       wish: { ...editable(wish), title: name },
+      links,
     });
   await save("First tab");
   await expect(save("Second tab")).rejects.toMatchObject(refused("conflict"));

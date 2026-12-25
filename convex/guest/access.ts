@@ -2,6 +2,7 @@ import type { Progress, Receipt } from "../../shared/contracts.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { getGoal, progressOf } from "../lib/pledges.ts";
+import { isWorking } from "../lib/shares.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 export const SHARE_GRANT_LIFETIME = 30 * DAY;
@@ -61,9 +62,6 @@ export async function wouldSpoil(
   return (await findReveal(ctx, { ownerSessionId: session._id, listId: list._id })) === null;
 }
 
-const works = ({ state, expiresAt }: Doc<"shares">, now: number) =>
-  state === "active" && (expiresAt === null || expiresAt > now);
-
 export type OpenShare = { share: Doc<"shares">; list: Doc<"lists"> };
 
 /** A link that currently works, whoever is asking. Checked on every single request. */
@@ -76,7 +74,7 @@ export async function findUsableShare(
     .query("shares")
     .withIndex("by_public_id", (q) => q.eq("publicId", publicId))
     .unique();
-  if (!share || !works(share, now)) return null;
+  if (!share || !isWorking(share, now)) return null;
   const list = await ctx.db.get("lists", share.listId);
   return list?.state === "active" ? { share, list } : null;
 }
@@ -176,7 +174,7 @@ async function openGrant(
   const isActive = list?.state === "active";
   const share = commitment.shareId && (await ctx.db.get("shares", commitment.shareId));
   const canOpen =
-    isActive && share && works(share, now) && (await hasOpened(ctx, session, share, now));
+    isActive && share && isWorking(share, now) && (await hasOpened(ctx, session, share, now));
   const isShared = canOpen && commitment.pledged !== undefined;
   const receipt = toReceipt(commitment, {
     readOnly: !isActive,

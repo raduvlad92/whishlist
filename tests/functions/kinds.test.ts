@@ -103,7 +103,7 @@ test("a link that shows one of several options does not say that there are more"
 });
 
 test("a receipt keeps what the guest agreed to", async () => {
-  const { owner, list, parent, find, choose, mine, change } = await withKinds();
+  const { owner, list, parent, find, choose, mine, change, everywhere } = await withKinds();
   const receipt = await choose("A warm jumper");
   expect(receipt).toMatchObject({ kind: "similar", terms: JUMPER.terms, optionLabel: "" });
 
@@ -111,7 +111,8 @@ test("a receipt keeps what the guest agreed to", async () => {
   const { id: wishId, revision } = jumper;
   const terms = [{ name: "must" as const, text: "Size 140" }];
   const edited = { ...editable(jumper), terms };
-  await owner.mutation(api.owner.wishes.update, { wishId, revision, wish: edited });
+  const links = await everywhere(wishId);
+  await owner.mutation(api.owner.wishes.update, { wishId, revision, wish: edited, links });
   expect(find(await parent.see(), "A warm jumper")).toMatchObject({
     terms,
     status: "mine",

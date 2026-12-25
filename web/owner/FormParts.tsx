@@ -84,19 +84,35 @@ export function Selected({ count, total, most = total, error, onChange }: Select
   );
 }
 
+type ActionBarProps = { notice?: ReactNode; isSecondStep?: boolean; children: ReactNode };
+
 /**
  * The buttons that end a form, always in reach. Whatever goes wrong is said right above them,
  * because the end of a long form may be far away from what someone is looking at.
  */
-export function ActionBar({ notice, children }: { notice?: ReactNode; children: ReactNode }) {
+export function ActionBar({ notice, isSecondStep = false, children }: ActionBarProps) {
   return (
     <div
       data-action-bar
-      className="sticky bottom-0 z-10 -mx-4 border-t-2 border-line bg-canvas px-4 py-3 sm:mx-0 sm:px-0"
+      // The button that opened a second step was in the same place. Pressing it twice by accident
+      // must not also answer what the second step asks.
+      className={`sticky bottom-0 z-10 -mx-4 border-t-2 border-line bg-canvas px-4 py-3 sm:mx-0 sm:px-0 ${isSecondStep ? "animate-settle" : ""}`}
     >
       {notice && <div className="mb-3">{notice}</div>}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{children}</div>
     </div>
+  );
+}
+
+/** The same thing was saved somewhere else in the meantime. */
+export function Outdated({ onReload }: { onReload: () => void }) {
+  return (
+    <Notice>
+      <p>{m.edit_conflict()}</p>
+      <Button look="secondary" className="mt-3" onClick={onReload}>
+        {m.load_latest()}
+      </Button>
+    </Notice>
   );
 }
 
@@ -113,14 +129,7 @@ type FooterProps = {
 
 /** Save and cancel, and what to do when the same thing was edited somewhere else. */
 export function FormFooter({ saving, problem, conflict, onReload, back, onCancel }: FooterProps) {
-  const outdated = conflict && (
-    <Notice>
-      <p>{m.edit_conflict()}</p>
-      <Button look="secondary" className="mt-3" onClick={onReload}>
-        {m.load_latest()}
-      </Button>
-    </Notice>
-  );
+  const outdated = conflict && <Outdated onReload={onReload} />;
   return (
     <ActionBar notice={problem ? <Notice>{problem}</Notice> : outdated}>
       <Button type="submit" disabled={saving}>

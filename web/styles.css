@@ -55,6 +55,15 @@
       scale: 0;
     }
   }
+
+  /* For a moment, nothing can be pressed. See ActionBar. */
+  --animate-settle: settle 400ms;
+  @keyframes settle {
+    from,
+    to {
+      pointer-events: none;
+    }
+  }
 }
 
 /*

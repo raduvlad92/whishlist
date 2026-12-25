@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { seedLeo } from "../backend.ts";
 import { leo, simpleWish } from "../fixtures/leo.ts";
 import {
@@ -12,6 +12,7 @@ import {
   openIdea,
   openLeosList,
   returnToTab,
+  saveForLinks,
   signIn,
   someone,
   startList,
@@ -176,10 +177,6 @@ test("list details can be edited", async ({ page }) => {
 
 test("two open tabs never overwrite each other silently", async ({ page, context }) => {
   await openLeosList(page);
-  const edit = async (tab: Page, title: string) => {
-    await tab.getByLabel("What is it?").fill(title);
-    await button(tab, "Save").click();
-  };
   await openIdea(page, "One space puzzle");
   // Its type is fixed, because Leo's list has already been shared.
   await expect(page.getByRole("radio")).toHaveCount(1);
@@ -188,14 +185,17 @@ test("two open tabs never overwrite each other silently", async ({ page, context
   await other.goto(page.url());
   await expect(other.getByLabel("What is it?")).toHaveValue("One space puzzle");
 
-  await edit(page, "A space puzzle");
+  await page.getByLabel("What is it?").fill("A space puzzle");
+  await saveForLinks(page);
   await expect(ideaRow(page, "A space puzzle")).toBeVisible();
-  await edit(other, "Any space puzzle");
+  await other.getByLabel("What is it?").fill("Any space puzzle");
+  await button(other, "Save").click();
   await expect(other.getByRole("alert")).toContainText("This was changed somewhere else");
   await expectAccessible(other);
   await button(other, "Load the latest version").click();
   await expect(other.getByLabel("What is it?")).toHaveValue("A space puzzle");
-  await edit(other, "Any space puzzle");
+  await other.getByLabel("What is it?").fill("Any space puzzle");
+  await saveForLinks(other);
   await expect(ideaRow(other, "Any space puzzle")).toBeVisible();
   await expect(ideaRow(page, "Any space puzzle")).toBeVisible();
 });

@@ -1,7 +1,14 @@
+import type { Addition, LinkAnswer } from "../../shared/edits.ts";
 import { LIMITS, type WishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { changeMarker, newOpaqueValue, refreshSelection } from "./shares.ts";
+import {
+  changeMarker,
+  newOpaqueValue,
+  refreshSelection,
+  type Selected,
+  selectWish,
+} from "./shares.ts";
 import { addSlot } from "./slots.ts";
 
 /** The only way to create a wish, so that none can exist without its slot. */
@@ -72,15 +79,37 @@ export async function saveOptions(
 
 /**
  * Brings every link with this wish up to date after an edit. What is no longer within a link's cap
- * leaves it until it is again. Nothing else can join a link here: a new option or shop link stays
- * private until the organiser adds it there.
+ * leaves it until it is again. Something new joins a link only if the organiser said so, and an
+ * idea leaves the links that they don't want to show the change.
  */
-export async function refreshLinks(ctx: MutationCtx, wishId: Id<"wishes">): Promise<void> {
+export async function refreshLinks(
+  ctx: MutationCtx,
+  wishId: Id<"wishes">,
+  answers: LinkAnswer[] = [],
+): Promise<void> {
   const wish = (await ctx.db.get("wishes", wishId))!;
   const options = await optionsOf(ctx, wishId);
   for (const selection of await selectionsOf(ctx, wishId)) {
-    await refreshSelection(ctx, selection, wish, options);
+    const { shareId } = selection;
+    const answer = answers.find((one) => one.shareId === shareId);
+    if (answer?.shown === false) {
+      await selectWish(ctx, shareId, { wishId, optionIds: [], offerIds: [] });
+    } else {
+      await refreshSelection(ctx, selection, wish, options, addedBy(options, answer?.added ?? []));
+    }
   }
+}
+
+/** Options and shops are saved in the order of the form, so their places in it still name them. */
+function addedBy(options: Doc<"options">[], added: Addition[]): Selected {
+  const optionIds: Selected["optionIds"] = [];
+  const offerIds: string[] = [];
+  for (const { option: index, offer } of added) {
+    const { _id, offers } = options[index]!;
+    if (offer === null) optionIds.push(_id);
+    offerIds.push(...(offer === null ? offers : [offers[offer]!]).map(({ id }) => id));
+  }
+  return { optionIds, offerIds };
 }
 
 /** Tells everyone who sees this wish that it has a new place. What they can choose is the same. */
@@ -97,7 +126,8 @@ export async function removeFromLinks(ctx: MutationCtx, wishId: Id<"wishes">): P
   }
 }
 
-function selectionsOf(ctx: MutationCtx, wishId: Id<"wishes">) {
+/** What every link shows of a wish, including links that no longer work. */
+export function selectionsOf(ctx: QueryCtx, wishId: Id<"wishes">) {
   return ctx.db
     .query("shareSelections")
     .withIndex("by_wish", (q) => q.eq("wishId", wishId))

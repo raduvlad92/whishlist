@@ -217,4 +217,6 @@ export type Refusal =
   | "kind_locked"
   /** The target of a contribution that has been shared. It has its own page, see TargetPage. */
   | "target_locked"
-  | "other_currency";
+  | "other_currency"
+  /** A link shows the idea by now, and nobody said whether it should also show the change. */
+  | "links_changed";

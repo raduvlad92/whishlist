@@ -255,13 +255,14 @@ test("a contribution needs a target, and nothing that belongs to a product", asy
 test.each([true, false])(
   "the form cannot change a shared target or its currency, with pledges: %s",
   async (hasPledges) => {
-    const { owner, list, pledge, grandma } = await withFund();
+    const { owner, list, pledge, grandma, everywhere } = await withFund();
     if (hasPledges) await pledge(grandma, 10);
     const save = async (change: Partial<ReturnType<typeof editable>>) => {
       const fund = (await list()).wishes[1]!;
       const { id: wishId, revision } = fund;
       const wish = { ...editable(fund), ...change };
-      return owner.mutation(api.owner.wishes.update, { wishId, revision, wish });
+      const links = await everywhere(wishId);
+      return owner.mutation(api.owner.wishes.update, { wishId, revision, wish, links });
     };
     const { options } = (await list()).wishes[1]!;
     for (const price of [euro(130), { amountMinor: 12_000, currency: "RON" as const }]) {

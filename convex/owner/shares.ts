@@ -32,7 +32,7 @@ import {
   selectWish,
 } from "../lib/shares.ts";
 import { language, price } from "../lib/validators.ts";
-import { optionsOf } from "../lib/wishes.ts";
+import { optionsOf, selectionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
 
@@ -89,6 +89,28 @@ export const forList = query({
         return { id, label, role, expiresAt, cap, ideas, held };
       }),
     );
+  },
+});
+
+/**
+ * The links with something of an idea, and what was approved for each. The form needs it to ask
+ * which of them show a change.
+ */
+export const forWish = query({
+  args: { wishId: v.string() },
+  handler: async (ctx, args) => {
+    const id = ctx.db.normalizeId("wishes", args.wishId);
+    const wish = id && (await ctx.db.get("wishes", id));
+    if (!wish || !(await findOwnList(ctx, wish.listId))) return [];
+    const selections = await selectionsOf(ctx, wish._id);
+    const shares = (await activeShares(ctx, wish.listId)).reverse();
+    return shares.flatMap(({ _id, label, role, expiresAt, cap = null }) => {
+      const row = selections.find(({ shareId }) => shareId === _id);
+      if (!row) return [];
+      const { optionIds, offerIds } = approvedBy(row);
+      const selection: Selection = [...optionIds, ...offerIds];
+      return [{ id: _id, label, role, expiresAt, cap, selection }];
+    });
   },
 });
 

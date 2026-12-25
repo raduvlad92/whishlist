@@ -1,8 +1,10 @@
 import { v } from "convex/values";
+import { type EditedIdea, isMaterial, isSamePrice, type LinkAnswer } from "../../shared/edits.ts";
 import { moveBefore } from "../../shared/order.ts";
-import { LIMITS, type WishInput, wishInput } from "../../shared/wishes.ts";
+import { LIMITS, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
+import { approvedBy, isWorking } from "../lib/shares.ts";
 import { kind, offer, price, terms } from "../lib/validators.ts";
 import {
   announceMove,
@@ -12,6 +14,7 @@ import {
   refreshLinks,
   removeFromLinks,
   saveOptions,
+  selectionsOf,
   wasShared,
 } from "../lib/wishes.ts";
 import { requireEditableList } from "./account.ts";
@@ -58,32 +61,64 @@ export async function requireWish(
 }
 
 export const update = mutation({
-  args: { wishId: v.string(), revision: v.number(), wish: wishFields },
-  handler: async (ctx, args): Promise<null> => {
+  args: {
+    wishId: v.string(),
+    revision: v.number(),
+    wish: wishFields,
+    /** Which links show the change. Only needed for those that it matters to. */
+    links: v.optional(
+      v.array(
+        v.object({
+          shareId: v.string(),
+          shown: v.boolean(),
+          added: v.array(v.object({ option: v.number(), offer: v.union(v.number(), v.null()) })),
+        }),
+      ),
+    ),
+  },
+  handler: async (ctx, { links = [], ...args }): Promise<null> => {
     const wish = await requireWish(ctx, args.wishId, args.revision);
-    const { options, ...fields } = check(wishInput, args.wish);
+    const edited = check(wishInput, args.wish);
+    const { options, ...fields } = edited;
     if (await wasShared(ctx, wish)) {
       if (fields.kind !== wish.kind) throw refuse("kind_locked");
       // Refused whether or not anything was pledged. See convex/coordination/targets.ts.
-      if (wish.kind === "contribution" && !(await hasSamePrice(ctx, wish._id, options[0]))) {
+      const [saved] = await optionsOf(ctx, wish._id);
+      if (wish.kind === "contribution" && !isSamePrice(saved!.price, options[0]!.price)) {
         throw refuse("target_locked");
       }
+      await checkAnswers(ctx, wish, edited, links);
     }
     await ctx.db.patch("wishes", wish._id, { ...fields, revision: wish.revision + 1 });
     await saveOptions(ctx, wish._id, options);
-    await refreshLinks(ctx, wish._id);
+    await refreshLinks(ctx, wish._id, links);
     return null;
   },
 });
 
-async function hasSamePrice(
+/** Every link that shows something else after this edit needs an answer from the organiser. */
+async function checkAnswers(
   ctx: QueryCtx,
-  wishId: Id<"wishes">,
-  option: WishInput["options"][number] | undefined,
-): Promise<boolean> {
-  const [saved] = await optionsOf(ctx, wishId);
-  const [a, b] = [saved?.price, option?.price];
-  return a?.amountMinor === b?.amountMinor && a?.currency === b?.currency;
+  wish: Doc<"wishes">,
+  edited: EditedIdea,
+  answers: LinkAnswer[],
+): Promise<void> {
+  const exists = ({ option, offer }: LinkAnswer["added"][number]) =>
+    offer === null
+      ? edited.options[option] !== undefined
+      : edited.options[option]?.offers[offer] !== undefined;
+  if (!answers.every(({ added }) => added.every(exists))) throw refuse("invalid");
+
+  const options = await optionsOf(ctx, wish._id);
+  const saved = { ...wish, options: options.map((option) => ({ ...option, id: option._id })) };
+  for (const selection of await selectionsOf(ctx, wish._id)) {
+    if (answers.some(({ shareId }) => shareId === selection.shareId)) continue;
+    // Nobody sees it through this one, and before it works again, the organiser sees a preview.
+    const share = await ctx.db.get("shares", selection.shareId);
+    if (!share || !isWorking(share, Date.now())) continue;
+    const { optionIds, offerIds } = approvedBy(selection);
+    if (isMaterial(saved, edited, [...optionIds, ...offerIds])) throw refuse("links_changed");
+  }
 }
 
 /**

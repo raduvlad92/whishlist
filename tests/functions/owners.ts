@@ -1,5 +1,6 @@
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api.js";
+import type { LinkAnswer } from "../../shared/edits.ts";
 import type { Refusal } from "../../shared/wishes.ts";
 import type { Link } from "../fixtures/leo.ts";
 import { setup } from "./setup.ts";
@@ -44,12 +45,23 @@ export async function withOwners(fixture?: Parameters<typeof setup>[0]) {
 
   const list = async () => (await owner.query(api.owner.lists.get, { listId }))!;
   const puzzle = async () => (await list()).wishes[0]!;
+  /** What the form sends if nothing is ticked or unticked: every link shows the change. */
+  const everywhere = async (wishId: string): Promise<LinkAnswer[]> =>
+    (await owner.query(api.owner.shares.forWish, { wishId })).map(({ id: shareId }) => ({
+      shareId,
+      shown: true,
+      added: [],
+    }));
   /** Saves the puzzle the way the form does: everything as it is, except for what changed. */
-  const editPuzzle = async (change: (wish: OwnWish) => Partial<WishFields>) => {
+  const editPuzzle = async (
+    change: (wish: OwnWish) => Partial<WishFields>,
+    answers?: LinkAnswer[],
+  ) => {
     const wish = await puzzle();
     const { id: wishId, revision } = wish;
     const edited = { ...editable(wish), ...change(wish) };
-    return owner.mutation(api.owner.wishes.update, { wishId, revision, wish: edited });
+    const links = answers ?? (await everywhere(wishId));
+    return owner.mutation(api.owner.wishes.update, { wishId, revision, wish: edited, links });
   };
   const withdrawPuzzle = async () => {
     const { id: wishId, revision } = await puzzle();
@@ -59,5 +71,6 @@ export async function withOwners(fixture?: Parameters<typeof setup>[0]) {
     const session = (await context.exchange(link))!;
     return { session, see: async () => (await context.view(link, session))! };
   };
-  return { ...context, owner, stranger, list, puzzle, editPuzzle, withdrawPuzzle, openAs };
+  const steps = { list, puzzle, everywhere, editPuzzle, withdrawPuzzle, openAs };
+  return { ...context, ...steps, owner, stranger };
 }
