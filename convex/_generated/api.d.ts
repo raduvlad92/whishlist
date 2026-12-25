@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as coordination_gifts from "../coordination/gifts.js";
 import type * as coordination_targets from "../coordination/targets.js";
 import type * as guest_access from "../guest/access.js";
 import type * as guest_attempts from "../guest/attempts.js";
@@ -41,6 +42,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "coordination/gifts": typeof coordination_gifts;
   "coordination/targets": typeof coordination_targets;
   "guest/access": typeof guest_access;
   "guest/attempts": typeof guest_attempts;

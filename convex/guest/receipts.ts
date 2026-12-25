@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { nextState } from "../../shared/commitments.ts";
+import { isHeld, nextState } from "../../shared/commitments.ts";
 import type { Receipt } from "../../shared/contracts.ts";
 import { internalMutation, internalQuery } from "../_generated/server";
 import { changeTotal, getGoal } from "../lib/pledges.ts";
@@ -24,7 +24,7 @@ export const mine = internalQuery({
   },
 });
 
-/** Confirms, undoes or releases one gift, or takes a pledge back. */
+/** Confirms, undoes or releases one gift, takes a pledge back, or puts away a cancelled one. */
 export const change = internalMutation({
   args: {
     ...changeArgs,
@@ -43,7 +43,7 @@ export const change = internalMutation({
     await amend(ctx, begun.edit, { state });
     // Other guests see "covered" for a bought gift and a reserved one alike, so only a release is
     // news to them. Telling them about the rest would give away that something happened.
-    if (state === "released") {
+    if (state === "released" && isHeld(receipt.state)) {
       if (pledged === undefined) await freeSlot(ctx, wishId, commitment._id);
       else await changeTotal(ctx, await getGoal(ctx, wishId), -pledged);
     }

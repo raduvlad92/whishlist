@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { CommitmentAction } from "../../shared/commitments.ts";
+import { type CommitmentAction, isHeld } from "../../shared/commitments.ts";
 import type { ChangeRequest, OfferView, Receipt } from "../../shared/contracts.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
@@ -36,16 +36,17 @@ export function Commitment({ offers, ...props }: Props) {
   if (state === "released") {
     return <p className="mt-3 font-medium">{pledge ? m.unpledged() : m.released()}</p>;
   }
+  if (state === "cancelled") return <Cancelled {...props} />;
   return pledge ? <OwnPledge pledge={pledge} {...props} /> : <OwnGift offers={offers} {...props} />;
 }
 
-function OwnGift({ receipt, offers, disabled = false, onChanged, onOutdated, onAnswer }: Props) {
-  const { asking, opener, ask, close } = useQuestion();
+/** Sends changes to a gift, and says what became of them. */
+function useChange({ receipt, onChanged, onOutdated, onAnswer }: OwnProps, onSettled?: () => void) {
   const [problem, setProblem] = useState<string | null>(null);
   const { pending, start, retry } = useWrite(
     (request: ChangeRequest) => changeReceipt(receipt.id, request),
     async (result) => {
-      if (asking) close();
+      onSettled?.();
       if (result.ok) {
         onChanged(result.data.receipt);
         return onAnswer(announcement(result.data.receipt));
@@ -61,6 +62,40 @@ function OwnGift({ receipt, offers, disabled = false, onChanged, onOutdated, onA
     setProblem(null);
     void start({ action, revision: receipt.revision });
   };
+  return { problem, pending, change, retry };
+}
+
+/** The organiser ended it. It stays until the guest has seen that, wherever they look first. */
+function Cancelled(props: OwnProps) {
+  const { receipt, disabled = false } = props;
+  const { problem, pending, change, retry } = useChange(props);
+  const isUncertain = pending?.phase === "uncertain";
+  return (
+    <div className="mt-3">
+      <p>{receipt.pledge ? m.cancelled_pledge_body() : m.cancelled_body()}</p>
+      {problem && <p className="mt-3 font-medium">{problem}</p>}
+      {isUncertain && <p className="mt-3 font-medium">{m.change_uncertain()}</p>}
+      {!receipt.readOnly && (
+        <Button
+          look="secondary"
+          className="mt-3"
+          disabled={disabled}
+          busy={pending?.phase === "sending"}
+          onClick={() => (isUncertain ? void retry() : change("release"))}
+        >
+          {isUncertain ? m.check_again() : m.got_it()}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function OwnGift({ offers, ...props }: Props) {
+  const { receipt, disabled = false } = props;
+  const { asking, opener, ask, close } = useQuestion();
+  const { problem, pending, change, retry } = useChange(props, () => {
+    if (asking) close();
+  });
 
   const words = wordsFor(receipt.kind);
   const bought = receipt.state === "bought";
@@ -125,6 +160,16 @@ function OwnGift({ receipt, offers, disabled = false, onChanged, onOutdated, onA
 export function Progress({ receipt }: { receipt: Receipt }) {
   const { kind, state, pledge } = receipt;
   if (state === "released") return null;
+  if (state === "cancelled") {
+    return (
+      <p className="mb-1.5 flex items-center gap-2 font-extrabold text-muted">
+        <Icon name="close" />
+        {pledge
+          ? m.cancelled_pledge_title({ amount: amountOf(pledge.amount) })
+          : m.cancelled_title()}
+      </p>
+    );
+  }
   const reserved = pledge
     ? m.pledged_title({ amount: amountOf(pledge.amount) })
     : m.reserved_title();
@@ -145,6 +190,9 @@ export const ideaOf = ({ wishTitle, optionLabel, kind, terms }: Receipt) => ({
   terms,
   options: [{ label: optionLabel }],
 });
+
+/** What was cancelled is not wrapped any more. */
+export const lookOf = ({ state }: Receipt) => (isHeld(state) ? "mine" : "open");
 
 function nextStep({ kind, state, withdrawn }: Receipt): string {
   const words = wordsFor(kind);

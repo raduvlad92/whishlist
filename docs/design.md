@@ -8,7 +8,7 @@ A wishlist is about presents, so it looks like one. Each list is a wrapped gift:
 
 One rule keeps this from becoming decoration: **around an idea, wrapping means that somebody has it.** An idea that is still available is an open card. As soon as a guest chooses it, the card gets wrapped in front of them. That is the only animation of its kind, and it stands still for people who asked their device for less motion. What others have chosen is a small parcel. A contribution has a ribbon that grows with every pledge. Its card gets wrapped for those who pledged, and for everyone else once nothing is missing. The row of squares on the tag fills with parcels in the same way.
 
-The organiser's screens never show a parcel around an idea, whatever happened. A cover of paper on their pages stands for the whole list.
+The organiser's screens never show a parcel around an idea, whatever happened. The one exception is the page **What was chosen**, which warns first, on every visit. Everywhere else, a cover of paper stands for the whole list.
 
 ## Themes
 
@@ -28,11 +28,12 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 
 1. The next step is one press away. The price stands on the left and the button on the right, so a long list can be read down its two edges.
 2. The button says what the guest takes on: "I'll get this", "I'll arrange this", "I'll choose something", "I'll chip in".
-3. Say what others learn, before anyone has to ask. Other guests see that a gift is taken, not by whom, and the organiser isn't told.
+3. Say what others learn, before anyone has to ask. Others see that a gift is taken, but never by whom. The organiser isn't told, but can look it up.
 4. Nothing jumps. Where an idea belongs is decided when the page opens. A gift that is taken later stays where it is and says so.
 5. Your own gifts come first when you return.
 6. A gift belongs to one browser, so its card says what to do before leaving that browser, and offers a private link. It never insists.
 7. Tools appear when they help. Searching starts at nine ideas, "Available" once something is taken, and a price limit has to leave at least three ideas.
+8. If the organiser cancels something, it stays where it was and says so until the guest has pressed **Got it**.
 
 **For organisers**
 
@@ -42,7 +43,8 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 4. The preview uses the same components as the real page. It always looks as if nobody had chosen anything, and says so.
 5. Save is always in reach at the bottom of the screen, and whatever went wrong is said right above it.
 6. What was typed survives leaving the page. Cancel means that it is no longer wanted.
-7. Never hint at a reservation. Warnings use the same words whether or not a gift was chosen.
+7. Never hint at a reservation. Warnings use the same words whether or not a gift was chosen, and the way to **What was chosen** always looks the same.
+8. Cancelling what a guest took on says what to do first and what the guest will see. The app never does it by itself.
 
 ## Buttons
 

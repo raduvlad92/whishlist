@@ -3,12 +3,12 @@ import type { GuestWish, PledgeRequest, Progress, Receipt } from "../../shared/c
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
+import { Goal } from "../ui/Goal.tsx";
 import { Options } from "../ui/Options.tsx";
 import { useQuestion } from "../ui/Question.tsx";
 import { chooseText } from "../ui/words.ts";
 import { pledge } from "./api.ts";
-import { Commitment, ideaOf, Progress as Status } from "./Commitment.tsx";
-import { Goal } from "./Goal.tsx";
+import { Commitment, ideaOf, lookOf, Progress as Status } from "./Commitment.tsx";
 import { PledgeForm } from "./PledgeForm.tsx";
 import { SinceThen } from "./SinceThen.tsx";
 import { Uncertain } from "./Uncertain.tsx";
@@ -28,7 +28,7 @@ type Props = {
   announce: (message: string) => void;
 };
 
-type News = "unpledged" | "too_much" | "too_many" | "changed";
+type News = "unpledged" | "too_much" | "too_many" | "changed" | "elsewhere";
 
 /** Something that everyone can have a part in. */
 export function ContributionCard({
@@ -72,7 +72,7 @@ export function ContributionCard({
     return (
       <Card
         idea={{ ...ideaOf(receipt), note: wish.note }}
-        look="mine"
+        look={lookOf(receipt)}
         status={<Status receipt={receipt} />}
         answers={answers}
       >
@@ -86,7 +86,11 @@ export function ContributionCard({
             onReceipt(changed);
             setNews(changed.state === "released" ? "unpledged" : null);
           }}
-          onOutdated={onOutdated}
+          onOutdated={() => {
+            // In case the pledge is gone, and with it the card that would have said so.
+            setNews("elsewhere");
+            return onOutdated();
+          }}
           onAnswer={answered}
         />
       </Card>
@@ -160,4 +164,5 @@ const textOf: Record<News, () => string> = {
   too_much: m.pledge_too_much,
   too_many: m.too_many,
   changed: m.just_changed,
+  elsewhere: m.receipt_changed,
 };

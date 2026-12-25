@@ -96,7 +96,7 @@ test("a family chips in for one gift without going over its target", async ({ br
   await expect(maria.getByText("Take back your pledge?")).toBeFocused();
   await expectAccessible(maria);
   await button(maria, "Yes, take it back").click();
-  await expect(status(maria)).toHaveText("You took your pledge back.");
+  await expect(status(maria)).toHaveText("Your pledge no longer counts.");
   await expect(fund(maria)).toContainText("€90 still missing");
   await expect(chipIn(maria)).toBeVisible();
 

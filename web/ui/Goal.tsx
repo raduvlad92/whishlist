@@ -1,7 +1,7 @@
 import type { Progress } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
-import { amountOf } from "../ui/words.ts";
 import { Bar } from "./Bar.tsx";
+import { amountOf } from "./words.ts";
 
 /** How far a contribution has come. Before the first pledge, the target says it all. */
 export function Goal({ progress: { target, missing } }: { progress: Progress }) {

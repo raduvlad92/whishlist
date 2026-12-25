@@ -1,3 +1,4 @@
+import { isHeld } from "../../shared/commitments.ts";
 import type { Progress, Receipt } from "../../shared/contracts.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
@@ -139,14 +140,17 @@ export async function findPledge(
     .order("desc");
   for await (const grant of grants) {
     const held = await openGrant(ctx, session, grant, now);
-    if (held && held.receipt.state !== "released") return held.receipt;
+    if (held && isHeld(held.receipt.state)) return held.receipt;
   }
   return null;
 }
 
 export type HeldGift = { receipt: Receipt; wishId: Id<"wishes">; listId: Id<"lists"> | null };
 
-/** Everything this session still holds, newest first, whichever links it came through. */
+/**
+ * Everything this session still holds, newest first, whichever links it came through. Also what the
+ * organiser cancelled, until the guest has said that they know.
+ */
 export async function heldGifts(
   ctx: QueryCtx,
   session: Doc<"guestSessions">,

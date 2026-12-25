@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { isHeld } from "../../shared/commitments.ts";
 import { internal } from "../_generated/api";
 import { internalMutation } from "../_generated/server";
 import { findGift, findSession, openReceipt, RECEIPT_GRANT_LIFETIME } from "./access.ts";
@@ -23,7 +24,7 @@ export const issue = internalMutation({
     const commitmentId = ctx.db.normalizeId("commitments", args.receiptId);
     if (!session || !commitmentId) return null;
     const receipt = await openReceipt(ctx, session, commitmentId, now);
-    if (!receipt || receipt.state === "released") return null;
+    if (!receipt || !isHeld(receipt.state)) return null;
 
     const earlier = await ctx.db
       .query("recoveries")
@@ -57,6 +58,7 @@ export const recover = internalMutation({
     if (!link || link.expiresAt <= now) return null;
     const { commitmentId } = link;
     const gift = await findGift(ctx, commitmentId, now);
+    // A cancelled one still opens, because that is how its guest finds out.
     if (!gift || gift.commitment.state === "released") return null;
 
     const { sessionDigest } = browser;

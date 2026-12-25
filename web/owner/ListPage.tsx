@@ -103,6 +103,12 @@ export function ListPage() {
         <div className="min-w-0">{ideas}</div>
       </div>
       <div className="mt-10 flex flex-wrap items-start gap-x-6 border-t-2 border-line pt-4 *:[a,button]:-ml-2">
+        {/* As soon as there was a link, whether or not anything was chosen. */}
+        {list.state !== "draft" && (
+          <Link to="gifts" className={buttonStyle("plain")}>
+            {m.chosen_open()}
+          </Link>
+        )}
         <Link to="copy" className={buttonStyle("plain")}>
           {m.copy_list()}
         </Link>
@@ -149,6 +155,9 @@ function Closed({ list }: { list: OwnList }) {
       <div className="mt-4 flex flex-wrap gap-2">
         <Link to="copy" className={buttonStyle()}>
           {m.copy_list()}
+        </Link>
+        <Link to="gifts" className={buttonStyle("secondary")}>
+          {m.chosen_open()}
         </Link>
         <Button look="secondary" onClick={() => void move()}>
           {isArchived ? m.take_from_archive() : m.move_to_archive()}

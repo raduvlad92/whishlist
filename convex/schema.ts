@@ -239,7 +239,13 @@ export default defineSchema({
     optionId: v.id("options"),
     /** The link it came through. Missing on reservations from before we kept this. */
     shareId: v.optional(v.id("shares")),
-    state: v.union(v.literal("reserved"), v.literal("bought"), v.literal("released")),
+    /** See shared/commitments.ts. */
+    state: v.union(
+      v.literal("reserved"),
+      v.literal("bought"),
+      v.literal("cancelled"),
+      v.literal("released"),
+    ),
     /** Only for a contribution, in the minor units of its target. The guest can change it. */
     pledged: v.optional(v.number()),
     revision: v.number(),
