@@ -4,6 +4,7 @@ import { readTags } from "../../shared/tags.ts";
 import { LIMITS, type WishInput, wishInput } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import type { OwnWish } from "./ListPage.tsx";
+import type { Copied } from "./privateIdea.ts";
 
 type Row = {
   /** Identifies the row on screen, also before it has been saved. */
@@ -65,6 +66,17 @@ export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFiel
       offers: option.offers.map((offer) => ({ ...savedRow(offer), url: offer.url })),
     })),
   };
+}
+
+/** A new idea that starts with what was taken from a private one. */
+export function fieldsFrom({ title, details, url, price }: Copied, listCurrency: Currency): WishFields {
+  const option = {
+    ...emptyOption(),
+    label: details,
+    amount: price ? amountText(price) : "",
+    offers: url ? [{ ...emptyOffer(), url }] : [],
+  };
+  return { ...fieldsOf(null, price?.currency ?? listCurrency), title, options: [option] };
 }
 
 /** Switching types keeps everything typed so far. "Any one of these" needs a second row. */
@@ -134,10 +146,10 @@ export function readFields(fields: WishFields): { wish: WishInput | null; errors
 /** A row that was added and left alone does not count. */
 const isFilled = ({ url, amount }: OfferRow) => Boolean(url.trim() || amount.trim());
 
-const amountProblem = (amount: string): Problem =>
+export const amountProblem = (amount: string): Problem =>
   amount.trim() && parseAmount(amount) === null ? m.amount_unclear() : undefined;
 
-function linkProblem(url: string, earlier: OfferRow[]): Problem {
+export function linkProblem(url: string, earlier: OfferRow[]): Problem {
   if (!url.trim()) return m.shop_link_missing();
   const link = parseShopLink(url);
   if (!link) return m.shop_link_unclear();
@@ -145,7 +157,7 @@ function linkProblem(url: string, earlier: OfferRow[]): Problem {
   return repeated ? m.shop_link_repeated() : undefined;
 }
 
-function tagsProblem(tags: string[]): Problem {
+export function tagsProblem(tags: string[]): Problem {
   if (tags.length > LIMITS.tagsPerWish) return m.too_many_tags({ count: LIMITS.tagsPerWish });
   const long = tags.some((tag) => tag.length > LIMITS.tagLength);
   return long ? m.tag_too_long({ count: LIMITS.tagLength }) : undefined;

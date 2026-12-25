@@ -1,0 +1,314 @@
+import { useMutation, useQuery } from "convex/react";
+import { type ReactNode, useId, useRef, useState } from "react";
+import { Link } from "react-router";
+import { api } from "../../convex/_generated/api.js";
+import type { Idea, Sort } from "../../shared/browse.ts";
+import { formatPrice } from "../../shared/money.ts";
+import { m } from "../paraglide/messages.js";
+import { getLocale } from "../paraglide/runtime.js";
+import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Field } from "../ui/Field.tsx";
+import { arrange, Finder, type View, wholeList } from "../ui/Finder.tsx";
+import { Question, useQuestion } from "../ui/Question.tsx";
+import { Shops } from "../ui/Shops.tsx";
+import { formatDate, formatDay } from "./dates.ts";
+import { named, type PrivateIdea } from "./privateIdea.ts";
+import { explain, refusalOf } from "./refusals.ts";
+import { Loading, Notice, Screen } from "./Screen.tsx";
+import { useView } from "./views.ts";
+
+export const PRIVATE_IDEAS = "private";
+const SORTS: Sort[] = ["newest", "price"];
+
+type Status = PrivateIdea["status"];
+type PrivateView = View & { person: string };
+const everything: PrivateView = { ...wholeList, sort: "newest", person: "" };
+
+/** An idea in the shape that the finder understands. */
+const findable = (idea: PrivateIdea): Idea & { idea: PrivateIdea } => ({
+  title: named(idea).name,
+  note: idea.note,
+  person: idea.profileName,
+  mostWanted: false,
+  options: [
+    {
+      label: idea.details,
+      price: idea.price,
+      offers: idea.url ? [{ url: idea.url, price: null }] : [],
+    },
+  ],
+  tags: idea.tags,
+  addedAt: idea.addedAt,
+  idea,
+});
+
+export function MissingPrivateIdea() {
+  return (
+    <Screen title={m.not_found_title()} intro={m.gone()}>
+      <Link to="/private" className={buttonStyle("primary", "mt-6")}>
+        {m.private_ideas()}
+      </Link>
+    </Screen>
+  );
+}
+
+/** What the organiser remembers for other people. No link ever leads here. */
+export function PrivateIdeas() {
+  const saved = useQuery(api.owner.privateIdeas.mine);
+  if (!saved) return <Loading />;
+  return (
+    <Screen title={m.private_ideas()} intro={m.private_intro()}>
+      <Link to="/private/new" className={buttonStyle("primary", "mt-6")}>
+        {m.add_private_idea()}
+      </Link>
+      {saved.ideas.length > 0 ? (
+        <Saved ideas={saved.ideas} people={saved.people} />
+      ) : (
+        <p className="mt-6 text-muted">{m.no_private_ideas()}</p>
+      )}
+    </Screen>
+  );
+}
+
+function Saved({ ideas, people }: { ideas: PrivateIdea[]; people: string[] }) {
+  const [announcement, setAnnouncement] = useState("");
+  const [view, change] = useView(PRIVATE_IDEAS, everything);
+  const openHeading = useRef<HTMLHeadingElement>(null);
+
+  const arranged = arrange(ideas.map(findable), view);
+  const known = people.filter((name) => ideas.some(({ profileName }) => profileName === name));
+  // Nothing may be left for this person by now.
+  const person = arranged.isUseful && known.includes(view.person) ? view.person : "";
+  const shown = new Set(
+    [...arranged.shown]
+      .map(({ idea }) => idea)
+      .filter(({ profileName }) => !person || profileName === person),
+  );
+
+  const cards = (status: Status) => {
+    const inside = arranged.ideas.map(({ idea }) => idea).filter((idea) => idea.status === status);
+    const isEmpty = !inside.some((idea) => shown.has(idea));
+    const list = (
+      <ul className="mt-4 grid gap-3">
+        {inside.map((idea) => (
+          // Hidden and not left out, because a question in it may still be open.
+          <li key={idea.id} hidden={!shown.has(idea)}>
+            <Card
+              idea={idea}
+              onGone={(text, card) => {
+                setAnnouncement(text);
+                (besides(card) ?? openHeading.current)?.focus();
+              }}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+    return { isEmpty, list };
+  };
+  const open = cards("open");
+  const bought = cards("bought");
+  const dismissed = cards("dismissed");
+  return (
+    <>
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      <Finder
+        view={view}
+        arranged={arranged}
+        count={shown.size}
+        isFiltered={arranged.isFiltered || person !== ""}
+        sorts={SORTS}
+        onChange={(changed) => change({ ...view, ...changed })}
+        onShowAll={() => change({ ...everything, sort: view.sort, currency: view.currency })}
+      >
+        {known.length > 1 && (
+          <Field label={m.person()}>
+            {(control) => (
+              <select
+                {...control}
+                value={person}
+                onChange={(event) => change({ ...view, person: event.target.value })}
+              >
+                <option value="">{m.anyone()}</option>
+                {known.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+      </Finder>
+      <h2 ref={openHeading} tabIndex={-1} className="mt-8 text-2xl font-semibold">
+        {m.open_ideas()}
+      </h2>
+      {open.isEmpty && <p className="mt-2 text-muted">{m.no_open_ideas()}</p>}
+      {open.list}
+      <Settled title={m.bought_ideas()} {...bought} />
+      <Settled title={m.dismissed_ideas()} {...dismissed} />
+    </>
+  );
+}
+
+function Settled({ title, isEmpty, list }: { title: string; isEmpty: boolean; list: ReactNode }) {
+  return (
+    <section hidden={isEmpty}>
+      <h2 className="mt-10 text-2xl font-semibold">{title}</h2>
+      {list}
+    </section>
+  );
+}
+
+/** The heading of the card after this one, or before it if this is the last. */
+function besides(card: HTMLElement): HTMLElement | null {
+  const items = [...card.closest("ul")!.children].filter((item) => !(item as HTMLElement).hidden);
+  const index = items.indexOf(card.closest("li")!);
+  const near = items[index + 1] ?? items[index - 1];
+  return near?.querySelector("h3") ?? null;
+}
+
+type CardProps = {
+  idea: PrivateIdea;
+  /** The card is about to leave its place, and focus has to go somewhere. */
+  onGone: (announcement: string, card: HTMLElement) => void;
+};
+
+function Card({ idea, onGone }: CardProps) {
+  const setStatus = useMutation(api.owner.privateIdeas.setStatus);
+  const removeIdea = useMutation(api.owner.privateIdeas.remove);
+  const headingId = useId();
+  const card = useRef<HTMLElement>(null);
+  const { asking, opener, ask, close } = useQuestion();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { name, text } = named(idea);
+  const { details, price, date, status, settledAt } = idea;
+
+  async function run(action: () => Promise<null>, announcement: string) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await action();
+      onGone(announcement, card.current!);
+    } catch (error) {
+      setBusy(false);
+      if (asking) close();
+      setProblem(refusalOf(error) === "conflict" ? m.changed_while_removing() : explain(error));
+    }
+  }
+  const move = (to: Status, announcement: string) =>
+    void run(() => setStatus({ ideaId: idea.id, status: to }), announcement);
+
+  return (
+    <article
+      ref={card}
+      aria-labelledby={headingId}
+      className="rounded-2xl border border-line bg-surface p-5"
+    >
+      <h3
+        id={headingId}
+        tabIndex={-1}
+        className="font-display text-lg font-semibold text-balance wrap-anywhere"
+      >
+        {name}
+      </h3>
+      <p className="text-muted">
+        {m.for_person({ name: idea.profileName })}
+        {date && ` · ${formatDate(date, getLocale())}`}
+      </p>
+      {settledAt !== null && (
+        <p className="mt-1 font-semibold">
+          {(status === "bought" ? m.bought_on : m.dismissed_on)({
+            date: formatDay(settledAt, getLocale()),
+          })}
+        </p>
+      )}
+      {(details || price) && (
+        <p className="mt-1">
+          {[details, price && formatPrice(price, getLocale())].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      <Shops offers={idea.url ? [{ id: idea.id, url: idea.url, price: null }] : []} />
+      {text && <p className="mt-1 whitespace-pre-line text-muted wrap-anywhere">{text}</p>}
+      {idea.tags.length > 0 && (
+        <p className="mt-2 text-sm text-muted">
+          {m.tagged()} {idea.tags.join(", ")}
+        </p>
+      )}
+      {problem && <Notice>{problem}</Notice>}
+      {asking ? (
+        <Question
+          question={m.delete_question()}
+          consequence={m.delete_consequence()}
+          yes={m.delete_yes()}
+          busy={busy}
+          onYes={() =>
+            void run(
+              () => removeIdea({ ideaId: idea.id, revision: idea.revision }),
+              m.deleted({ title: name }),
+            )
+          }
+          onNo={close}
+        />
+      ) : (
+        <div className="mt-2 -mb-2 -ml-2 flex flex-wrap gap-x-2">
+          <Link
+            to={idea.id}
+            aria-label={m.edit_idea({ title: name })}
+            className={buttonStyle("quiet")}
+          >
+            {m.edit()}
+          </Link>
+          <Link
+            to={`${idea.id}/copy`}
+            aria-label={m.copy_idea({ title: name })}
+            className={buttonStyle("quiet")}
+          >
+            {m.copy_to_list()}
+          </Link>
+          {status === "open" ? (
+            <>
+              <Button
+                look="quiet"
+                disabled={busy}
+                aria-label={m.mark_bought_idea({ title: name })}
+                onClick={() => move("bought", m.now_bought({ title: name }))}
+              >
+                {m.mark_bought()}
+              </Button>
+              <Button
+                look="quiet"
+                disabled={busy}
+                aria-label={m.dismiss_idea({ title: name })}
+                onClick={() => move("dismissed", m.now_dismissed({ title: name }))}
+              >
+                {m.dismiss()}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                look="quiet"
+                disabled={busy}
+                aria-label={m.reopen_idea({ title: name })}
+                onClick={() => move("open", m.now_open({ title: name }))}
+              >
+                {m.reopen()}
+              </Button>
+              <Button
+                ref={opener}
+                look="quiet"
+                disabled={busy}
+                aria-label={m.delete_idea({ title: name })}
+                onClick={ask}
+              >
+                {m.delete()}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}

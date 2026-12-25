@@ -1,0 +1,122 @@
+import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { api } from "../../convex/_generated/api.js";
+import { formatPrice } from "../../shared/money.ts";
+import { shopHost } from "../../shared/shopLink.ts";
+import { m } from "../paraglide/messages.js";
+import { getLocale } from "../paraglide/runtime.js";
+import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Field } from "../ui/Field.tsx";
+import { Choice } from "./FormParts.tsx";
+import { type Copied, copyable, type PrivateIdea } from "./privateIdea.ts";
+import { MissingPrivateIdea } from "./PrivateIdeas.tsx";
+import { Loading, Screen } from "./Screen.tsx";
+import { useForm } from "./useForm.ts";
+
+/**
+ * Choosing what a list may learn from a private idea. Nothing is saved here: the form for a new idea
+ * opens with just that in it, and only what the organiser saves there is on the list.
+ */
+export function CopyPage() {
+  const { ideaId } = useParams();
+  const saved = useQuery(api.owner.privateIdeas.mine);
+  const lists = useQuery(api.owner.lists.mine);
+  if (!saved || !lists) return <Loading />;
+  const idea = saved.ideas.find(({ id }) => id === ideaId);
+  if (!idea) return <MissingPrivateIdea />;
+  if (lists.length === 0) {
+    return (
+      <Screen title={m.copy_to_list()} intro={m.no_lists()}>
+        <Link to="/" className={buttonStyle("primary", "mt-6")}>
+          {m.start_list()}
+        </Link>
+      </Screen>
+    );
+  }
+  return <CopyForm idea={idea} lists={lists} />;
+}
+
+type Props = { idea: PrivateIdea; lists: FunctionReturnType<typeof api.owner.lists.mine> };
+
+function CopyForm({ idea, lists }: Props) {
+  const navigate = useNavigate();
+  const [listId, setListId] = useState<string>(lists.length === 1 ? lists[0]!.id : "");
+  // What they would spend is their own business, so the price has to be asked for.
+  const [taken, setTaken] = useState<(keyof Copied)[]>(["title", "details", "url"]);
+  const all = copyable(idea);
+  const parts = [
+    { key: "title", name: m.copy_name(), value: all.title },
+    { key: "details", name: m.copy_details(), value: all.details },
+    { key: "url", name: m.copy_link_part(), value: all.url && shopHost(all.url) },
+    { key: "price", name: m.copy_price(), value: all.price && formatPrice(all.price, getLocale()) },
+  ] as const;
+  const offered = parts.filter(({ value }) => value);
+
+  const { form, submit, showErrors } = useForm(listId !== "", async () => {
+    const copied: Copied = {
+      title: taken.includes("title") ? all.title : "",
+      details: taken.includes("details") ? all.details : "",
+      url: taken.includes("url") ? all.url : "",
+      price: taken.includes("price") ? all.price : null,
+    };
+    void navigate(`/lists/${listId}/wishes/new`, { state: { copied } });
+  });
+
+  return (
+    <Screen title={m.copy_to_list()} intro={m.copy_intro()}>
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
+        <Field
+          label={m.copy_which_list()}
+          error={showErrors && !listId ? m.copy_list_missing() : undefined}
+        >
+          {(control) => (
+            <select
+              {...control}
+              value={listId}
+              onChange={(event) => setListId(event.target.value)}
+            >
+              <option value="" disabled>
+                {m.copy_choose_list()}
+              </option>
+              {lists.map(({ id, title, profileName }) => (
+                <option key={id} value={id}>
+                  {`${title} · ${m.for_person({ name: profileName })}`}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        {offered.length > 0 && (
+          <fieldset>
+            <legend className="font-semibold">{m.copy_what()}</legend>
+            <div className="mt-1 grid gap-2">
+              {offered.map(({ key, name, value }) => (
+                <Choice
+                  key={key}
+                  type="checkbox"
+                  title={name}
+                  hint={value ?? undefined}
+                  checked={taken.includes(key)}
+                  onChange={() =>
+                    setTaken(
+                      taken.includes(key) ? taken.filter((other) => other !== key) : [...taken, key],
+                    )
+                  }
+                />
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <p className="text-muted">{m.copy_stays()}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit">{m.copy_next()}</Button>
+          <Link to="/private" className={buttonStyle("secondary")}>
+            {m.cancel()}
+          </Link>
+        </div>
+      </form>
+    </Screen>
+  );
+}

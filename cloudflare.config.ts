@@ -14,6 +14,8 @@ export default defineConfig({
         "/",
         "/lists",
         "/lists/*",
+        "/private",
+        "/private/*",
         "/sign-in",
       ],
     },

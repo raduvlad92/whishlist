@@ -1,12 +1,13 @@
 import { v } from "convex/values";
 import { firstWishes, LIMITS, listInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
-import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
+import { mutation, query, type QueryCtx } from "../_generated/server";
 import { announceEdit } from "../lib/shares.ts";
 import { currency } from "../lib/validators.ts";
 import { insertWish, isShared, listedWishes, optionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
+import { profileFor, tidyProfiles } from "./profiles.ts";
 
 /** Lists in use, newest first. Closed and archived lists are left out. */
 async function currentLists(ctx: QueryCtx, account: Doc<"accounts">): Promise<Doc<"lists">[]> {
@@ -79,22 +80,6 @@ const listFields = {
   occasionDate: v.union(v.string(), v.null()),
 };
 
-/** Lists for the same nickname belong to the same person. */
-async function profileFor(
-  ctx: MutationCtx,
-  account: Doc<"accounts">,
-  displayName: string,
-): Promise<Id<"profiles">> {
-  const profiles = await ctx.db
-    .query("profiles")
-    .withIndex("by_account", (q) => q.eq("accountId", account._id))
-    .take(LIMITS.profiles);
-  const existing = profiles.find((profile) => profile.displayName === displayName);
-  if (existing) return existing._id;
-  if (profiles.length >= LIMITS.profiles) throw refuse("limit");
-  return ctx.db.insert("profiles", { accountId: account._id, displayName });
-}
-
 /**
  * Saves a draft from someone's browser as a new list. The draft's key makes this safe to repeat:
  * however often it arrives, there is one list.
@@ -122,6 +107,7 @@ export const create = mutation({
       state: "draft",
       revision: 1,
     });
+    await tidyProfiles(ctx, account);
     for (const title of titles) {
       const options = [{ id: null, label: "", price: null, offers: [] }];
       const wish = { kind: "exact" as const, title, note: null, mostWanted: false, tags: [], options };
@@ -140,6 +126,7 @@ export const update = mutation({
     const account = await requireAccount(ctx);
     const profileId = await profileFor(ctx, account, profileName);
     await ctx.db.patch("lists", list._id, { ...fields, profileId, revision: revision + 1 });
+    await tidyProfiles(ctx, account, list.profileId);
     // The title is the only one of these that people with a link can see.
     if (fields.title !== list.title) await announceEdit(ctx, list._id);
     return null;

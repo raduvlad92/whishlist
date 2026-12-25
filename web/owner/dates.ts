@@ -4,3 +4,7 @@ export function formatDate(date: string, locale: string): string {
     new Date(`${date}T00:00:00Z`),
   );
 }
+
+/** Shows the day on which something happened, where the organiser is. */
+export const formatDay = (moment: number, locale: string): string =>
+  new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(moment);

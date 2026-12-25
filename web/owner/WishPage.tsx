@@ -1,17 +1,18 @@
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Field } from "../ui/Field.tsx";
 import { Choice, CurrencyField, FormFooter } from "./FormParts.tsx";
-import { showWholeList } from "./Ideas.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { OptionEditor } from "./OptionEditor.tsx";
+import type { Copied } from "./privateIdea.ts";
 import { Loading, Screen } from "./Screen.tsx";
 import { TagsField } from "./TagsField.tsx";
 import { useForm } from "./useForm.ts";
-import { fieldsOf, readFields, type WishFields, withKind } from "./wishForm.ts";
+import { forgetView } from "./views.ts";
+import { fieldsFrom, fieldsOf, readFields, type WishFields, withKind } from "./wishForm.ts";
 
 /** Adds an idea, or edits the one that the address names. */
 export function WishPage() {
@@ -28,7 +29,12 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
   const navigate = useNavigate();
   const add = useMutation(api.owner.wishes.add);
   const update = useMutation(api.owner.wishes.update);
-  const [fields, setFields] = useState(() => fieldsOf(wish, list.currency));
+  /** What CopyPage took from a private idea. */
+  const { state } = useLocation() as { state: { copied?: Copied } | null };
+  const copied = (!wish && state?.copied) || null;
+  const [fields, setFields] = useState(() =>
+    copied ? fieldsFrom(copied, list.currency) : fieldsOf(wish, list.currency),
+  );
   const [revision, setRevision] = useState(wish?.revision ?? 0);
   const change = (changed: Partial<WishFields>) => setFields({ ...fields, ...changed });
 
@@ -43,7 +49,7 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
         await update({ wishId: wish.id, revision: base, wish: input });
       } else {
         await add({ listId: list.id, wish: input });
-        showWholeList(list.id);
+        forgetView(list.id);
       }
       void navigate(`/lists/${list.id}`);
     },
@@ -56,7 +62,10 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
 
   const locked = wish?.kindLocked ?? false;
   return (
-    <Screen title={wish ? m.edit_idea_title() : m.add_idea()}>
+    <Screen
+      title={copied ? m.copy_review_title() : wish ? m.edit_idea_title() : m.add_idea()}
+      intro={copied && m.copy_review_intro({ list: list.title })}
+    >
       <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
         <Field label={m.idea_title()} error={showErrors ? errors.title : undefined}>
           {(control) => (
@@ -101,7 +110,11 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
           error={showErrors ? errors.tags : undefined}
           onChange={(tags) => change({ tags })}
         />
-        <FormFooter {...status} onReload={reload} back={`/lists/${list.id}`} />
+        <FormFooter
+          {...status}
+          onReload={reload}
+          back={copied ? "/private" : `/lists/${list.id}`}
+        />
       </form>
     </Screen>
   );

@@ -6,6 +6,7 @@ import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { SignInForm, signOut } from "./auth.tsx";
 import { forgetBrowser, recogniseBrowser } from "./browser.ts";
+import { CopyPage } from "./CopyPage.tsx";
 import { Home } from "./Home.tsx";
 import { LinkEditor } from "./LinkEditor.tsx";
 import { LinkPage } from "./LinkPage.tsx";
@@ -13,9 +14,12 @@ import { ListPage } from "./ListPage.tsx";
 import { ListSettings } from "./ListSettings.tsx";
 import { Lists } from "./Lists.tsx";
 import { PastePage } from "./PastePage.tsx";
+import { PrivateIdeaPage } from "./PrivateIdeaPage.tsx";
+import { PrivateIdeas } from "./PrivateIdeas.tsx";
 import { ReviewPage } from "./ReviewPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
 import { Loading, Screen } from "./Screen.tsx";
+import { forgetAllViews } from "./views.ts";
 import { WishPage } from "./WishPage.tsx";
 
 export function App() {
@@ -37,6 +41,10 @@ export function App() {
           <Route path="/lists/:listId/paste/:batchId" element={<ReviewPage />} />
           <Route path="/lists/:listId/wishes/new" element={<WishPage />} />
           <Route path="/lists/:listId/wishes/:wishId" element={<WishPage />} />
+          <Route path="/private" element={<PrivateIdeas />} />
+          <Route path="/private/new" element={<PrivateIdeaPage />} />
+          <Route path="/private/:ideaId" element={<PrivateIdeaPage />} />
+          <Route path="/private/:ideaId/copy" element={<CopyPage />} />
         </Route>
         <Route
           path="*"
@@ -71,7 +79,10 @@ function Header() {
         <Button
           look="quiet"
           className="-mr-2"
-          onClick={() => void forgetBrowser().then(signOut)}
+          onClick={() => {
+            forgetAllViews();
+            void forgetBrowser().then(signOut);
+          }}
         >
           {m.sign_out()}
         </Button>
