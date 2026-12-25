@@ -17,10 +17,25 @@ const looks = {
 type Look = keyof typeof looks;
 
 export const buttonStyle = (look: Look = "primary", className = "") =>
-  `inline-flex items-center justify-center gap-2 rounded-md py-1.5 text-center leading-tight font-bold transition-[translate,background-color] duration-100 disabled:cursor-not-allowed disabled:opacity-60 ${looks[look]} ${className}`;
+  `inline-flex items-center justify-center gap-2 rounded-md py-1.5 text-center leading-tight font-bold transition-[translate,background-color] duration-100 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 ${looks[look]} ${className}`;
 
-type ButtonProps = ComponentProps<"button"> & { look?: Look };
+type ButtonProps = ComponentProps<"button"> & {
+  look?: Look;
+  /**
+   * Waits for an answer and ignores presses until then. Unlike `disabled`, it keeps the focus, for
+   * a button that is still there afterwards.
+   */
+  busy?: boolean;
+};
 
-export function Button({ look = "primary", className = "", ...props }: ButtonProps) {
-  return <button type="button" className={buttonStyle(look, className)} {...props} />;
+export function Button({ look = "primary", className = "", busy, onClick, ...props }: ButtonProps) {
+  return (
+    <button
+      type="button"
+      className={buttonStyle(look, className)}
+      aria-disabled={busy || undefined}
+      onClick={busy ? undefined : onClick}
+      {...props}
+    />
+  );
 }

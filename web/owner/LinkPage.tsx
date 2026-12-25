@@ -1,13 +1,13 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { selectedWishes } from "../../shared/selection.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
+import { AddressField } from "../ui/AddressField.tsx";
 import { Button, buttonStyle } from "../ui/Button.tsx";
-import { Field } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { amountOf } from "../ui/words.ts";
@@ -161,14 +161,10 @@ function Contents({ ideas }: { ideas: Content[] }) {
 
 type AddressState = "loading" | "failed" | "unreadable" | { url: string };
 
-/** Phones have a menu for passing things on to other apps. Most desktop browsers do not. */
-const canShare = "share" in navigator;
-
 function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: string) => void }) {
   const reveal = useAction(api.owner.shares.reveal);
   const [address, setAddress] = useState<AddressState>("loading");
   const [showsCode, setShowsCode] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setAddress("loading");
@@ -194,53 +190,9 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
   if (address === "unreadable") return <p className="font-medium">{m.link_unreadable()}</p>;
 
   const url = address === "loading" ? "" : address.url;
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      onStatus(m.copied());
-    } catch {
-      input.current?.select();
-      onStatus(m.copy_by_hand());
-    }
-  }
-  async function passOn() {
-    try {
-      // Nothing about the list, because some apps show the title to whoever gets the message.
-      await navigator.share({ title: m.share_title(), url });
-    } catch (error) {
-      // Closing the menu without choosing an app also ends up here.
-      if (!(error instanceof DOMException && error.name === "AbortError"))
-        onStatus(m.share_failed());
-    }
-  }
   return (
     <div>
-      <Field label={m.link_address()}>
-        {(control) => (
-          <input
-            {...control}
-            ref={input}
-            readOnly
-            value={url || m.loading_page()}
-            onFocus={(event) => event.target.select()}
-          />
-        )}
-      </Field>
-      <div className="mt-3 flex flex-wrap gap-3">
-        {canShare && (
-          <Button disabled={!url} onClick={() => void passOn()}>
-            <Icon name="share" />
-            {m.share()}
-          </Button>
-        )}
-        <Button
-          look={canShare ? "secondary" : "primary"}
-          disabled={!url}
-          onClick={() => void copy()}
-        >
-          <Icon name="copy" />
-          {m.copy_link()}
-        </Button>
+      <AddressField label={m.link_address()} url={url} onStatus={onStatus}>
         <Button
           look="secondary"
           disabled={!url}
@@ -250,7 +202,7 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
           <Icon name="qr" />
           {m.qr_code()}
         </Button>
-      </div>
+      </AddressField>
       {showsCode && url && <QrCode url={url} />}
     </div>
   );

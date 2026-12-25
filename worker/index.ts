@@ -8,7 +8,9 @@ import {
   exchangeRequest,
   type ListView,
   pledgeRequest,
+  type PrivateLink,
   type Receipt,
+  recoverRequest,
   reserveRequest,
   servicePaths,
 } from "../shared/contracts.ts";
@@ -124,26 +126,41 @@ function passOn<T>(c: Ctx, reply: ConvexReply<T>, succeed: (body: T) => object) 
   return fail(c, reply.status, reply.code as ErrorCode);
 }
 
+/** Trades the secret of a link for permission, in a browser that may not have a session yet. */
+async function admit<T extends object>(
+  c: Ctx,
+  path: string,
+  secret: string,
+  input: object,
+  succeed: (body: T) => object,
+) {
+  const freshToken = randomSecret();
+  type Admitted = T & { usesFreshSession: boolean; sessionExpiresAt: number };
+  const reply = await callConvex<Admitted>(c.env, path, {
+    ...input,
+    secretDigest: await sha256(secret),
+    sessionDigest: await sessionDigest(c),
+    freshSessionDigest: await sha256(freshToken),
+  });
+  return passOn(c, reply, (body) => {
+    if (body.usesFreshSession) storeSession(c, freshToken, body.sessionExpiresAt);
+    else extendSession(c, body.sessionExpiresAt);
+    return succeed(body);
+  });
+}
+
 app.post("/api/guest/exchange", async (c) => {
   const input = await readBody(c, exchangeRequest);
   if (!input) return fail(c, 400, "invalid");
-  const freshToken = randomSecret();
-  const reply = await callConvex<{
-    usesFreshSession: boolean;
-    sessionExpiresAt: number;
-    list: ListView;
-  }>(c.env, servicePaths.exchange, {
-    publicId: input.publicId,
-    secretDigest: await sha256(input.secret),
-    sessionDigest: await sessionDigest(c),
-    freshSessionDigest: await sha256(freshToken),
-    ownerDigest: await ownerDigest(c),
-  });
-  return passOn(c, reply, ({ usesFreshSession, sessionExpiresAt, list }) => {
-    if (usesFreshSession) storeSession(c, freshToken, sessionExpiresAt);
-    else extendSession(c, sessionExpiresAt);
-    return list;
-  });
+  const visit = { publicId: input.publicId, ownerDigest: await ownerDigest(c) };
+  return admit<{ list: ListView }>(c, servicePaths.exchange, input.secret, visit, ({ list }) => list);
+});
+
+app.post("/api/recovery/exchange", async (c) => {
+  const input = await readBody(c, recoverRequest);
+  if (!input) return fail(c, 400, "invalid");
+  const { secret, requestKey } = input;
+  return admit(c, servicePaths.recover, secret, { requestKey }, () => ({}));
 });
 
 app.get("/api/guest/lists/:publicId", (c) => read<ListView>(c, servicePaths.list));
@@ -223,6 +240,18 @@ async function edit(c: Ctx, path: string, schema: typeof changeRequest | typeof 
 }
 app.post("/api/receipts/:receiptId/change", (c) => edit(c, servicePaths.change, changeRequest));
 app.post("/api/receipts/:receiptId/pledge", (c) => edit(c, servicePaths.adjust, adjustRequest));
+
+/** Makes a private link to one gift. Only this answer ever contains its secret. */
+app.post("/api/receipts/:receiptId/recovery", async (c) => {
+  const secret = randomSecret();
+  const input = { receiptId: c.req.param("receiptId"), secretDigest: await sha256(secret) };
+  return write<{ expiresAt: number }>(
+    c,
+    servicePaths.issue,
+    input,
+    ({ expiresAt }): PrivateLink => ({ secret, expiresAt }),
+  );
+});
 
 app.notFound(async (c) => {
   // Someone who mistyped an address gets a page that says so, and everything else gets an error.

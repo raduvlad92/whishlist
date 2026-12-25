@@ -133,6 +133,7 @@ A reveal is stored against that cookie, which signing out removes, so a new sign
 
 - The link `/g/<public-id>#<secret>` loads a static shell. The page POSTs the secret, removes it from the address bar and receives a `Secure`, `HttpOnly`, `SameSite` cookie. Its `__Host-` prefix stops other sites under `deletecookies.dev` from reading or replacing it. The exchange response includes the first page of wishes to save a round trip.
 - One browser has one session with several grants. A share grant covers one link at one version, and a receipt grant covers one commitment. They are separate tables with separate lifetimes. Rotating a link invalidates its share grants and leaves receipts alone.
+- A private link `/my-gifts#<secret>` is the way to a gift from another browser. The Worker makes the secret, and Convex stores only its digest in `recoveries`. The page waits for a press before it uses the link, because mail programs open links to check them. It then gives a receipt grant for one commitment and nothing else, so the new browser does not even learn which list the gift is on. The link works once within 24 hours, and a scheduled function deletes it after that. The request that used it may repeat itself if its answer got lost, and trying the link where the gift already is does not use it up. The first browser keeps its access.
 - Each Worker call to Convex carries a token valid for about 60 seconds, bound to the route and a hash of the body, with a key ID so credentials can be rotated.
 - State-changing requests need a matching `Origin` and a custom header.
 
@@ -148,6 +149,7 @@ These are added:
 | `wishPrivate` | Owner-only notes, kept out of any document a guest query reads |
 | `shareSecrets` | Encrypted link secrets for **Copy again**, kept out of any document a guest query reads |
 | `shareMarkers` | Freshness values per share, newest wins (4.2) |
+| `recoveries` | Digests of private links, at most five per commitment |
 | `operations` | Request keys and payload hashes, kept for at least 24 hours |
 | `ownerSessions` | Digest of the cookie that marks an organiser's browser |
 | `reveals` | Which owner session confirmed the spoiler warning, for which list |
@@ -227,7 +229,7 @@ The two tracks are independent and can run in parallel.
 | 4 | QR code, native share, expiry, greeting, generic link preview. *Done* | SHR-01 |
 | 5 | Themes and covers. *Done, with a drawn cover for each theme. Your own pictures come with B2* | ORG-02 |
 | 6 | German, Italian and Romanian text, dates, plurals, currency precision. *Done. Chats still show the preview of a link in English, because the page is the same for every link* | SHR-03, T12 |
-| 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details | RSV-02, T08 |
+| 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details. *Links are done and are called private links in the app. Everything with email needs a Resend account* | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5, except that deleting the data after 30 days comes with ticket 10* | T13 |
 | 9 | Gift coordination reveal, stale flags, void, also for pledges. Guests read “The organiser isn’t told” in two places (`choose_hint`, `bought_next_step`), which then needs to mention the reveal | SHR-02, RSV-01 |
 | 10 | Account export and deletion, retention sweeps, including batches that are finished | §10.2, T14 |
@@ -334,7 +336,8 @@ Resolved as described.
 | *Surprise me* has optional offers like every wish | It has a budget but no shop links, because choosing is up to the guest |
 | The guest list endpoint is described with filters and pages | It has neither. A link shows at most 200 ideas, so the page loads all of them, then searches and filters by itself. A search can then never find something the link leaves out |
 | New ideas stay off existing links until selected, and nothing says how an organiser notices | The list names the ideas that came during this visit and that no link shows, and puts them on a link with one press. Every idea says when nobody else, or only part of it, can be seen |
-| A reservation is lost from view in another browser until recovery links exist (RSV-02) | The list tells guests to open the link where they chose the gift. M3 ticket 7 adds the way back from anywhere |
+| Two pledges for one contribution can meet in one browser through a private link, although each browser makes only one | Both stay, and both can be changed. The list shows one with the idea and the other among the guest's own gifts |
+| "An authorised holder can issue another" does not say what happens to the links before it | They keep working until used or expired, up to five. Otherwise asking twice would break the link that someone has already sent to themselves |
 | A cap is per link, but nothing says how it treats contributions, ideas without a price or a shop that is cheaper than the others | Contributions pass, but have to be ticked one by one. Without a price in the currency of the list, an idea stays off, and its page says that it needs one. Of several shops, only those that fit are shown |
 | A price can rise above the cap after publication | The option leaves the link at once and comes back when it fits again. The list, the idea and the link all say so to the organiser. Saving the link again approves only what it shows at that moment |
 | Rate limits are described as if global | Cloudflare's limiter counts per location. Use it for traffic spikes, and enforce exact limits for email and imports in Convex |

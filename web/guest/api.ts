@@ -5,7 +5,9 @@ import type {
   ErrorCode,
   ListView,
   PledgeRequest,
+  PrivateLink,
   Receipt,
+  RecoverRequest,
   ReserveRequest,
 } from "../../shared/contracts.ts";
 
@@ -44,6 +46,12 @@ export const reserve = (request: ReserveRequest) =>
 export const pledge = (request: PledgeRequest) =>
   call<{ receipt: Receipt }>("/api/guest/pledges", request);
 export const getReceipts = () => call<{ receipts: Receipt[] }>("/api/receipts");
+/** Makes a private link, with which another browser can manage this gift as well. */
+export const issueLink = (receiptId: string) =>
+  call<PrivateLink>(`/api/receipts/${receiptId}/recovery`, {});
+/** Uses a private link. */
+export const recover = (request: RecoverRequest) =>
+  call<object>("/api/recovery/exchange", request);
 export const changeReceipt = (receiptId: string, request: ChangeRequest) =>
   call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/change`, request);
 export const adjustPledge = (receiptId: string, request: AdjustRequest) =>

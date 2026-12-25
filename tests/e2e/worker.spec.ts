@@ -110,6 +110,37 @@ test("the mark of an organiser's browser is out of reach for scripts", async ({ 
   expect(await (await mark()).json()).not.toEqual({ digest });
 });
 
+test("a private link gives a browser a session of its own, out of reach for scripts", async ({
+  playwright,
+}) => {
+  const { links } = await seedLeo();
+  const open = () => playwright.request.newContext({ baseURL: origin });
+  const phone = await open();
+  const list = await (await send(phone, "/api/guest/exchange", links.class)).json();
+  const [{ id: wishId, view, options }] = list.wishes;
+  const { publicId } = links.class;
+  const choice = { publicId, wishId, view, optionId: options[0].id, requestKey: randomSecret() };
+  const { receipt } = await (await send(phone, "/api/guest/reservations", choice)).json();
+  const issued = await send(phone, `/api/receipts/${receipt.id}/recovery`, {});
+  const { secret, expiresAt } = await issued.json();
+  expect(expiresAt - Date.now()).toBeGreaterThan(23 * 60 * 60 * 1000);
+  expect(issued.headers()["cache-control"]).toBe("no-store");
+
+  const laptop = await open();
+  // Whoever only knows the gift, and not the secret, gets nothing.
+  expect((await send(laptop, `/api/receipts/${receipt.id}/recovery`, {})).status()).toBe(404);
+  const use = (context: APIRequestContext, data: object, headers?: object) =>
+    send(context, "/api/recovery/exchange", { requestKey: randomSecret(), ...data }, headers);
+  expect((await use(laptop, { secret }, { "X-Wishlist": "1" })).status()).toBe(403);
+  expect((await use(laptop, { secret: secret.slice(1) })).status()).toBe(400);
+  expect((await use(laptop, { secret: randomSecret() })).status()).toBe(404);
+  const used = await use(laptop, { secret });
+  expect(await used.json()).toEqual({});
+  expect(used.headers()["set-cookie"]).toMatch(/^guest=.{43}; .*HttpOnly.*SameSite=Lax/);
+  expect((await (await laptop.get("/api/receipts")).json()).receipts).toHaveLength(1);
+  expect((await use(await open(), { secret })).status()).toBe(404);
+});
+
 test("a browser that keeps sending changes is slowed down, and others are not", async ({
   playwright,
 }) => {

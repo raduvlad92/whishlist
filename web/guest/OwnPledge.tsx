@@ -11,6 +11,7 @@ import { Goal } from "./Goal.tsx";
 import { PledgeForm } from "./PledgeForm.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
+import { WayBack } from "./WayBack.tsx";
 import { announcement } from "./words.ts";
 
 /** Null takes the pledge back. */
@@ -107,7 +108,7 @@ export function OwnPledge({ receipt, pledge, disabled = false, ...props }: Props
           </Button>
         </div>
       )}
-      {!receipt.readOnly && <p className="mt-3 text-muted">{m.same_browser()}</p>}
+      {!receipt.readOnly && <WayBack receiptId={receipt.id} />}
     </div>
   );
 }

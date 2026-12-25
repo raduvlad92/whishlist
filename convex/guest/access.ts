@@ -123,7 +123,10 @@ export async function openReceipt(
   return held && held.receipt;
 }
 
-/** What this session pledged for a contribution. There is never more than one active pledge. */
+/**
+ * What this session pledged for a contribution. Only someone who pledged in two browsers and then
+ * brought both pledges together has more than one, and gets the one that came last.
+ */
 export async function findPledge(
   ctx: QueryCtx,
   session: Doc<"guestSessions">,
@@ -158,6 +161,26 @@ export async function heldGifts(
   return held.filter((gift) => gift !== null).filter(({ receipt }) => receipt.state !== "released");
 }
 
+type Gift = {
+  commitment: Doc<"commitments">;
+  wish: Doc<"wishes"> | null;
+  list: Doc<"lists"> | null;
+};
+
+/** What somebody took on, for as long as guests can look that up at all. */
+export async function findGift(
+  ctx: QueryCtx,
+  commitmentId: Id<"commitments">,
+  now: number,
+): Promise<Gift | null> {
+  const commitment = await ctx.db.get("commitments", commitmentId);
+  if (!commitment) return null;
+  const wish = await ctx.db.get("wishes", commitment.wishId);
+  const list = wish && (await ctx.db.get("lists", wish.listId));
+  if (list && list.closedAt !== null && list.closedAt + RECEIPT_AFTER_CLOSING <= now) return null;
+  return { commitment, wish, list };
+}
+
 async function openGrant(
   ctx: QueryCtx,
   session: Doc<"guestSessions">,
@@ -165,12 +188,10 @@ async function openGrant(
   now: number,
 ): Promise<HeldGift | null> {
   if (grant.expiresAt <= now) return null;
-  const commitment = await ctx.db.get("commitments", grant.commitmentId);
-  if (!commitment) return null;
+  const gift = await findGift(ctx, grant.commitmentId, now);
+  if (!gift) return null;
+  const { commitment, wish, list } = gift;
   const { wishId } = commitment;
-  const wish = await ctx.db.get("wishes", wishId);
-  const list = wish && (await ctx.db.get("lists", wish.listId));
-  if (list && list.closedAt !== null && list.closedAt + RECEIPT_AFTER_CLOSING <= now) return null;
   const isActive = list?.state === "active";
   const share = commitment.shareId && (await ctx.db.get("shares", commitment.shareId));
   const canOpen =

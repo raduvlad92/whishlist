@@ -102,9 +102,9 @@ export const view = internalQuery({
       return { role: "recipient", ...common, wishes: visible.map(forRecipient) };
     }
     const wishes = await Promise.all(visible.map((wish) => forGuest(ctx, session, wish, now)));
-    const shown = new Set(visible.map(({ wish }) => wish._id));
+    const shown = new Set(wishes.flatMap((wish) => (wish.status === "mine" ? wish.receipt.id : [])));
     const unlistedGifts = (await heldGifts(ctx, session, now))
-      .filter(({ listId, wishId }) => listId === list._id && !shown.has(wishId))
+      .filter(({ listId, receipt }) => listId === list._id && !shown.has(receipt.id))
       .map(({ receipt }) => receipt);
     return { role: "guest", ...common, wishes, unlistedGifts };
   },

@@ -31,7 +31,8 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 3. Say what others learn, before anyone has to ask. Other guests see that a gift is taken, not by whom, and the organiser isn't told.
 4. Nothing jumps. Where an idea belongs is decided when the page opens. A gift that is taken later stays where it is and says so.
 5. Your own gifts come first when you return.
-6. Tools appear when they help. Searching starts at nine ideas, "Available" once something is taken, and a price limit has to leave at least three ideas.
+6. A gift belongs to one browser, so its card says what to do before leaving that browser, and offers a private link. It never insists.
+7. Tools appear when they help. Searching starts at nine ideas, "Available" once something is taken, and a price limit has to leave at least three ideas.
 
 **For organisers**
 
@@ -58,6 +59,7 @@ There are five, in [web/ui/Button.tsx](../web/ui/Button.tsx).
 - A button that goes away must not let another one slide into its place. A second press would hit the wrong one.
 - If the next screen has a button in the same place, that one waits for a moment (`isSecondStep` of `ActionBar`). Otherwise a double tap on **Save** would also answer the question behind it.
 - A press on a button that replaces itself keeps the focus on the page. The new button is the same element, or the focus moves to the heading that says what happened.
+- A button that waits for an answer and stays afterwards is `busy`, not `disabled`. A disabled button drops the focus, and people with a keyboard would start again at the top of the page.
 - Anything that cannot be undone asks first, in place, with [Question](../web/ui/Question.tsx). There are no dialogs.
 
 ## Words

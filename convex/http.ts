@@ -4,9 +4,11 @@ import {
   adjustCall,
   changeCall,
   exchangeCall,
+  issueCall,
   listCall,
   pledgeCall,
   receiptsCall,
+  recoverCall,
   reserveCall,
   revealCall,
   servicePaths,
@@ -110,5 +112,15 @@ serviceRoute(servicePaths.change, changeCall, async (ctx, input) =>
 serviceRoute(servicePaths.adjust, adjustCall, async (ctx, input) =>
   answerOf(await ctx.runMutation(internal.guest.pledges.adjust, input)),
 );
+
+serviceRoute(servicePaths.issue, issueCall, async (ctx, input) => {
+  const issued = await ctx.runMutation(internal.guest.recovery.issue, input);
+  return issued ? ok(issued) : unavailable;
+});
+
+serviceRoute(servicePaths.recover, recoverCall, async (ctx, input) => {
+  const entry = await ctx.runMutation(internal.guest.recovery.recover, input);
+  return entry ? ok(entry) : unavailable;
+});
 
 export default http;

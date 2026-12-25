@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, type Ref, useEffect } from "react";
 import { Cover } from "./Cover.tsx";
 import { LanguagePicker } from "./LanguagePicker.tsx";
 import { Paper } from "./Paper.tsx";
@@ -31,19 +31,22 @@ export function Page({ title, announcement, cover, children }: PageProps) {
 
 type MessageProps = Omit<PageProps, "cover" | "children"> & {
   heading: string;
+  headingRef?: Ref<HTMLHeadingElement>;
   body: string;
   children?: ReactNode;
 };
 
 /** A page with a single thing to say, on the tag of a gift that can't be opened. */
-export function MessagePage({ title, announcement, heading, body, children }: MessageProps) {
+export function MessagePage({ title, announcement, heading, body, ...props }: MessageProps) {
+  const { headingRef, children } = props;
   return (
     <Frame title={title} announcement={announcement}>
       <Cover
         title={heading}
-        greeting={body}
+        headingRef={headingRef}
         className="min-h-dvh sm:[--x:calc(50%-11.25rem)] sm:[--y:22dvh]"
       >
+        <p className="mt-1.5 text-lg leading-snug text-muted">{body}</p>
         {children}
       </Cover>
     </Frame>

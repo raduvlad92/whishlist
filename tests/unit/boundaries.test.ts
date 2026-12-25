@@ -13,7 +13,7 @@ const files = (dir: string) =>
  */
 test.each(files("convex/owner"))("%s stays blind to reservations", (file) => {
   const source = readFileSync(file, "utf8");
-  expect(source).not.toMatch(/wishSlots|commitments|shareMarkers|receiptGrants|operations/);
+  expect(source).not.toMatch(/wishSlots|commitments|shareMarkers|receiptGrants|recoveries|operations/);
   expect(source).not.toMatch(/from "\.\.\/(coordination|guest)\//);
 });
 

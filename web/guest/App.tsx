@@ -5,7 +5,6 @@ import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Cover } from "../ui/Cover.tsx";
-import { Icon } from "../ui/Icon.tsx";
 import { Options } from "../ui/Options.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
 import { Bar } from "./Bar.tsx";
@@ -15,6 +14,7 @@ import { ThemeContext } from "../ui/Themed.tsx";
 import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
 import { Invitation } from "./Invitation.tsx";
+import { MyGiftsLink } from "./MyGiftsLink.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
 
@@ -203,14 +203,5 @@ function ChoseEarlier() {
       <p>{m.chose_earlier()}</p>
       <MyGiftsLink />
     </div>
-  );
-}
-
-function MyGiftsLink() {
-  return (
-    <a href="/my-gifts" className={buttonStyle("quiet", "-ml-2")}>
-      {m.my_gifts()}
-      <Icon name="next" className="size-4" />
-    </a>
   );
 }
