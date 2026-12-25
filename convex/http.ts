@@ -6,6 +6,7 @@ import {
   listCall,
   receiptsCall,
   reserveCall,
+  revealCall,
   servicePaths,
 } from "../shared/contracts.ts";
 import { verifyServiceToken } from "../shared/serviceToken.ts";
@@ -23,6 +24,7 @@ type Reply = { status: number; body: unknown };
 const ok = (body: unknown): Reply => ({ status: 200, body });
 const failed = (status: number, code: string): Reply => ({ status, body: { error: { code } } });
 const unavailable = failed(404, "unavailable");
+const ownList = failed(409, "own_list");
 
 function serviceRoute<Schema extends z.ZodType>(
   path: string,
@@ -50,23 +52,32 @@ function serviceRoute<Schema extends z.ZodType>(
 serviceRoute(servicePaths.exchange, exchangeCall, async (ctx, input) => {
   const session = await ctx.runMutation(internal.guest.sessions.exchange, input);
   if (!session) return unavailable;
+  if (session === "own_list") return ownList;
   const list = await ctx.runQuery(internal.guest.lists.view, {
     publicId: input.publicId,
     sessionDigest: session.usesFreshSession ? input.freshSessionDigest : input.sessionDigest!,
+    ownerDigest: input.ownerDigest,
     now: Date.now(),
   });
+  if (list === "own_list") return ownList;
   return list ? ok({ ...session, list }) : unavailable;
 });
 
 serviceRoute(servicePaths.list, listCall, async (ctx, input) => {
   const list = await ctx.runQuery(internal.guest.lists.view, { ...input, now: Date.now() });
+  if (list === "own_list") return ownList;
   return list ? ok(list) : unavailable;
 });
 
 serviceRoute(servicePaths.version, listCall, async (ctx, input) => {
   const version = await ctx.runQuery(internal.guest.lists.version, { ...input, now: Date.now() });
+  if (version === "own_list") return ownList;
   return version ? ok(version) : unavailable;
 });
+
+serviceRoute(servicePaths.reveal, revealCall, async (ctx, input) =>
+  (await ctx.runMutation(internal.guest.reveals.confirm, input)) ? ok({}) : unavailable,
+);
 
 serviceRoute(servicePaths.reserve, reserveCall, async (ctx, input) => {
   const result = await ctx.runMutation(internal.guest.reservations.reserve, input);

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 
 type Props = {
   title: string;
@@ -17,7 +17,7 @@ export function Card({ title, note, answers = 0, level = 2, children }: Props) {
   const headingId = useId();
   const Heading = `h${level}` as const;
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (answers > 0) heading.current?.focus();
   }, [answers]);
 

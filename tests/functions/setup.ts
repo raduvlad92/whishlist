@@ -33,18 +33,35 @@ export async function setup() {
   });
   const { id: wishId, options } = wishes[0]!;
 
-  const exchange = async (link: Link, sessionDigest: string | null = null) => {
+  /** `ownerDigest` stands for a browser in which an organiser is signed in. */
+  const exchange = async (
+    link: Link,
+    sessionDigest: string | null = null,
+    ownerDigest: string | null = null,
+  ) => {
     const freshSessionDigest = await sha256(randomSecret());
     const result = await t.mutation(internal.guest.sessions.exchange, {
       publicId: link.publicId,
       secretDigest: await sha256(link.secret),
       sessionDigest,
       freshSessionDigest,
+      ownerDigest,
     });
+    if (result === "own_list") return null;
     return result && (result.usesFreshSession ? freshSessionDigest : sessionDigest!);
   };
-  const view = (link: Link, sessionDigest: string) =>
-    t.query(internal.guest.lists.view, { publicId: link.publicId, sessionDigest, now: Date.now() });
+  const read = (link: Link, sessionDigest: string, ownerDigest: string | null = null) =>
+    t.query(internal.guest.lists.view, {
+      publicId: link.publicId,
+      sessionDigest,
+      ownerDigest,
+      now: Date.now(),
+    });
+  const view = async (link: Link, sessionDigest: string) => {
+    const list = await read(link, sessionDigest);
+    if (list === "own_list") throw new Error("Only organisers are warned");
+    return list;
+  };
   const reserve = async (
     link: Link,
     sessionDigest: string,
@@ -106,6 +123,7 @@ export async function setup() {
     wishId,
     options,
     exchange,
+    read,
     view,
     reserve,
     change,

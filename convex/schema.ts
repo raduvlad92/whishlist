@@ -103,6 +103,19 @@ export default defineSchema({
     expiresAt: v.number(),
   }).index("by_digest", ["digest"]),
 
+  /** Browsers in which an organiser is signed in. Only used to warn them, never to let them in. */
+  ownerSessions: defineTable({
+    digest: v.string(),
+    accountId: v.id("accounts"),
+    expiresAt: v.number(),
+  }).index("by_digest", ["digest"]),
+
+  /** Lists whose organiser chose to see what is covered, until they sign out. */
+  reveals: defineTable({
+    ownerSessionId: v.id("ownerSessions"),
+    listId: v.id("lists"),
+  }).index("by_owner_session_and_list", ["ownerSessionId", "listId"]),
+
   shareGrants: defineTable({
     sessionId: v.id("guestSessions"),
     shareId: v.id("shares"),

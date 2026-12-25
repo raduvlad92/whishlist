@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 7 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 ticket 8 comes next.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. What is left before M2 is putting M1 online.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -113,9 +113,9 @@ Every place where a reservation could show itself to the owner or recipient:
 | Withdrawing or editing a reserved wish shows a different warning | The same wording always appears, whether or not someone chose it |
 | Changing a contribution target fails only when pledges exist | The review step always appears, even with no pledges |
 | Export, usage page or error text mentions commitments | Export states only that coordination data is excluded. Errors use generic codes |
-| Owner opens their own guest link | On sign-in the Worker sets a signed HttpOnly cookie. The guest exchange recognises the list's owner and asks for the spoiler confirmation before returning any list |
+| Owner opens their own guest link | On sign-in the Worker sets a random HttpOnly cookie, and the app registers its digest with the account in Convex. It grants nothing. Every guest read recognises the list's owner and asks for the spoiler confirmation before returning any list |
 
-A reveal is stored against the owner's current sign-in session, so a new session asks again. M0 ticket 7 checks that the required Clerk claims reach Convex.
+A reveal is stored against that cookie, which signing out removes, so a new sign-in asks again. A Clerk session that ends without signing out keeps it for up to 30 days. M0 ticket 7 checks whether Clerk's session ID reaches Convex, which would close that gap.
 
 ### 4.4 Shares and eligibility
 
@@ -143,6 +143,7 @@ The tables in PRD section 9.3 stand. These are added:
 | `shareSecrets` | Encrypted link secrets for **Copy again**, kept out of any document a guest query reads |
 | `shareMarkers` | Freshness values per share, newest wins (4.2) |
 | `operations` | Request keys and payload hashes, kept for at least 24 hours |
+| `ownerSessions` | Digest of the cookie that marks an organiser's browser |
 | `reveals` | Which owner session confirmed the spoiler warning, for which list |
 | `quotas` | Import, upload and email counters per owner |
 | `deletionLedger` | Deleted account references, reapplied after any restore |
@@ -178,7 +179,7 @@ Ticket 6 has a specific concern. By default Cloudflare keeps copyright and conte
 | 5 | Share creation: select wishes and options, preview, publish, copy, rotate, revoke. *Done* | SHR-01, T07 |
 | 6 | Guest list and commitment screens: reserve, release, bought, undo, **My gifts**, request limits on guest routes. *Done* | RSV-01, RSV-02, T08 in part |
 | 7 | Lost connection after reserving: check the outcome before retrying. *Done* | T16 |
-| 8 | Recipient view and the owner-opens-guest-link warning | SHR-02, T06 |
+| 8 | Recipient view and the owner-opens-guest-link warning. *Done* | SHR-02, T06 |
 
 **Exit:** Leo's puzzle works on two phones. T05, T06, T07 and T16 pass for the wish types built so far.
 

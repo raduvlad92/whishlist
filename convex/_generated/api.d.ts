@@ -12,6 +12,7 @@ import type * as guest_access from "../guest/access.js";
 import type * as guest_lists from "../guest/lists.js";
 import type * as guest_receipts from "../guest/receipts.js";
 import type * as guest_reservations from "../guest/reservations.js";
+import type * as guest_reveals from "../guest/reveals.js";
 import type * as guest_sessions from "../guest/sessions.js";
 import type * as http from "../http.js";
 import type * as lib_shares from "../lib/shares.js";
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   "guest/lists": typeof guest_lists;
   "guest/receipts": typeof guest_receipts;
   "guest/reservations": typeof guest_reservations;
+  "guest/reveals": typeof guest_reveals;
   "guest/sessions": typeof guest_sessions;
   http: typeof http;
   "lib/shares": typeof lib_shares;

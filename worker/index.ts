@@ -13,7 +13,14 @@ import {
 import { randomSecret, sha256 } from "../shared/crypto.ts";
 import { callConvex, type ConvexReply } from "./convex.ts";
 import type { Env } from "./env.ts";
-import { extendSession, sessionDigest, storeSession } from "./session.ts";
+import {
+  extendSession,
+  forgetOwner,
+  markOwner,
+  ownerDigest,
+  sessionDigest,
+  storeSession,
+} from "./session.ts";
 
 type App = { Bindings: Env; Variables: { requestId: string } };
 type Ctx = Context<App>;
@@ -141,6 +148,7 @@ app.post("/api/guest/exchange", async (c) => {
     secretDigest: await sha256(input.secret),
     sessionDigest: await sessionDigest(c),
     freshSessionDigest: await sha256(freshToken),
+    ownerDigest: await ownerDigest(c),
   });
   return passOn(c, reply, ({ usesFreshSession, sessionExpiresAt, list }) => {
     if (usesFreshSession) storeSession(c, freshToken, sessionExpiresAt);
@@ -155,9 +163,28 @@ app.get("/api/guest/lists/:publicId/version", (c) => read<{ marker: string }>(c,
 async function read<T extends object>(c: Ctx, path: string) {
   const digest = await sessionDigest(c);
   if (!digest) return fail(c, 404, "unavailable");
-  const input = { publicId: c.req.param("publicId"), sessionDigest: digest };
+  const input = {
+    publicId: c.req.param("publicId"),
+    sessionDigest: digest,
+    ownerDigest: await ownerDigest(c),
+  };
   return passOn(c, await callConvex<T>(c.env, path, input), (body) => body);
 }
+
+/** An organiser agrees to see what is covered on their own list. */
+app.post("/api/guest/lists/:publicId/reveal", async (c) => {
+  const digest = await ownerDigest(c);
+  if (!digest) return fail(c, 404, "unavailable");
+  const input = { publicId: c.req.param("publicId"), ownerDigest: digest };
+  return passOn(c, await callConvex<object>(c.env, servicePaths.reveal, input), (body) => body);
+});
+
+/** The app registers the digest with Convex itself, where the organiser is signed in. */
+app.post("/api/owner/session", async (c) => c.json({ digest: await markOwner(c) }));
+app.delete("/api/owner/session", (c) => {
+  forgetOwner(c);
+  return c.json({});
+});
 
 /**
  * Carries out a guest's change. The request key makes a second attempt safe even if the first one

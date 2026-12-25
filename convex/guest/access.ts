@@ -20,6 +20,44 @@ export async function findSession(
   return session && session.expiresAt > now ? session : null;
 }
 
+export async function findOwnerSession(
+  ctx: QueryCtx,
+  digest: string,
+  now: number,
+): Promise<Doc<"ownerSessions"> | null> {
+  const session = await ctx.db
+    .query("ownerSessions")
+    .withIndex("by_digest", (q) => q.eq("digest", digest))
+    .unique();
+  return session && session.expiresAt > now ? session : null;
+}
+
+export function findReveal(
+  ctx: QueryCtx,
+  { ownerSessionId, listId }: { ownerSessionId: Id<"ownerSessions">; listId: Id<"lists"> },
+): Promise<Doc<"reveals"> | null> {
+  return ctx.db
+    .query("reveals")
+    .withIndex("by_owner_session_and_list", (q) =>
+      q.eq("ownerSessionId", ownerSessionId).eq("listId", listId),
+    )
+    .unique();
+}
+
+/** True if this link would spoil the surprise for the list's own organiser, who has to agree. */
+export async function wouldSpoil(
+  ctx: QueryCtx,
+  { share, list }: OpenShare,
+  ownerDigest: string | null,
+  now: number,
+): Promise<boolean> {
+  // A recipient link never shows what is covered.
+  if (share.role === "recipient" || ownerDigest === null) return false;
+  const session = await findOwnerSession(ctx, ownerDigest, now);
+  if (session?.accountId !== list.accountId) return false;
+  return (await findReveal(ctx, { ownerSessionId: session._id, listId: list._id })) === null;
+}
+
 type OpenShare = { share: Doc<"shares">; list: Doc<"lists"> };
 
 /** A link that currently works, whoever is asking. Checked on every single request. */

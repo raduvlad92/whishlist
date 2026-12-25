@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ListView } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
 import { Message, Page } from "../ui/Page.tsx";
@@ -10,7 +10,8 @@ import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
 
 export function App({ publicId }: { publicId: string }) {
-  const { state, stale, open, check, refresh, applyReceipt, applyUnlisted } = useList(publicId);
+  const { state, stale, open, openOwnList, check, refresh, applyReceipt, applyUnlisted } =
+    useList(publicId);
   const [announcement, setAnnouncement] = useState("");
 
   return (
@@ -24,6 +25,18 @@ export function App({ publicId }: { publicId: string }) {
       {state.status === "incomplete" && (
         <Message title={m.incomplete_title()} body={m.incomplete_body()}>
           <ChoseEarlier />
+        </Message>
+      )}
+      {state.status === "own_list" && (
+        <Message title={m.own_list_title()} body={m.own_list_body()}>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <a href="/lists" className={buttonStyle()}>
+              {m.back_to_my_lists()}
+            </a>
+            <Button look="secondary" onClick={() => void openOwnList()}>
+              {m.show_anyway()}
+            </Button>
+          </div>
         </Message>
       )}
       {state.status === "failed" && (

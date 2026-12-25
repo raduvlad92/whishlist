@@ -1,5 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
+  addressOf,
   button,
   expectAccessible,
   heading,
@@ -199,4 +200,53 @@ test("what a link shows can be changed", async ({ page, browser }) => {
   await returnToTab(guest);
   await expect(option(guest, "Galaxy")).toBeVisible();
   await expect(option(guest, "Moon")).toHaveCount(0);
+});
+
+test("organisers are warned before they open their own guest link", async ({
+  page,
+  context,
+  browser,
+}) => {
+  const { links, owner } = await openLeosList(page);
+  const own = await context.newPage();
+  const received: string[] = [];
+  own.on("response", async (response) => {
+    if (response.url().includes("/api/guest/")) {
+      received.push(await response.text().catch(() => ""));
+    }
+  });
+  const warning = heading(own, "This is your own list");
+  // The browser is registered in the background, moments after signing in.
+  await expect(async () => {
+    received.length = 0;
+    await own.goto("about:blank");
+    await own.goto(addressOf(links.class));
+    await expect(warning).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await expectAccessible(own);
+  expect(received.join()).not.toMatch(/puzzle|covered|available/);
+
+  // Leo's own link has nothing to spoil, and other people are not affected.
+  const recipient = await context.newPage();
+  await recipient.goto(addressOf(links.leo));
+  await expect(heading(recipient, "One space puzzle")).toBeVisible();
+  await openAsGuest(browser, new URL(addressOf(links.class), page.url()).href);
+
+  await button(own, "Show it anyway").click();
+  await expect(option(own, "Mars")).toBeVisible();
+  await expect(own).toHaveURL(`/g/${links.class.publicId}`);
+  await own.reload();
+  await expect(option(own, "Mars")).toBeVisible();
+
+  // Signing out ends it, and the next sign-in asks again.
+  await button(page, "Sign out").click();
+  await expect(heading(page, "Sign in")).toBeVisible();
+  await signIn(page, owner);
+  await expect(heading(page, "Leo's birthday")).toBeVisible();
+  await expect(async () => {
+    await returnToTab(own);
+    await expect(warning).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await own.getByRole("link", { name: "Back to my lists" }).click();
+  await expect(heading(own, "My lists")).toBeVisible();
 });

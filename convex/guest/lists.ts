@@ -4,7 +4,7 @@ import { LIMITS } from "../../shared/wishes.ts";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
 import { getSlot } from "../lib/slots.ts";
-import { findSession, heldGifts, openReceipt, openShare } from "./access.ts";
+import { findSession, heldGifts, openReceipt, openShare, wouldSpoil } from "./access.ts";
 
 type VisibleWish = { wish: Doc<"wishes">; view: string; options: OptionView[] };
 
@@ -53,14 +53,24 @@ async function forGuest(
   return receipt ? { ...base, status: "mine", receipt } : { ...base, status: "covered" };
 }
 
-const access = { publicId: v.string(), sessionDigest: v.string(), now: v.number() };
+const access = {
+  publicId: v.string(),
+  sessionDigest: v.string(),
+  ownerDigest: v.union(v.string(), v.null()),
+  now: v.number(),
+};
+
+/** "own_list" means that the organiser has to confirm first. Nothing else is said until then. */
+type Refused = "own_list" | null;
 
 export const view = internalQuery({
   args: access,
-  handler: async (ctx, { publicId, sessionDigest, now }): Promise<ListView | null> => {
+  handler: async (ctx, args): Promise<ListView | Refused> => {
+    const { publicId, sessionDigest, ownerDigest, now } = args;
     const session = await findSession(ctx, sessionDigest, now);
     const open = session && (await openShare(ctx, session, publicId, now));
     if (!open) return null;
+    if (await wouldSpoil(ctx, open, ownerDigest, now)) return "own_list";
     const { share, list } = open;
     const visible = await visibleWishes(ctx, share);
     const common = { marker: await marker(ctx, share), title: list.title, greeting: share.greeting };
@@ -79,9 +89,12 @@ export const view = internalQuery({
 /** Cheap check that guests repeat while the page is visible. */
 export const version = internalQuery({
   args: access,
-  handler: async (ctx, { publicId, sessionDigest, now }): Promise<{ marker: string } | null> => {
+  handler: async (ctx, args): Promise<{ marker: string } | Refused> => {
+    const { publicId, sessionDigest, ownerDigest, now } = args;
     const session = await findSession(ctx, sessionDigest, now);
     const open = session && (await openShare(ctx, session, publicId, now));
-    return open && { marker: await marker(ctx, open.share) };
+    if (!open) return null;
+    if (await wouldSpoil(ctx, open, ownerDigest, now)) return "own_list";
+    return { marker: await marker(ctx, open.share) };
   },
 });
