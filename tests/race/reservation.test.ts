@@ -1,11 +1,19 @@
 import { expect, test } from "vitest";
 import { api, internal } from "../../convex/_generated/api.js";
 import { randomSecret } from "../../shared/crypto.ts";
-import { guestWishes, openLink, ownerClient, runQuery, seedLeo } from "../backend.ts";
+import {
+  type Guest,
+  guestWishes,
+  openLink,
+  ownerClient,
+  runQuery,
+  seedLeo,
+} from "../backend.ts";
 import { leo } from "../fixtures/leo.ts";
 
 /** T05 and RSV-01, against a real backend. A mock cannot show how conflicting writes behave. */
 
+const wishView = (guest: Guest) => guestWishes(guest.list)[0]!.view;
 const tally = (codes: string[]) =>
   Object.fromEntries([...new Set(codes)].map((code) => [code, codes.filter((c) => c === code).length]));
 
@@ -53,6 +61,28 @@ test("the same request sent ten times at once is one reservation", async () => {
   expect(truth.commitments).toHaveLength(1);
 });
 
+test("a gift released while 30 others want it ends up with one holder at most", async () => {
+  const { links, wish } = await seedLeo();
+  const holder = await openLink(links.class);
+  const first = guestWishes(holder.list)[0]!;
+  const { body } = await holder.reserve(first.id, first.options[0]!.id, first.view);
+  const rivals = await Promise.all(Array.from({ length: 30 }, () => openLink(links.family)));
+
+  const [release, ...attempts] = await Promise.all([
+    holder.change(body.receipt!, "release"),
+    ...rivals.map((rival) => rival.reserve(first.id, first.options[1]!.id, wishView(rival))),
+  ]);
+
+  expect(release.body.receipt).toMatchObject({ state: "released" });
+  const winners = attempts.filter(({ status }) => status === 200);
+  expect(winners.length).toBeLessThanOrEqual(1);
+  expect(attempts.filter(({ status }) => status !== 200 && status !== 409)).toEqual([]);
+  const truth = await runQuery(internal.testing.inspectWish, { wishId: wish.id });
+  expect(truth.holders).toEqual([winners[0]?.body.receipt?.id ?? null]);
+  const active = truth.commitments.filter(({ state }) => state !== "released");
+  expect(active.map(({ _id }) => _id)).toEqual(winners.map(({ body }) => body.receipt!.id));
+});
+
 // Whether a shared row shows up here depends on timing. The function test "a reservation updates
 // no row that another gift's reservation would also update" checks the rule itself.
 test("100 guests who pick different gifts at the same moment all succeed", async () => {
@@ -81,7 +111,7 @@ test("100 guests who pick different gifts at the same moment all succeed", async
   expect(guestWishes(body).filter(({ status }) => status === "available")).toEqual([]);
 }, 180_000);
 
-test("a reservation is invisible to the owner and to Leo", async () => {
+test("nothing a guest does is visible to the owner or to Leo", async () => {
   const { listId, links, owner } = await seedLeo();
   const client = await ownerClient(owner);
   const recipient = await openLink(links.leo);
@@ -91,9 +121,13 @@ test("a reservation is invisible to the owner and to Leo", async () => {
 
   const before = await observe();
   const { id, view, options } = guestWishes(guest.list)[0]!;
-  expect((await guest.reserve(id, options[1]!.id, view)).status).toBe(200);
-
+  let { body } = await guest.reserve(id, options[1]!.id, view);
   expect(await observe()).toBe(before);
+  for (const action of ["confirm", "undo", "release"] as const) {
+    ({ body } = await guest.change(body.receipt!, action));
+    expect(body.receipt).toBeDefined();
+    expect(await observe()).toBe(before);
+  }
 });
 
 test("only the list's own signed-in owner can read it", async () => {

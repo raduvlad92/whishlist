@@ -3,6 +3,7 @@ import type { z } from "zod";
 import {
   type ErrorBody,
   type ErrorCode,
+  changeRequest,
   exchangeRequest,
   type ListView,
   type Receipt,
@@ -46,8 +47,13 @@ app.use(async (c, next) => {
   c.header("Referrer-Policy", "no-referrer");
 });
 
-function fail(c: Ctx, status: 400 | 403 | 404 | 409 | 503, code: ErrorCode) {
+function fail(c: Ctx, status: 400 | 403 | 404 | 409 | 429 | 503, code: ErrorCode) {
   return c.json<ErrorBody>({ error: { code, requestId: c.get("requestId") } }, status);
+}
+
+function tooMany(c: Ctx) {
+  c.header("Retry-After", "60");
+  return fail(c, 429, "too_many");
 }
 
 app.get("/healthz", (c) => c.json({ ok: true }));
@@ -57,7 +63,7 @@ app.get("/healthz", (c) => c.json({ ok: true }));
  * The secret is in the part of the address that browsers never send, so the page has to hand it
  * over itself.
  */
-app.get("/g/:publicId", async (c) => {
+app.on("GET", ["/g/:publicId", "/my-gifts"], async (c) => {
   const page = await c.env.ASSETS.fetch(new URL("/guest", c.req.url));
   const response = new Response(page.body, page);
   response.headers.set("Cache-Control", "no-cache");
@@ -81,6 +87,14 @@ app.use("/api/*", async (c, next) => {
   }
   await next();
   c.header("Cache-Control", "no-store");
+});
+
+app.use("/api/*", async (c, next) => {
+  const { success } = await c.env.ADDRESS_LIMIT.limit({
+    key: c.req.header("CF-Connecting-IP") ?? "unknown",
+  });
+  if (!success) return tooMany(c);
+  await next();
 });
 
 async function readBody<Schema extends z.ZodType>(
@@ -134,23 +148,52 @@ async function read<T extends object>(c: Ctx, path: string) {
   return passOn(c, await callConvex<T>(c.env, path, input), (body) => body);
 }
 
+/**
+ * Carries out a guest's change. The request key makes a second attempt safe even if the first one
+ * went through unnoticed.
+ */
+async function write<T extends object>(
+  c: Ctx,
+  path: string,
+  input: object,
+  succeed: (body: T) => object,
+) {
+  const digest = await sessionDigest(c);
+  if (!digest) return fail(c, 404, "unavailable");
+  if (!(await c.env.WRITE_LIMIT.limit({ key: digest })).success) return tooMany(c);
+  const attempt = () => callConvex<T>(c.env, path, { ...input, sessionDigest: digest });
+  let reply = await attempt();
+  if (reply.status === 503) reply = await attempt();
+  return passOn(c, reply, succeed);
+}
+
 app.post("/api/guest/reservations", async (c) => {
   const input = await readBody(c, reserveRequest);
   if (!input) return fail(c, 400, "invalid");
+  return write<{ receipt: Receipt; sessionExpiresAt: number }>(
+    c,
+    servicePaths.reserve,
+    input,
+    ({ receipt, sessionExpiresAt }) => {
+      extendSession(c, sessionExpiresAt);
+      return { receipt };
+    },
+  );
+});
+
+app.get("/api/receipts", async (c) => {
   const digest = await sessionDigest(c);
-  if (!digest) return fail(c, 404, "unavailable");
-  const attempt = () =>
-    callConvex<{ receipt: Receipt; sessionExpiresAt: number }>(c.env, servicePaths.reserve, {
-      ...input,
-      sessionDigest: digest,
-    });
-  // The request key makes a second attempt safe even if the first one went through unnoticed.
-  let reply = await attempt();
-  if (reply.status === 503) reply = await attempt();
-  return passOn(c, reply, ({ receipt, sessionExpiresAt }) => {
-    extendSession(c, sessionExpiresAt);
-    return { receipt };
-  });
+  if (!digest) return c.json({ receipts: [] });
+  const input = { sessionDigest: digest };
+  const reply = await callConvex<{ receipts: Receipt[] }>(c.env, servicePaths.receipts, input);
+  return passOn(c, reply, (body) => body);
+});
+
+app.post("/api/receipts/:receiptId/change", async (c) => {
+  const input = await readBody(c, changeRequest);
+  if (!input) return fail(c, 400, "invalid");
+  const change = { ...input, receiptId: c.req.param("receiptId") };
+  return write<{ receipt: Receipt }>(c, servicePaths.change, change, (body) => body);
 });
 
 app.notFound((c) => fail(c, 404, "unavailable"));

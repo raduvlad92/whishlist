@@ -4,24 +4,26 @@ import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "./Button.tsx";
+import { Message, Page } from "./Page.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
 
 export function App({ publicId }: { publicId: string }) {
-  const { state, stale, open, check, refresh, confirm } = useList(publicId);
+  const { state, stale, open, check, refresh, applyReceipt } = useList(publicId);
   const [announcement, setAnnouncement] = useState("");
 
   return (
-    <main className="mx-auto max-w-xl px-4 py-8">
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
+    <Page announcement={announcement}>
       {state.status === "loading" && <p className="text-muted">{m.loading()}</p>}
       {state.status === "unavailable" && (
-        <Message title={m.unavailable_title()} body={m.unavailable_body()} />
+        <Message title={m.unavailable_title()} body={m.unavailable_body()}>
+          <ChoseEarlier />
+        </Message>
       )}
       {state.status === "incomplete" && (
-        <Message title={m.incomplete_title()} body={m.incomplete_body()} />
+        <Message title={m.incomplete_title()} body={m.incomplete_body()}>
+          <ChoseEarlier />
+        </Message>
       )}
       {state.status === "failed" && (
         <Message title={m.failed_title()} body={m.failed_body()}>
@@ -34,6 +36,8 @@ export function App({ publicId }: { publicId: string }) {
         <>
           <h1 className="text-3xl font-bold text-balance">{state.list.title}</h1>
           {state.list.greeting && <p className="mt-2 text-lg text-muted">{state.list.greeting}</p>}
+          {state.list.role === "guest" &&
+            state.list.wishes.some(({ status }) => status === "mine") && <MyGiftsLink />}
           {stale && (
             <div className="mt-6 rounded-xl border border-line p-4">
               <p>{m.stale()}</p>
@@ -51,8 +55,8 @@ export function App({ publicId }: { publicId: string }) {
                     publicId={publicId}
                     wish={wish}
                     disabled={stale}
-                    onReserved={(receipt) => {
-                      confirm(wish.id, receipt);
+                    onReceipt={(receipt) => {
+                      applyReceipt(wish.id, receipt);
                       void refresh();
                     }}
                     onOutdated={refresh}
@@ -63,17 +67,28 @@ export function App({ publicId }: { publicId: string }) {
           </div>
         </>
       )}
-    </main>
+    </Page>
   );
 }
 
-function Message({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
+/** A reservation outlives the link it was made through, so there has to be a way to it from here. */
+function ChoseEarlier() {
   return (
     <>
-      <h1 className="text-2xl font-bold text-balance">{title}</h1>
-      <p className="mt-2 text-muted">{body}</p>
-      {children}
+      <p className="mt-6">{m.chose_earlier()}</p>
+      <MyGiftsLink />
     </>
+  );
+}
+
+function MyGiftsLink() {
+  return (
+    <a
+      href="/my-gifts"
+      className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"
+    >
+      {m.my_gifts()}
+    </a>
   );
 }
 

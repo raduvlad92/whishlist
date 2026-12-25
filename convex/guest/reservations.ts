@@ -2,7 +2,14 @@ import { v } from "convex/values";
 import type { ConflictCode, Receipt } from "../../shared/contracts.ts";
 import { internalMutation } from "../_generated/server";
 import { announceAvailability } from "../lib/shares.ts";
-import { findSession, openReceipt, openShare, RECEIPT_GRANT_LIFETIME } from "./access.ts";
+import { getSlot } from "../lib/slots.ts";
+import {
+  findSession,
+  openReceipt,
+  openShare,
+  RECEIPT_GRANT_LIFETIME,
+  toReceipt,
+} from "./access.ts";
 
 export type ReserveResult =
   | { outcome: "reserved"; receipt: Receipt; sessionExpiresAt: number }
@@ -70,11 +77,7 @@ export const reserve = internalMutation({
     const option = await ctx.db.get("options", optionId);
     if (!wish || !option) return unavailable;
 
-    const slot = await ctx.db
-      .query("wishSlots")
-      .withIndex("by_wish", (q) => q.eq("wishId", wishId))
-      .unique();
-    if (!slot) throw new Error("Wish has no slot");
+    const slot = await getSlot(ctx, wishId);
     if (slot.commitmentId) {
       const own = await openReceipt(ctx, session, slot.commitmentId, now);
       return conflict(own ? "already_yours" : "already_reserved");
@@ -85,6 +88,7 @@ export const reserve = internalMutation({
       wishId,
       optionId,
       state: "reserved",
+      revision: 1,
       snapshot,
     });
     await ctx.db.patch("wishSlots", slot._id, { commitmentId });
@@ -99,9 +103,10 @@ export const reserve = internalMutation({
     await ctx.db.patch("guestSessions", session._id, { expiresAt });
     await announceAvailability(ctx, wishId);
 
+    const commitment = await ctx.db.get("commitments", commitmentId);
     return {
       outcome: "reserved",
-      receipt: { id: commitmentId, ...snapshot },
+      receipt: toReceipt(commitment!, false),
       sessionExpiresAt: expiresAt,
     };
   },

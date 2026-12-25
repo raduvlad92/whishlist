@@ -98,7 +98,9 @@ export default defineSchema({
     sessionId: v.id("guestSessions"),
     commitmentId: v.id("commitments"),
     expiresAt: v.number(),
-  }).index("by_session_and_commitment", ["sessionId", "commitmentId"]),
+  })
+    .index("by_session_and_commitment", ["sessionId", "commitmentId"])
+    .index("by_session", ["sessionId"]),
 
   /** Exactly one row per wish. Every competing reservation reads and writes this row. */
   wishSlots: defineTable({
@@ -109,7 +111,8 @@ export default defineSchema({
   commitments: defineTable({
     wishId: v.id("wishes"),
     optionId: v.id("options"),
-    state: v.literal("reserved"),
+    state: v.union(v.literal("reserved"), v.literal("bought"), v.literal("released")),
+    revision: v.number(),
     /** What the guest agreed to. Later edits by the owner never change it. */
     snapshot: v.object({
       wishTitle: v.string(),

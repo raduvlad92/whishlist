@@ -24,6 +24,11 @@ async function visit(browser: Browser, link: Link) {
   return { context, page, received, hosts };
 }
 
+// Pages left open would keep checking for changes while other tests run.
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => context.close()));
+});
+
 /** Coming back to the tab makes the page check for changes. */
 const returnToTab = (page: Page) => page.evaluate(() => dispatchEvent(new Event("focus")));
 
@@ -147,6 +152,77 @@ test("the page finds out by itself what happened to a lost answer", async ({ bro
   await page.unroute("**/api/guest/lists/**");
   await returnToTab(page);
   await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+
+  // Once that is settled, releasing the gift must not bring the old doubt back.
+  await page.getByRole("button", { name: "Release" }).click();
+  await page.getByRole("button", { name: "Yes, release it" }).click();
+  await expect(choose(page, "Mars")).toBeVisible();
+  await expect(page.getByText("Please don’t buy it yet.")).toHaveCount(0);
+});
+
+test("a gift can be marked as bought, corrected and released", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const { page } = await visit(browser, links.class);
+  const grandma = await visit(browser, links.family);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await choose(page, "Mars").click();
+
+  await button("I bought it").click();
+  await expect(page.getByText("You bought this", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "One space puzzle" })).toBeFocused();
+  await expect(button("Release")).toHaveCount(0);
+  await expectAccessible(page);
+  await page.reload();
+  await expect(page.getByText("You bought this", { exact: true })).toBeVisible();
+
+  await button("I haven’t bought it after all").click();
+  await button("Release").click();
+  await expect(button("Yes, release it")).toBeFocused();
+  await expectAccessible(page);
+  await button("Keep it").click();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+
+  await button("Release").click();
+  await button("Yes, release it").click();
+  await expect(page.getByRole("status")).toHaveText("Released. Someone else can choose it now.");
+  await expect(choose(page, "Mars")).toBeVisible();
+  await returnToTab(grandma.page);
+  await expect(choose(grandma.page, "Galaxy")).toBeVisible();
+});
+
+test("a gift can be managed after its link is turned off", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const { page } = await visit(browser, links.class);
+  await choose(page, "Mars").click();
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  const { publicId } = links.class;
+  await runMutation(internal.testing.setShare, { publicId, state: "revoked" });
+  await page.reload();
+  await page.getByRole("link", { name: "My gifts" }).click();
+
+  await expect(page.getByRole("heading", { name: "My gifts" })).toBeVisible();
+  await expect(page.getByText("Mars · €15.00")).toBeVisible();
+  await expectAccessible(page);
+  // Only the gift itself is left. Nothing here says whose list it was on.
+  expect(await page.content()).not.toContain("Leo");
+
+  let lost = false;
+  await page.route("**/api/receipts/*/change", async (route) => {
+    if (lost) return route.continue();
+    lost = true;
+    await route.fetch();
+    return route.abort();
+  });
+  await page.getByRole("button", { name: "I bought it" }).click();
+  await expect(page.getByText("We couldn’t confirm that change.").first()).toBeVisible();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByText("You bought this", { exact: true })).toBeVisible();
+});
+
+test("a browser without gifts is told where to look", async ({ page }) => {
+  await page.goto("/my-gifts");
+  await expect(page.getByRole("heading", { name: "No gifts in this browser" })).toBeVisible();
+  await expectAccessible(page);
 });
 
 test("losing the race is explained", async ({ browser }) => {

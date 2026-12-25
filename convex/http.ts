@@ -1,6 +1,13 @@
 import { httpRouter } from "convex/server";
 import type { z } from "zod";
-import { exchangeCall, listCall, reserveCall, servicePaths } from "../shared/contracts.ts";
+import {
+  changeCall,
+  exchangeCall,
+  listCall,
+  receiptsCall,
+  reserveCall,
+  servicePaths,
+} from "../shared/contracts.ts";
 import { verifyServiceToken } from "../shared/serviceToken.ts";
 import { internal } from "./_generated/api";
 import { type ActionCtx, env, httpAction } from "./_generated/server";
@@ -66,6 +73,17 @@ serviceRoute(servicePaths.reserve, reserveCall, async (ctx, input) => {
   if (result.outcome === "unavailable") return unavailable;
   if (result.outcome === "conflict") return failed(409, result.code);
   return ok({ receipt: result.receipt, sessionExpiresAt: result.sessionExpiresAt });
+});
+
+serviceRoute(servicePaths.receipts, receiptsCall, async (ctx, input) => {
+  const args = { ...input, now: Date.now() };
+  return ok({ receipts: await ctx.runQuery(internal.guest.receipts.mine, args) });
+});
+
+serviceRoute(servicePaths.change, changeCall, async (ctx, input) => {
+  const result = await ctx.runMutation(internal.guest.receipts.change, input);
+  if (result.outcome === "unavailable") return unavailable;
+  return result.outcome === "conflict" ? failed(409, result.code) : ok({ receipt: result.receipt });
 });
 
 export default http;

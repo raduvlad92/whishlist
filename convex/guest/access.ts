@@ -71,5 +71,13 @@ export async function openReceipt(
     .unique();
   if (!grant || grant.expiresAt <= now) return null;
   const commitment = await ctx.db.get("commitments", commitmentId);
-  return commitment && { id: commitment._id, ...commitment.snapshot };
+  if (!commitment) return null;
+  const wish = await ctx.db.get("wishes", commitment.wishId);
+  const list = wish && (await ctx.db.get("lists", wish.listId));
+  return toReceipt(commitment, list?.state !== "active");
+}
+
+export function toReceipt(commitment: Doc<"commitments">, readOnly: boolean): Receipt {
+  const { _id, snapshot, state, revision } = commitment;
+  return { id: _id, ...snapshot, state, revision, readOnly };
 }
