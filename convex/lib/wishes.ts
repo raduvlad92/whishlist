@@ -1,4 +1,4 @@
-import type { WishInput } from "../../shared/wishes.ts";
+import { LIMITS, type WishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { changeMarker, existing, newOpaqueValue, setSelected } from "./shares.ts";
@@ -23,11 +23,28 @@ export async function insertWish(
   return wishId;
 }
 
+/** The ideas on a list, in order. */
+export function listedWishes(ctx: QueryCtx, listId: Id<"lists">): Promise<Doc<"wishes">[]> {
+  return ctx.db
+    .query("wishes")
+    .withIndex("by_list_and_state_and_order", (q) => q.eq("listId", listId).eq("state", "listed"))
+    .take(LIMITS.wishesPerList);
+}
+
 export function optionsOf(ctx: QueryCtx, wishId: Id<"wishes">): Promise<Doc<"options">[]> {
   return ctx.db
     .query("options")
     .withIndex("by_wish_and_order", (q) => q.eq("wishId", wishId))
     .collect();
+}
+
+/** Guests may have acted on a shared wish, so its type can no longer change. */
+export async function isShared(ctx: QueryCtx, wishId: Id<"wishes">): Promise<boolean> {
+  const selection = await ctx.db
+    .query("shareSelections")
+    .withIndex("by_wish", (q) => q.eq("wishId", wishId))
+    .first();
+  return selection !== null;
 }
 
 /** Makes a wish's options and their shop links exactly these, in this order. */

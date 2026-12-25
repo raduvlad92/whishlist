@@ -3,7 +3,14 @@ import { LIMITS, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
 import { offer, price } from "../lib/validators.ts";
-import { insertWish, refreshLinks, removeFromLinks, saveOptions } from "../lib/wishes.ts";
+import {
+  insertWish,
+  isShared,
+  listedWishes,
+  refreshLinks,
+  removeFromLinks,
+  saveOptions,
+} from "../lib/wishes.ts";
 import { requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
 
@@ -25,13 +32,7 @@ export const add = mutation({
   args: { listId: v.string(), wish: wishFields },
   handler: async (ctx, { listId, wish }): Promise<Id<"wishes">> => {
     const list = await requireEditableList(ctx, listId);
-    const listed = await ctx.db
-      .query("wishes")
-      .withIndex("by_list_and_state_and_order", (q) =>
-        q.eq("listId", list._id).eq("state", "listed"),
-      )
-      .take(LIMITS.wishesPerList);
-    if (listed.length >= LIMITS.wishesPerList) throw refuse("limit");
+    if ((await listedWishes(ctx, list._id)).length >= LIMITS.wishesPerList) throw refuse("limit");
     return insertWish(ctx, list._id, check(wishInput, wish));
   },
 });
@@ -50,13 +51,7 @@ export const update = mutation({
   handler: async (ctx, args): Promise<null> => {
     const wish = await requireWish(ctx, args.wishId, args.revision);
     const { options, ...fields } = check(wishInput, args.wish);
-    if (fields.kind !== wish.kind) {
-      const shared = await ctx.db
-        .query("shareSelections")
-        .withIndex("by_wish", (q) => q.eq("wishId", wish._id))
-        .first();
-      if (shared) throw refuse("kind_locked");
-    }
+    if (fields.kind !== wish.kind && (await isShared(ctx, wish._id))) throw refuse("kind_locked");
     await ctx.db.patch("wishes", wish._id, { ...fields, revision: wish.revision + 1 });
     await saveOptions(ctx, wish._id, options);
     await refreshLinks(ctx, wish._id);

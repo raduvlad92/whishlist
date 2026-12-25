@@ -12,6 +12,10 @@ export const LIMITS = {
   optionsPerWish: 10,
   offersPerOption: 5,
   linksPerList: 10,
+  /** Pasted at once. More than that waits for the next round. */
+  rowsPerBatch: 30,
+  /** Not finished yet. */
+  batchesPerList: 10,
 };
 
 const line = (max: number) => z.string().trim().min(1).max(max);
@@ -21,16 +25,18 @@ const priceInput = z.strictObject({
   currency: z.enum(CURRENCIES),
 });
 
+const shopLink = z.string().transform((text, ctx) => {
+  const link = parseShopLink(text);
+  if (link) return link;
+  ctx.addIssue("Not a link to a shop");
+  return z.NEVER;
+});
+
 /** One shop that sells an option. */
 const offerInput = z.strictObject({
   /** Null for an offer that does not exist yet. */
   id: z.string().nullable(),
-  url: z.string().transform((text, ctx) => {
-    const link = parseShopLink(text);
-    if (link) return link;
-    ctx.addIssue("Not a link to a shop");
-    return z.NEVER;
-  }),
+  url: shopLink,
   /** Null if the option's own price applies here too. */
   price: priceInput.nullable(),
 });
@@ -87,8 +93,24 @@ export type ListInput = z.output<typeof listInput>;
 /** Ideas typed on the start page, one per line. */
 export const firstWishes = z.array(line(120)).max(30);
 
+/** Room for thousands of links. More than this is not a list any more. */
+export const pastedText = z.string().max(100_000);
+
+/** A pasted row after the organiser corrected it. The name and the link may both still be missing. */
+export const pastedRow = z.strictObject({
+  title: z.string().trim().max(120),
+  url: z.union([z.string().trim().length(0), shopLink]),
+  price: priceInput.nullable(),
+});
+
 /** The organiser's own name for a link, which nobody else sees. */
 export const linkLabel = line(60);
 
 /** Why an organiser's change was refused. Never says anything about reservations. */
-export type Refusal = "not_found" | "invalid" | "conflict" | "limit" | "kind_locked";
+export type Refusal =
+  | "not_found"
+  | "invalid"
+  | "conflict"
+  | "limit"
+  | "kind_locked"
+  | "other_currency";

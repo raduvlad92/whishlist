@@ -12,6 +12,8 @@ import { LinkPage } from "./LinkPage.tsx";
 import { ListPage } from "./ListPage.tsx";
 import { ListSettings } from "./ListSettings.tsx";
 import { Lists } from "./Lists.tsx";
+import { PastePage } from "./PastePage.tsx";
+import { ReviewPage } from "./ReviewPage.tsx";
 import { Loading, Screen } from "./Screen.tsx";
 import { WishPage } from "./WishPage.tsx";
 
@@ -29,6 +31,8 @@ export function App() {
           <Route path="/lists/:listId/links/new" element={<LinkEditor />} />
           <Route path="/lists/:listId/links/:shareId" element={<LinkPage />} />
           <Route path="/lists/:listId/links/:shareId/edit" element={<LinkEditor />} />
+          <Route path="/lists/:listId/paste" element={<PastePage />} />
+          <Route path="/lists/:listId/paste/:batchId" element={<ReviewPage />} />
           <Route path="/lists/:listId/wishes/new" element={<WishPage />} />
           <Route path="/lists/:listId/wishes/:wishId" element={<WishPage />} />
         </Route>

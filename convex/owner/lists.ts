@@ -4,7 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { announceEdit } from "../lib/shares.ts";
 import { currency } from "../lib/validators.ts";
-import { insertWish, optionsOf } from "../lib/wishes.ts";
+import { insertWish, isShared, listedWishes, optionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
 
@@ -41,12 +41,7 @@ export const get = query({
     const list = await findOwnList(ctx, listId);
     if (!list) return null;
     const profile = await ctx.db.get("profiles", list.profileId);
-    const wishes = await ctx.db
-      .query("wishes")
-      .withIndex("by_list_and_state_and_order", (q) =>
-        q.eq("listId", list._id).eq("state", "listed"),
-      )
-      .take(LIMITS.wishesPerList);
+    const wishes = await listedWishes(ctx, list._id);
     return {
       id: list._id,
       title: list.title,
@@ -62,10 +57,6 @@ export const get = query({
 
 async function describeWish(ctx: QueryCtx, wish: Doc<"wishes">) {
   const options = await optionsOf(ctx, wish._id);
-  const selection = await ctx.db
-    .query("shareSelections")
-    .withIndex("by_wish", (q) => q.eq("wishId", wish._id))
-    .first();
   return {
     id: wish._id,
     kind: wish.kind,
@@ -73,7 +64,7 @@ async function describeWish(ctx: QueryCtx, wish: Doc<"wishes">) {
     note: wish.note,
     revision: wish.revision,
     /** Its type can no longer change, because guests may have acted on it. */
-    kindLocked: selection !== null,
+    kindLocked: await isShared(ctx, wish._id),
     options: options.map(({ _id, label, price, offers }) => ({ id: _id, label, price, offers })),
   };
 }

@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 still has to be put online, which waits for the same accounts. In M2, ticket B1 is done and A1 has started.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 still has to be put online, which waits for the same accounts. In M2, tickets A1, A6 and B1 are done: organisers can paste up to 30 links at once, check each one and add it. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -147,6 +147,7 @@ These are added:
 | `operations` | Request keys and payload hashes, kept for at least 24 hours |
 | `ownerSessions` | Digest of the cookie that marks an organiser's browser |
 | `reveals` | Which owner session confirmed the spoiler warning, for which list |
+| `batchRows` | The pasted entries of a batch, until the organiser has decided about each. What a row still needs is worked out from the current list on every read and never stored, so it cannot be out of date |
 | `quotas` | Import, upload and email counters per owner |
 | `deletionLedger` | Deleted account references, reapplied after any restore |
 
@@ -193,12 +194,12 @@ The two tracks are independent and can run in parallel.
 
 | # | Ticket | PRD |
 | --- | --- | --- |
-| A1 | Link parsing: tracking removal, variant preservation, invalid rows, 30-row limit with overflow kept. *Checking and cleaning one link is done* | IMP-01 |
-| A2 | Batches, jobs, leases, retries and the reclaim sweep. Four at a time per batch, two per merchant | IMP-01, §9.5 |
+| A1 | Link parsing: tracking removal, variant preservation, invalid rows, 30-row limit with overflow kept. *Done* | IMP-01 |
+| A2 | Batches, jobs, leases, retries and the reclaim sweep. Four at a time per batch, two per merchant. *Batches are saved and can be continued. Jobs come with A3* | IMP-01, §9.5 |
 | A3 | Import fetcher: allowlisted hosts, redirects checked manually, time and size limits, JSON-LD then page metadata | IMP-01, §10.1 |
 | A4 | Adapters per permitted domain, 20 stored test pages each, a feature switch each | IMP-02 |
-| A5 | Review screen: per-row progress, edit, retry, bulk approve, resume after reload | T02 |
-| A6 | Duplicate handling: skip, keep separate, add store, group as alternatives | T03 |
+| A5 | Review screen: per-row progress, edit, retry, bulk approve, resume after reload. *Done except for the progress and retry of fetching* | T02 |
+| A6 | Duplicate handling: skip, keep separate, add store, group as alternatives. *Done* | T03 |
 
 **Track B · Organise**
 
@@ -225,7 +226,7 @@ The two tracks are independent and can run in parallel.
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts | T13 |
 | 9 | Gift coordination reveal, stale flags, void | SHR-02, RSV-01 |
-| 10 | Account export and deletion, retention sweeps | §10.2, T14 |
+| 10 | Account export and deletion, retention sweeps, including batches that are finished | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches | §9.5, §11 |
 | 13 | Hardening: failure injection, accessibility, performance, security review | T10, T15, §8 |
