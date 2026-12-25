@@ -1,66 +1,7 @@
-/// <reference types="vite/client" />
-import { convexTest } from "convex-test";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { internal } from "../../convex/_generated/api.js";
-import schema from "../../convex/schema.ts";
 import { randomSecret, sha256 } from "../../shared/crypto.ts";
-import { issueLinks, leo, type Link } from "../fixtures/leo.ts";
-
-const modules = import.meta.glob("../../convex/**/*.ts");
-const DAY = 24 * 60 * 60 * 1000;
-
-beforeEach(() => {
-  vi.stubEnv("APP_ENV", "test");
-  vi.useFakeTimers();
-});
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.useRealTimers();
-});
-
-async function setup() {
-  const t = convexTest(schema, modules);
-  const { shares, ...list } = leo;
-  const { links, rows } = await issueLinks(shares);
-  const { listId, wishes } = await t.mutation(internal.testing.seedList, {
-    ...list,
-    ownerToken: "owner",
-    shares: rows,
-  });
-  const { id: wishId, options } = wishes[0]!;
-
-  const exchange = async (link: Link, sessionDigest: string | null = null) => {
-    const freshSessionDigest = await sha256(randomSecret());
-    const result = await t.mutation(internal.guest.sessions.exchange, {
-      publicId: link.publicId,
-      secretDigest: await sha256(link.secret),
-      sessionDigest,
-      freshSessionDigest,
-    });
-    return result && (result.usesFreshSession ? freshSessionDigest : sessionDigest!);
-  };
-  const view = (link: Link, sessionDigest: string) =>
-    t.query(internal.guest.lists.view, { publicId: link.publicId, sessionDigest, now: Date.now() });
-  const reserve = async (
-    link: Link,
-    sessionDigest: string,
-    label: string,
-    overrides: { requestKey?: string; view?: string } = {},
-  ) => {
-    const seen = await view(link, sessionDigest);
-    const token = seen?.role === "guest" ? seen.wishes[0]?.view : undefined;
-    return t.mutation(internal.guest.reservations.reserve, {
-      publicId: link.publicId,
-      sessionDigest,
-      wishId,
-      optionId: options[label]!,
-      view: token ?? "none",
-      requestKey: randomSecret(),
-      ...overrides,
-    });
-  };
-  return { t, links, listId, wishId, options, exchange, view, reserve };
-}
+import { DAY, setup } from "./setup.ts";
 
 test("a link needs its secret, not just its public ID", async () => {
   const { links, exchange } = await setup();
@@ -113,26 +54,12 @@ test("reserving closes the wish on every link without saying who or which option
  * own guest's session. The race tests cover the same thing, but depend on timing to notice.
  */
 test("a reservation updates no row that another gift's reservation would also update", async () => {
-  const { t, links, exchange, reserve } = await setup();
+  const { links, exchange, reserve, tablesUpdatedBy } = await setup();
   const session = (await exchange(links.class))!;
-  const everyRow = () =>
-    t.run(async (ctx) => {
-      const rows: { id: string; table: string; content: string }[] = [];
-      for (const table of Object.keys(schema.tables) as (keyof typeof schema.tables)[]) {
-        for (const row of await ctx.db.query(table).collect()) {
-          const content = JSON.stringify(row, (_, v) => (typeof v === "bigint" ? `${v}` : v));
-          rows.push({ id: row._id, table, content });
-        }
-      }
-      return rows;
-    });
-
-  const before = await everyRow();
-  expect(await reserve(links.class, session, "Mars")).toMatchObject({ outcome: "reserved" });
-  const after = new Map((await everyRow()).map(({ id, content }) => [id, content]));
-
-  const updated = before.filter(({ id, content }) => after.get(id) !== content);
-  expect(updated.map(({ table }) => table).sort()).toEqual(["guestSessions", "wishSlots"]);
+  const updated = await tablesUpdatedBy(async () =>
+    expect(await reserve(links.class, session, "Mars")).toMatchObject({ outcome: "reserved" }),
+  );
+  expect(updated).toEqual(["guestSessions", "wishSlots"]);
 });
 
 test("the recipient view has no status and does not change", async () => {

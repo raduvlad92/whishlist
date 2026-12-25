@@ -1,129 +1,108 @@
-import { useEffect, useId, useRef, useState } from "react";
-import type { GuestWish, OptionView, Receipt } from "../../shared/contracts.ts";
+import { useState } from "react";
+import type { GuestWish, Receipt, ReserveRequest } from "../../shared/contracts.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { reserve } from "./api.ts";
 import { Button } from "./Button.tsx";
-
-type Attempt = { option: OptionView; view: string; requestKey: string };
+import { Card, Uncertain } from "./Card.tsx";
+import { Commitment } from "./Commitment.tsx";
+import { useWrite } from "./useWrite.ts";
 
 type Props = {
   publicId: string;
   wish: GuestWish;
   /** Choosing is off while we cannot tell whether the gift is still free. */
   disabled: boolean;
-  onReserved: (receipt: Receipt) => void;
+  onReceipt: (receipt: Receipt) => void;
   onOutdated: () => Promise<void>;
   announce: (message: string) => void;
 };
 
-export function WishCard({ publicId, wish, disabled, onReserved, onOutdated, announce }: Props) {
-  const [attempt, setAttempt] = useState<Attempt | null>(null);
-  const [phase, setPhase] = useState<"idle" | "sending" | "uncertain">("idle");
+export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, announce }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
-  const headingId = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const [settled, setSettled] = useState(0);
+  const [answers, setAnswers] = useState(0);
+  const answered = (message: string) => {
+    announce(message);
+    setAnswers((count) => count + 1);
+  };
 
-  // The button that was pressed is gone once an attempt settles. Without this, keyboard and
-  // screen reader users would be thrown back to the top of the page.
-  useEffect(() => {
-    if (settled > 0) heading.current?.focus();
-  }, [settled]);
-
-  async function send(next: Attempt) {
-    setAttempt(next);
-    setPhase("sending");
-    setProblem(null);
-    const result = await reserve({
-      publicId,
-      wishId: wish.id,
-      optionId: next.option.id,
-      view: next.view,
-      requestKey: next.requestKey,
-    });
-
-    if (!result.ok && result.code === "temporary") {
-      setPhase("uncertain");
-      announce(m.uncertain());
-      return;
-    }
-    if (result.ok) {
-      onReserved(result.data.receipt);
-      announce(m.reserved_announcement({ option: next.option.label }));
-    } else {
-      await onOutdated();
-      if (result.code !== "already_yours") {
-        const message = result.code === "already_reserved" ? m.just_taken() : m.just_changed();
-        setProblem(message);
-        announce(message);
+  const { pending, start, retry, forget } = useWrite(
+    (request: ReserveRequest) => reserve(request),
+    async (result) => {
+      if (result.ok) {
+        const { receipt } = result.data;
+        onReceipt(receipt);
+        // A late retry can find that the gift was released in another tab in the meantime.
+        const reserved = receipt.state !== "released";
+        return answered(
+          reserved ? m.reserved_announcement({ option: receipt.optionLabel }) : m.released(),
+        );
       }
-    }
-    setPhase("idle");
-    setSettled((count) => count + 1);
-  }
+      if (result.code === "temporary") return answered(m.uncertain());
+      if (result.code !== "too_many") await onOutdated();
+      if (result.code === "already_yours") return answered(m.reserved_title());
+      const message = refusal(result.code);
+      setProblem(message);
+      answered(message);
+    },
+  );
 
-  const available = wish.status === "available";
+  const uncertain = pending?.phase === "uncertain" && wish.status !== "mine";
   return (
-    <article aria-labelledby={headingId} className="rounded-2xl border border-line bg-surface p-5">
-      <h2 id={headingId} ref={heading} tabIndex={-1} className="text-xl font-semibold text-balance">
-        {wish.title}
-      </h2>
-      {wish.note && <p className="mt-1 text-muted">{wish.note}</p>}
-
+    <Card title={wish.title} note={wish.note} answers={answers}>
       {wish.status === "mine" && (
-        <div className="mt-4 rounded-xl bg-accent-soft p-4">
-          <p className="font-semibold">{m.reserved_title()}</p>
-          <p className="mt-1">
-            {wish.receipt.optionLabel}
-            {wish.receipt.price && ` · ${formatPrice(wish.receipt.price, getLocale())}`}
-          </p>
-          <p className="mt-1">{m.reserved_next_step()}</p>
-        </div>
+        <Commitment
+          receipt={wish.receipt}
+          disabled={disabled}
+          onChanged={(receipt) => {
+            // The page may have learned by itself how an uncertain reservation ended.
+            forget();
+            onReceipt(receipt);
+          }}
+          onOutdated={onOutdated}
+          onAnswer={answered}
+        />
       )}
-
-      {wish.status === "covered" && phase !== "uncertain" && (
+      {wish.status === "covered" && !uncertain && (
         <p className="mt-4 font-medium">{m.covered()}</p>
       )}
       {problem && wish.status !== "mine" && <p className="mt-2 text-muted">{problem}</p>}
-
-      {phase === "uncertain" && wish.status !== "mine" && attempt && (
-        <div className="mt-4 rounded-xl border border-line p-4">
-          <p className="font-medium">{m.uncertain()}</p>
-          {/* Sends the same request key, so this can only confirm the first try or complete it. */}
-          <Button className="mt-3" onClick={() => send(attempt)}>
-            {m.check_again()}
-          </Button>
-        </div>
+      {uncertain && (
+        <Uncertain message={m.uncertain()}>
+          <Button onClick={() => void retry()}>{m.check_again()}</Button>
+        </Uncertain>
       )}
 
-      {available && phase !== "uncertain" && (
+      {wish.status === "available" && !uncertain && (
         <ul className="mt-4 divide-y divide-line border-t border-line">
-          {wish.options.map((option) => {
-            const sending = phase === "sending" && attempt?.option.id === option.id;
-            return (
-              <li key={option.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                <div className="min-w-32 flex-1">
-                  <p className="font-medium">{option.label}</p>
-                  {option.price && (
-                    <p className="text-muted">{formatPrice(option.price, getLocale())}</p>
-                  )}
-                </div>
-                <Button
-                  aria-label={m.choose_option({ option: option.label })}
-                  disabled={disabled || phase === "sending"}
-                  onClick={() =>
-                    send({ option, view: wish.view, requestKey: crypto.randomUUID() })
-                  }
-                >
-                  {sending ? m.choosing() : m.choose()}
-                </Button>
-              </li>
-            );
-          })}
+          {wish.options.map((option) => (
+            <li key={option.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+              <div className="min-w-32 flex-1">
+                <p className="font-medium">{option.label}</p>
+                {option.price && (
+                  <p className="text-muted">{formatPrice(option.price, getLocale())}</p>
+                )}
+              </div>
+              <Button
+                aria-label={m.choose_option({ option: option.label })}
+                disabled={disabled || pending !== null}
+                onClick={() => {
+                  setProblem(null);
+                  void start({ publicId, wishId: wish.id, optionId: option.id, view: wish.view });
+                }}
+              >
+                {pending?.request.optionId === option.id ? m.choosing() : m.choose()}
+              </Button>
+            </li>
+          ))}
         </ul>
       )}
-    </article>
+    </Card>
   );
+}
+
+function refusal(code: string): string {
+  if (code === "already_reserved") return m.just_taken();
+  return code === "too_many" ? m.too_many() : m.just_changed();
 }

@@ -1,4 +1,5 @@
 import type {
+  ChangeRequest,
   ErrorBody,
   ErrorCode,
   ListView,
@@ -35,3 +36,6 @@ export const getVersion = (publicId: string) =>
   call<{ marker: string }>(`/api/guest/lists/${publicId}/version`);
 export const reserve = (request: ReserveRequest) =>
   call<{ receipt: Receipt }>("/api/guest/reservations", request);
+export const getReceipts = () => call<{ receipts: Receipt[] }>("/api/receipts");
+export const changeReceipt = (receiptId: string, request: ChangeRequest) =>
+  call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/change`, request);

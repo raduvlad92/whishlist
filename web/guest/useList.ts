@@ -54,13 +54,16 @@ export function useList(publicId: string) {
     checking.current = false;
   }, [publicId, refresh]);
 
-  /** Shows a confirmed reservation at once, without depending on another request. */
-  const confirm = useCallback((wishId: string, receipt: Receipt) => {
+  /** Shows what the server just confirmed at once, without depending on another request. */
+  const applyReceipt = useCallback((wishId: string, receipt: Receipt) => {
     setState((current) => {
       if (current.status !== "ready" || current.list.role !== "guest") return current;
-      const wishes = current.list.wishes.map((wish) =>
-        wish.id === wishId ? { ...wish, status: "mine" as const, receipt } : wish,
-      );
+      const wishes = current.list.wishes.map((wish) => {
+        if (wish.id !== wishId) return wish;
+        return receipt.state === "released"
+          ? { ...wish, status: "available" as const }
+          : { ...wish, status: "mine" as const, receipt };
+      });
       return { status: "ready", list: { ...current.list, wishes } };
     });
   }, []);
@@ -88,5 +91,5 @@ export function useList(publicId: string) {
     };
   }, [ready, check]);
 
-  return { state, stale, open, check, refresh, confirm };
+  return { state, stale, open, check, refresh, applyReceipt };
 }

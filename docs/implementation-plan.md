@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 are done. Ticket 4 is next and needs the accounts listed in section 1.
+**Status:** M0 tickets 1 to 3 and M1 tickets 6 and 7 are done. M0 tickets 4 to 7 and M1 tickets 1 and 2 need the accounts listed in section 1, so M1 work that does not need them goes first.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -175,8 +175,8 @@ Ticket 6 has a specific concern. By default Cloudflare keeps copyright and conte
 | 3 | Design foundations: colour and type tokens, core components, focus, announcements, 44 px targets | §8 |
 | 4 | Profile, list and wish editing for *Exactly this* and *Any of these*, with revision conflicts | ORG-02, ORG-03 |
 | 5 | Share creation: select wishes and options, preview, publish, copy, rotate, revoke | SHR-01, T07 |
-| 6 | Guest list and commitment screens: reserve, release, bought, undo, **Manage my gifts**, request limits on guest routes | RSV-01, RSV-02, T08 in part |
-| 7 | Lost connection after reserving: check the outcome before retrying | T16 |
+| 6 | Guest list and commitment screens: reserve, release, bought, undo, **My gifts**, request limits on guest routes. *Done* | RSV-01, RSV-02, T08 in part |
+| 7 | Lost connection after reserving: check the outcome before retrying. *Done* | T16 |
 | 8 | Recipient view and the owner-opens-guest-link warning | SHR-02, T06 |
 
 **Exit:** Leo's puzzle works on two phones. T05, T06, T07 and T16 pass for the wish types built so far.
@@ -309,7 +309,8 @@ Resolved as described.
 | Gap | Resolution |
 | --- | --- |
 | Export, deletion, support view, health checks, events and cost metering belong to no milestone, yet M3 must pass T14 | Added as M3 tickets 10 to 12 |
-| The interface table has no way to check the outcome of a timed-out request, which T16 needs | Add `GET /api/guest/operations/{key}` |
+| The interface table has no way to check the outcome of a timed-out request, which T16 needs | None is needed. Sending the same request key again looks for an earlier result first, in the same transaction, so it can only confirm the first try or complete it. A separate check could miss a request that is still on its way |
+| A bought gift has no direct way back to available | The guest first undoes the purchase, then releases. A single slip can never reopen a gift that someone already has |
 | Also missing: version check, my gifts, issue recovery link, remove contact, report | Add `GET /api/guest/lists/{id}/version`, `GET /api/receipts`, `POST /api/receipts/{id}/recovery`, `DELETE /api/receipts/{id}/contact`, `POST /api/reports` |
 | "Material change" is undefined | Title, budget, target, size, colour, edition, condition, required characteristics, and option or offer destination. Notes, tags, order, priority and images are not material. Price changes only re-run the cap |
 | The egress policy asks to exclude private addresses, but a Worker cannot inspect the resolved address before connecting | Rely on the strict host allowlist, HTTPS on port 443 only, no IP addresses, and a check on every redirect |

@@ -70,6 +70,31 @@ test("responses carry the expected protections", async ({ request }) => {
   });
 });
 
+test("a browser that keeps sending changes is slowed down, and others are not", async ({
+  playwright,
+}) => {
+  const { links } = await seedLeo();
+  const open = async () => {
+    const context = await playwright.request.newContext({ baseURL: origin });
+    await send(context, "/api/guest/exchange", links.class);
+    return context;
+  };
+  const change = (context: APIRequestContext) =>
+    send(context, "/api/receipts/unknown/change", {
+      action: "release",
+      revision: 1,
+      requestKey: randomSecret(),
+    });
+
+  const eager = await open();
+  const responses = [];
+  for (let i = 0; i < 45; i++) responses.push(await change(eager));
+  const slowed = responses.find((response) => response.status() === 429);
+  expect(slowed?.headers()["retry-after"]).toBe("60");
+  expect((await slowed!.json()).error.code).toBe("too_many");
+  expect((await change(await open())).status()).toBe(404);
+});
+
 test("Convex refuses callers that are not our Worker", async () => {
   const { links } = await seedLeo();
   const body = JSON.stringify({ publicId: links.class.publicId, sessionDigest: "a".repeat(43) });

@@ -5,12 +5,16 @@ export default defineConfig({
     name: "wishlist",
     compatibilityDate: "2026-12-01",
     entrypoint: "worker/index.ts",
-    assets: { runWorkerFirst: ["/api/*", "/g/*", "/healthz"] },
+    assets: { runWorkerFirst: ["/api/*", "/g/*", "/my-gifts", "/healthz"] },
     env: {
       ASSETS: bindings.assets(),
       CONVEX_SITE_URL: bindings.secret(),
       SERVICE_KEY_ID: bindings.secret(),
       SERVICE_KEY_SECRET: bindings.secret(),
+      // Everyone at a party may share one address, and each open page asks about six times a
+      // minute. So the limit per address is generous, and the tight one is per browser.
+      ADDRESS_LIMIT: bindings.rateLimit({ namespace: "1001", simple: { limit: 600, period: 60 } }),
+      WRITE_LIMIT: bindings.rateLimit({ namespace: "1002", simple: { limit: 20, period: 60 } }),
     },
   },
 });

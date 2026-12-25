@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { GuestWish, ListView, OptionView, RecipientWish } from "../../shared/contracts.ts";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
+import { getSlot } from "../lib/slots.ts";
 import { findSession, openReceipt, openShare } from "./access.ts";
 
 const MAX_WISHES_PER_LIST = 200;
@@ -47,11 +48,7 @@ async function forGuest(
   now: number,
 ): Promise<GuestWish> {
   const base = { id: wish._id, view, title: wish.title, note: wish.note, options };
-  const slot = await ctx.db
-    .query("wishSlots")
-    .withIndex("by_wish", (q) => q.eq("wishId", wish._id))
-    .unique();
-  if (!slot) throw new Error("Wish has no slot");
+  const slot = await getSlot(ctx, wish._id);
   if (!slot.commitmentId) return { ...base, status: "available" };
   const receipt = await openReceipt(ctx, session, slot.commitmentId, now);
   return receipt ? { ...base, status: "mine", receipt } : { ...base, status: "covered" };

@@ -4,7 +4,8 @@ import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex
 import { importJWK, SignJWT } from "jose";
 import { internal } from "../convex/_generated/api.js";
 import { TEST_AUDIENCE, TEST_ISSUER } from "../shared/authProviders.ts";
-import { servicePaths, type ListView } from "../shared/contracts.ts";
+import type { CommitmentAction } from "../shared/commitments.ts";
+import { servicePaths, type ListView, type Receipt } from "../shared/contracts.ts";
 import { randomSecret, sha256 } from "../shared/crypto.ts";
 import { signServiceToken } from "../shared/serviceToken.ts";
 import { issueLinks, leo, type Link } from "./fixtures/leo.ts";
@@ -98,11 +99,19 @@ export async function openLink({ publicId, secret }: Link) {
     list: body.list,
     read: () => callService<ListView>(servicePaths.list, session),
     reserve: (wishId: string, optionId: string, view: string, requestKey = randomSecret()) =>
-      callService<{ receipt?: { id: string }; error?: { code: string } }>(servicePaths.reserve, {
+      callService<{ receipt?: Receipt; error?: { code: string } }>(servicePaths.reserve, {
         ...session,
         wishId,
         optionId,
         view,
+        requestKey,
+      }),
+    change: ({ id, revision }: Receipt, action: CommitmentAction, requestKey = randomSecret()) =>
+      callService<{ receipt?: Receipt; error?: { code: string } }>(servicePaths.change, {
+        sessionDigest,
+        receiptId: id,
+        action,
+        revision,
         requestKey,
       }),
   };
