@@ -52,6 +52,33 @@ export default defineSchema({
     order: v.number(),
   }).index("by_wish_and_order", ["wishId", "order"]),
 
+  /** Links pasted together, until the organiser has decided about each of them. */
+  batches: defineTable({
+    listId: v.id("lists"),
+    /** Chosen by the form that sent the text, so submitting it twice still makes one batch. */
+    draftKey: v.string(),
+    /** Pasted text that did not fit, one entry per line. */
+    rest: v.string(),
+    /** Nothing in it is undecided, and nothing is left over. */
+    done: v.boolean(),
+  })
+    .index("by_list_and_draft_key", ["listId", "draftKey"])
+    .index("by_list_and_done", ["listId", "done"]),
+
+  /** See shared/pasteReview.ts for what the fields say about a row together. */
+  batchRows: defineTable({
+    batchId: v.id("batches"),
+    position: v.number(),
+    /** Exactly what was pasted. */
+    text: v.string(),
+    title: v.string(),
+    url: v.string(),
+    price: v.union(price, v.null()),
+    accepted: v.boolean(),
+    skipped: v.boolean(),
+    wishId: v.union(v.id("wishes"), v.null()),
+  }).index("by_batch_and_position", ["batchId", "position"]),
+
   shares: defineTable({
     listId: v.id("lists"),
     role: v.union(v.literal("guest"), v.literal("recipient")),

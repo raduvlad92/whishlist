@@ -32,10 +32,11 @@ export function ListPage() {
   const { listId } = useParams();
   const list = useQuery(api.owner.lists.get, { listId: listId! });
   const links = useQuery(api.owner.shares.forList, { listId: listId! });
+  const batches = useQuery(api.owner.imports.unfinished, { listId: listId! });
   const [announcement, setAnnouncement] = useState("");
   const ideas = useRef<HTMLHeadingElement>(null);
-  // Together, so that the ideas do not jump when the links arrive.
-  if (list === undefined || links === undefined) return <Loading />;
+  // Together, so that the ideas do not jump when the rest arrives.
+  if (list === undefined || links === undefined || batches === undefined) return <Loading />;
   if (list === null) return <Missing />;
 
   const { title, profileName, occasionDate, wishes } = list;
@@ -53,10 +54,20 @@ export function ListPage() {
         <h2 ref={ideas} tabIndex={-1} className="text-2xl font-semibold">
           {m.ideas()}
         </h2>
-        <Link to="wishes/new" className={buttonStyle()}>
-          {m.add_idea()}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="paste" className={buttonStyle("secondary")}>
+            {m.paste_links()}
+          </Link>
+          <Link to="wishes/new" className={buttonStyle()}>
+            {m.add_idea()}
+          </Link>
+        </div>
       </div>
+      {batches.map(({ id, waiting }) => (
+        <Link key={id} to={`paste/${id}`} className={buttonStyle("quiet", "mt-2 -ml-2")}>
+          {m.unfinished_paste({ count: waiting })}
+        </Link>
+      ))}
       {wishes.length === 0 && <p className="mt-4 text-muted">{m.no_ideas()}</p>}
       <ul className="mt-4 grid gap-3">
         {wishes.map((wish) => (

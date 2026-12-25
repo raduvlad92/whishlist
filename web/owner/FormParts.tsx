@@ -23,6 +23,30 @@ export function CurrencyField(props: { value: Currency; onChange: (value: Curren
   );
 }
 
+type AmountFieldProps = {
+  label: string;
+  hint?: string | undefined;
+  error: string | undefined;
+  value: string;
+  onChange: (value: string) => void;
+};
+
+export function AmountField({ value, onChange, ...field }: AmountFieldProps) {
+  return (
+    <Field {...field}>
+      {(control) => (
+        <input
+          {...control}
+          value={value}
+          inputMode="decimal"
+          autoComplete="off"
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </Field>
+  );
+}
+
 type ChoiceProps = {
   type: "radio" | "checkbox";
   name?: string;

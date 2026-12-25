@@ -85,6 +85,125 @@
   "ideas": "Ideas",
   "no_ideas": "No ideas yet. Add the first one.",
   "add_idea": "Add an idea",
+  "paste_links": "Paste links",
+  "paste_title": "Paste shop links",
+  "paste_intro": "A single link, a long list or a whole message with links in it. You check each one before it is added.",
+  "paste_field": "Links or text",
+  "paste_hint": "Words in front of a link become its name. {count} links fit at a time.",
+  "paste_missing": "Paste at least one link.",
+  "paste_too_long": "That is too much text at once. Paste it in parts.",
+  "links_found": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} link found.",
+        "countPlural=other": "{count} links found."
+      }
+    }
+  ],
+  "links_surplus": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "The last one comes after the others.",
+        "countPlural=other": "The last {count} come after the others."
+      }
+    }
+  ],
+  "check_links": "Check them",
+  "review_title": "Check what you pasted",
+  "review_intro": "New ideas stay private until you select them for a link.",
+  "review_progress": "{decided} of {total} decided",
+  "review_done": "Everything here is decided",
+  "review_next": "Continue with the rest",
+  "review_later": "Finish later",
+  "links_waiting": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} more is waiting after these.",
+        "countPlural=other": "{count} more are waiting after these."
+      }
+    }
+  ],
+  "add_ready": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Add {count} ready idea",
+        "countPlural=other": "Add {count} ready ideas"
+      }
+    }
+  ],
+  "unfinished_paste": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pasted link is waiting for you",
+        "countPlural=other": "{count} pasted links are waiting for you"
+      }
+    }
+  ],
+  "add": "Add",
+  "add_row": "Add {name}",
+  "skip": "Skip",
+  "skip_row": "Skip {name}",
+  "undo_skip": "Take back",
+  "take_back": "Take back {name}",
+  "keep_both": "Keep both",
+  "keep_without_link": "Use it without a link",
+  "row_added": "Added to the list.",
+  "row_skipped": "Skipped.",
+  "row_bad_link": "We can’t use this link. It has to start with https:// and lead to a public shop.",
+  "row_no_link": "There is no link here.",
+  "row_unnamed": "It needs a name first.",
+  "same_link_as_idea": "This link is already in “{title}”.",
+  "same_name_as_idea": "This looks like “{title}”, which is already on the list.",
+  "same_link_as_row": "This is the same link as number {number}.",
+  "same_name_as_row": "This has the same name as number {number}.",
+  "shop_link_optional": "Shop link (optional)",
+  "join_idea": "Add to an existing idea",
+  "join_which": "Which idea?",
+  "join_choose": "Choose an idea",
+  "join_missing": "Choose an idea.",
+  "join_how": "How does it belong there?",
+  "join_shop": "Same thing, other shop",
+  "join_shop_hint": "Guests can choose where to buy it.",
+  "join_option": "Another option",
+  "join_option_hint": "Something different that would also do.",
+  "join_which_option": "Which option is the same?",
+  "join_locked": "“{title}” is already shared as exactly one thing, so it can’t get another option.",
+  "other_currency": "That idea has its price in another currency. Take the price out here first, or change it there.",
   "edit_idea_title": "Edit idea",
   "edit": "Edit",
   "edit_idea": "Edit {title}",

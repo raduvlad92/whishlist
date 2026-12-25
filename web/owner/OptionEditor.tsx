@@ -5,6 +5,7 @@ import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
+import { AmountField } from "./FormParts.tsx";
 import {
   emptyOffer,
   emptyOption,
@@ -193,29 +194,5 @@ function OfferFields({ row, number, currency, errors, onChange, onRemove }: Offe
         {m.remove_shop({ number })}
       </Button>
     </div>
-  );
-}
-
-type AmountFieldProps = {
-  label: string;
-  hint: string | undefined;
-  error: string | undefined;
-  value: string;
-  onChange: (value: string) => void;
-};
-
-function AmountField({ value, onChange, ...field }: AmountFieldProps) {
-  return (
-    <Field {...field}>
-      {(control) => (
-        <input
-          {...control}
-          value={value}
-          inputMode="decimal"
-          autoComplete="off"
-          onChange={(event) => onChange(event.target.value)}
-        />
-      )}
-    </Field>
   );
 }
