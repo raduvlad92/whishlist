@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery } from "./_generated/server";
 import { changeMarker, newOpaqueValue, setSelectedOptions } from "./lib/shares.ts";
+import { insertWish } from "./lib/wishes.ts";
 import schema from "./schema.ts";
 
 /** Fixtures for checks and local demos. Refuses to run in production. */
@@ -53,19 +54,21 @@ export const seedList = internalMutation({
       accountId,
       profileId,
       title,
+      currency: "EUR",
+      occasionDate: null,
+      draftKey: newOpaqueValue(),
       state: "active",
       revision: 1,
     });
     const seeded: { id: Id<"wishes">; options: Record<string, Id<"options">> }[] = [];
-    for (const [order, { options, ...fields }] of wishes.entries()) {
-      const id = await ctx.db.insert("wishes", { listId, ...fields, order, revision: 1 });
-      await ctx.db.insert("wishSlots", { wishId: id, commitmentId: null });
-      const optionIds: Record<string, Id<"options">> = {};
-      for (const [position, option] of options.entries()) {
-        const fields = { wishId: id, ...option, order: position };
-        optionIds[option.label] = await ctx.db.insert("options", fields);
-      }
-      seeded.push({ id, options: optionIds });
+    for (const { options, ...fields } of wishes) {
+      const input = { ...fields, options: options.map((option) => ({ id: null, ...option })) };
+      const id = await insertWish(ctx, listId, input);
+      const rows = await ctx.db
+        .query("options")
+        .withIndex("by_wish_and_order", (q) => q.eq("wishId", id))
+        .collect();
+      seeded.push({ id, options: Object.fromEntries(rows.map(({ label, _id }) => [label, _id])) });
     }
     for (const { optionLabels, ...share } of shares) {
       const shareId = await ctx.db.insert("shares", {

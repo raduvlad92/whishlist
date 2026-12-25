@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { Receipt } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
 import { getReceipts } from "./api.ts";
-import { Button } from "./Button.tsx";
-import { Card } from "./Card.tsx";
-import { Commitment } from "./Commitment.tsx";
-import { Message, Page } from "./Page.tsx";
+import { Button } from "../ui/Button.tsx";
+import { Gift } from "./Gift.tsx";
+import { Message, Page } from "../ui/Page.tsx";
 
 type State = { status: "loading" | "failed" } | { status: "ready"; receipts: Receipt[] };
 
@@ -62,29 +61,5 @@ export function MyGifts() {
           </>
         ))}
     </Page>
-  );
-}
-
-type GiftProps = {
-  receipt: Receipt;
-  onChanged: (receipt: Receipt) => void;
-  onOutdated: () => Promise<void>;
-  announce: (message: string) => void;
-};
-
-function Gift({ receipt, onChanged, onOutdated, announce }: GiftProps) {
-  const [answers, setAnswers] = useState(0);
-  return (
-    <Card title={receipt.wishTitle} answers={answers}>
-      <Commitment
-        receipt={receipt}
-        onChanged={onChanged}
-        onOutdated={onOutdated}
-        onAnswer={(message) => {
-          announce(message);
-          setAnswers((count) => count + 1);
-        }}
-      />
-    </Card>
   );
 }

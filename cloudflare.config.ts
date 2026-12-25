@@ -5,9 +5,21 @@ export default defineConfig({
     name: "wishlist",
     compatibilityDate: "2026-12-01",
     entrypoint: "worker/index.ts",
-    assets: { runWorkerFirst: ["/api/*", "/g/*", "/my-gifts", "/healthz"] },
+    assets: {
+      runWorkerFirst: [
+        "/api/*",
+        "/healthz",
+        "/g/*",
+        "/my-gifts",
+        "/",
+        "/lists",
+        "/lists/*",
+        "/sign-in",
+      ],
+    },
     env: {
       ASSETS: bindings.assets(),
+      CONVEX_URL: bindings.secret(),
       CONVEX_SITE_URL: bindings.secret(),
       SERVICE_KEY_ID: bindings.secret(),
       SERVICE_KEY_SECRET: bindings.secret(),

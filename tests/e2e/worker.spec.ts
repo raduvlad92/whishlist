@@ -70,6 +70,16 @@ test("responses carry the expected protections", async ({ request }) => {
   });
 });
 
+test("the organiser app may only talk to Convex", async ({ request }) => {
+  for (const path of ["/", "/sign-in", "/lists", "/lists/anything/edit"]) {
+    const page = await request.get(path);
+    expect(page.status()).toBe(200);
+    const policy = page.headers()["content-security-policy"]!;
+    const connect = policy.split("; ").find((rule) => rule.startsWith("connect-src"));
+    expect(connect).toMatch(/^connect-src 'self' http:\/\/127\.0\.0\.1:\d+ ws:\/\/127\.0\.0\.1:\d+$/);
+  }
+});
+
 test("a browser that keeps sending changes is slowed down, and others are not", async ({
   playwright,
 }) => {

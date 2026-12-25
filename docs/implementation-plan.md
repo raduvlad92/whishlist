@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 6 and 7 are done. M0 tickets 4 to 7 and M1 tickets 1 and 2 need the accounts listed in section 1, so M1 work that does not need them goes first.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2, 3, 4, 6 and 7 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 tickets 5 and 8 come next.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -170,10 +170,10 @@ Ticket 6 has a specific concern. By default Cloudflare keeps copyright and conte
 
 | # | Ticket | PRD |
 | --- | --- | --- |
-| 1 | Sign-in, account creation, ownership helper used by every owner function | ORG-01 |
-| 2 | Local draft, 24-hour expiry, exactly-once save after sign-in | ORG-01, T01 |
-| 3 | Design foundations: colour and type tokens, core components, focus, announcements, 44 px targets | §8 |
-| 4 | Profile, list and wish editing for *Exactly this* and *Any of these*, with revision conflicts | ORG-02, ORG-03 |
+| 1 | Sign-in, account creation, ownership helper used by every owner function. *Done with a local sign-in, Clerk missing* | ORG-01 |
+| 2 | Local draft, 24-hour expiry, exactly-once save after sign-in. *Done* | ORG-01, T01 |
+| 3 | Design foundations: colour and type tokens, core components, focus, announcements, 44 px targets. *Done* | §8 |
+| 4 | Profile, list and wish editing for *Exactly this* and *Any of these*, with revision conflicts. *Done* | ORG-02, ORG-03 |
 | 5 | Share creation: select wishes and options, preview, publish, copy, rotate, revoke | SHR-01, T07 |
 | 6 | Guest list and commitment screens: reserve, release, bought, undo, **My gifts**, request limits on guest routes. *Done* | RSV-01, RSV-02, T08 in part |
 | 7 | Lost connection after reserving: check the outcome before retrying. *Done* | T16 |
@@ -246,7 +246,7 @@ Fix what the pilot shows, then check each release condition in PRD section 12.3.
 | Function | `convex-test` | Ownership, projections, transitions, idempotency |
 | **Race** | A real local Convex backend | T05 and T09. The `convex-test` documentation does not claim to simulate conflicting transactions, so a pass there would prove nothing. Splitting the check and the write into two steps makes this suite fail with three or four winners |
 | Worker | Playwright requests against the built Worker | Sessions, CSRF, redirect and host policy, media authorisation |
-| Browser | Playwright in Chromium, Firefox and WebKit, with axe. 320, 390 and 1,440 px now, 768 px from M1 | Whole journeys |
+| Browser | Playwright in Chromium, Firefox and WebKit, with axe. 320, 390, 768 and 1,440 px | Whole journeys |
 | Manual | Real phones, screen readers | In-app browsers, T15 |
 
 Two standing checks run in CI on every change:

@@ -106,7 +106,7 @@ export const reserve = internalMutation({
     const commitment = await ctx.db.get("commitments", commitmentId);
     return {
       outcome: "reserved",
-      receipt: toReceipt(commitment!, false),
+      receipt: toReceipt(commitment!, { readOnly: false, withdrawn: false }),
       sessionExpiresAt: expiresAt,
     };
   },

@@ -1,0 +1,91 @@
+import { useConvexAuth, useMutation } from "convex/react";
+import { type ReactNode, useEffect, useState } from "react";
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
+import { api } from "../../convex/_generated/api.js";
+import { m } from "../paraglide/messages.js";
+import { Button, buttonStyle } from "../ui/Button.tsx";
+import { SignInForm, signOut } from "./auth.tsx";
+import { Home } from "./Home.tsx";
+import { ListPage } from "./ListPage.tsx";
+import { ListSettings } from "./ListSettings.tsx";
+import { Lists } from "./Lists.tsx";
+import { Loading, Screen } from "./Screen.tsx";
+import { WishPage } from "./WishPage.tsx";
+
+export function App() {
+  return (
+    <>
+      <Header />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/sign-in" element={<SignIn />} />
+        <Route element={<SignedIn />}>
+          <Route path="/lists" element={<Lists />} />
+          <Route path="/lists/:listId" element={<ListPage />} />
+          <Route path="/lists/:listId/edit" element={<ListSettings />} />
+          <Route path="/lists/:listId/wishes/new" element={<WishPage />} />
+          <Route path="/lists/:listId/wishes/:wishId" element={<WishPage />} />
+        </Route>
+        <Route
+          path="*"
+          element={<Screen title={m.not_found_title()} intro={m.not_found_body()} />}
+        />
+      </Routes>
+    </>
+  );
+}
+
+function Header() {
+  const { isAuthenticated } = useConvexAuth();
+  return (
+    <header className="mx-auto flex max-w-2xl items-center justify-between px-4 pt-4">
+      <Link
+        to={isAuthenticated ? "/lists" : "/"}
+        className="inline-flex min-h-11 items-center font-display text-lg font-bold"
+      >
+        {m.app_name()}
+      </Link>
+      {isAuthenticated && (
+        <Button look="quiet" className="-mr-2" onClick={signOut}>
+          {m.sign_out()}
+        </Button>
+      )}
+    </header>
+  );
+}
+
+function SignIn() {
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { state } = useLocation() as { state: { next?: string } | null };
+  if (isAuthenticated) return <Navigate to={state?.next ?? "/lists"} replace />;
+  return (
+    <Screen title={m.sign_in_title()} intro={m.sign_in_body()}>
+      {!isLoading && <SignInForm />}
+      <Link to="/" className={buttonStyle("quiet", "mt-4 -ml-2")}>
+        {m.back_to_start()}
+      </Link>
+    </Screen>
+  );
+}
+
+function SignedIn() {
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { pathname } = useLocation();
+  if (isLoading) return <Loading />;
+  if (!isAuthenticated) return <Navigate to="/sign-in" state={{ next: pathname }} replace />;
+  return (
+    <WithAccount>
+      <Outlet />
+    </WithAccount>
+  );
+}
+
+/** Creates the account on someone's first visit, so that every screen inside can rely on it. */
+function WithAccount({ children }: { children: ReactNode }) {
+  const ensure = useMutation(api.owner.account.ensure);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    void ensure().then(() => setReady(true));
+  }, [ensure]);
+  return ready ? children : <Loading />;
+}

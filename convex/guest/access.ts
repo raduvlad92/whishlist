@@ -6,6 +6,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const SHARE_GRANT_LIFETIME = 30 * DAY;
 /** A guest may reserve months ahead, so managing a gift outlives browsing access. */
 export const RECEIPT_GRANT_LIFETIME = 365 * DAY;
+const MAX_RECEIPTS = 100;
 
 export async function findSession(
   ctx: QueryCtx,
@@ -69,15 +70,48 @@ export async function openReceipt(
       q.eq("sessionId", session._id).eq("commitmentId", commitmentId),
     )
     .unique();
-  if (!grant || grant.expiresAt <= now) return null;
-  const commitment = await ctx.db.get("commitments", commitmentId);
-  if (!commitment) return null;
-  const wish = await ctx.db.get("wishes", commitment.wishId);
-  const list = wish && (await ctx.db.get("lists", wish.listId));
-  return toReceipt(commitment, list?.state !== "active");
+  const held = grant && (await openGrant(ctx, grant, now));
+  return held && held.receipt;
 }
 
-export function toReceipt(commitment: Doc<"commitments">, readOnly: boolean): Receipt {
-  const { _id, snapshot, state, revision } = commitment;
-  return { id: _id, ...snapshot, state, revision, readOnly };
+export type HeldGift = { receipt: Receipt; wishId: Id<"wishes">; listId: Id<"lists"> | null };
+
+/** Everything this session still holds, newest first, whichever links it came through. */
+export async function heldGifts(
+  ctx: QueryCtx,
+  session: Doc<"guestSessions">,
+  now: number,
+): Promise<HeldGift[]> {
+  const grants = await ctx.db
+    .query("receiptGrants")
+    .withIndex("by_session", (q) => q.eq("sessionId", session._id))
+    .order("desc")
+    .take(MAX_RECEIPTS);
+  const held = await Promise.all(grants.map((grant) => openGrant(ctx, grant, now)));
+  return held.filter((gift) => gift !== null).filter(({ receipt }) => receipt.state !== "released");
+}
+
+async function openGrant(
+  ctx: QueryCtx,
+  grant: Doc<"receiptGrants">,
+  now: number,
+): Promise<HeldGift | null> {
+  if (grant.expiresAt <= now) return null;
+  const commitment = await ctx.db.get("commitments", grant.commitmentId);
+  if (!commitment) return null;
+  const { wishId } = commitment;
+  const wish = await ctx.db.get("wishes", wishId);
+  const list = wish && (await ctx.db.get("lists", wish.listId));
+  const receipt = toReceipt(commitment, {
+    readOnly: list?.state !== "active",
+    withdrawn: wish?.state !== "listed",
+  });
+  return { receipt, wishId, listId: list?._id ?? null };
+}
+
+export function toReceipt(
+  { _id, snapshot, state, revision }: Doc<"commitments">,
+  circumstances: Pick<Receipt, "readOnly" | "withdrawn">,
+): Receipt {
+  return { id: _id, ...snapshot, state, revision, ...circumstances };
 }

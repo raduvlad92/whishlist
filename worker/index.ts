@@ -21,16 +21,18 @@ type Ctx = Context<App>;
 const MAX_BODY_BYTES = 4_096;
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'none'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self'",
-  "connect-src 'self'",
-  "base-uri 'none'",
-  "form-action 'none'",
-  "frame-ancestors 'none'",
-].join("; ");
+const contentSecurityPolicy = (connect: string[] = []) =>
+  [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "font-src 'self'",
+    "img-src 'self'",
+    `connect-src ${["'self'", ...connect].join(" ")}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
 
 const app = new Hono<App>();
 
@@ -58,21 +60,30 @@ function tooMany(c: Ctx) {
 
 app.get("/healthz", (c) => c.json({ ok: true }));
 
+async function servePage(c: Ctx, asset: string, policy: string) {
+  const page = await c.env.ASSETS.fetch(new URL(asset, c.req.url));
+  const response = new Response(page.body, page);
+  response.headers.set("Cache-Control", "no-cache");
+  // The development server injects inline scripts, which the policy would block.
+  if (!import.meta.env.DEV) response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
+
 /**
  * The guest page is the same for every link, and is served without checking that the link exists.
  * The secret is in the part of the address that browsers never send, so the page has to hand it
  * over itself.
  */
 app.on("GET", ["/g/:publicId", "/my-gifts"], async (c) => {
-  const page = await c.env.ASSETS.fetch(new URL("/guest", c.req.url));
-  const response = new Response(page.body, page);
-  response.headers.set("Cache-Control", "no-cache");
+  const response = await servePage(c, "/guest", contentSecurityPolicy());
   response.headers.set("X-Robots-Tag", "noindex");
-  // The development server injects inline scripts, which the policy would block.
-  if (!import.meta.env.DEV) {
-    response.headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
-  }
   return response;
+});
+
+/** The organiser app. It talks to Convex over a WebSocket, so it needs both kinds of address. */
+app.on("GET", ["/", "/lists", "/lists/*", "/sign-in"], (c) => {
+  const convex = [c.env.CONVEX_URL, c.env.CONVEX_URL.replace(/^http/, "ws")];
+  return servePage(c, "/", contentSecurityPolicy(convex));
 });
 
 /**

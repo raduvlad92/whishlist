@@ -68,6 +68,8 @@ export type Receipt = {
   revision: number;
   /** The organiser closed the list, so this can no longer be changed. */
   readOnly: boolean;
+  /** The organiser took the idea back after the guest chose it. */
+  withdrawn: boolean;
 };
 
 export type GuestWish = {
@@ -84,6 +86,8 @@ export type GuestView = {
   title: string;
   greeting: string | null;
   wishes: GuestWish[];
+  /** This guest's own gifts from the same list that the link no longer shows. */
+  unlistedGifts: Receipt[];
 };
 
 export type RecipientWish = { id: string; title: string; note: string | null; options: OptionView[] };

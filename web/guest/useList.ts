@@ -68,6 +68,16 @@ export function useList(publicId: string) {
     });
   }, []);
 
+  const applyUnlisted = useCallback((receipt: Receipt) => {
+    setState((current) => {
+      if (current.status !== "ready" || current.list.role !== "guest") return current;
+      const unlistedGifts = current.list.unlistedGifts.map((old) =>
+        old.id === receipt.id ? receipt : old,
+      );
+      return { status: "ready", list: { ...current.list, unlistedGifts } };
+    });
+  }, []);
+
   useEffect(() => {
     void open();
     // Opening a second link for the same list only changes the part after the #.
@@ -91,5 +101,5 @@ export function useList(publicId: string) {
     };
   }, [ready, check]);
 
-  return { state, stale, open, check, refresh, applyReceipt };
+  return { state, stale, open, check, refresh, applyReceipt, applyUnlisted };
 }

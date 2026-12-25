@@ -1,9 +1,9 @@
-import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { internal } from "../../convex/_generated/api.js";
 import { randomSecret } from "../../shared/crypto.ts";
 import { runMutation, runQuery, seedLeo } from "../backend.ts";
 import type { Link } from "../fixtures/leo.ts";
+import { expectAccessible } from "./page.ts";
 
 const address = ({ publicId, secret }: Link) => `/g/${publicId}#${secret}`;
 const choose = (page: Page, option: string) =>
@@ -31,17 +31,6 @@ test.afterEach(async ({ browser }) => {
 
 /** Coming back to the tab makes the page check for changes. */
 const returnToTab = (page: Page) => page.evaluate(() => dispatchEvent(new Event("focus")));
-
-async function expectAccessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(violations).toEqual([]);
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBe(0);
-}
 
 test("reserving Mars on one phone closes the puzzle on the other", async ({ browser }) => {
   const { links } = await seedLeo();
@@ -180,7 +169,7 @@ test("a gift can be marked as bought, corrected and released", async ({ browser 
   await expect(button("Yes, release it")).toBeFocused();
   await expectAccessible(page);
   await button("Keep it").click();
-  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
+  await expect(button("Release")).toBeFocused();
 
   await button("Release").click();
   await button("Yes, release it").click();

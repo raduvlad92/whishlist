@@ -4,9 +4,9 @@ import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { reserve } from "./api.ts";
-import { Button } from "./Button.tsx";
+import { Button } from "../ui/Button.tsx";
 import { Card, Uncertain } from "./Card.tsx";
-import { Commitment } from "./Commitment.tsx";
+import { announcement, Commitment } from "./Commitment.tsx";
 import { useWrite } from "./useWrite.ts";
 
 type Props = {
@@ -33,11 +33,7 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
       if (result.ok) {
         const { receipt } = result.data;
         onReceipt(receipt);
-        // A late retry can find that the gift was released in another tab in the meantime.
-        const reserved = receipt.state !== "released";
-        return answered(
-          reserved ? m.reserved_announcement({ option: receipt.optionLabel }) : m.released(),
-        );
+        return answered(announcement(receipt));
       }
       if (result.code === "temporary") return answered(m.uncertain());
       if (result.code !== "too_many") await onOutdated();
@@ -65,7 +61,9 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
         />
       )}
       {wish.status === "covered" && !uncertain && (
-        <p className="mt-4 font-medium">{m.covered()}</p>
+        <p className="wrapped mt-4 rounded-xl border border-line p-4 font-medium">
+          <span className="rounded bg-surface px-1">{m.covered()}</span>
+        </p>
       )}
       {problem && wish.status !== "mine" && <p className="mt-2 text-muted">{problem}</p>}
       {uncertain && (
@@ -79,13 +77,13 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
           {wish.options.map((option) => (
             <li key={option.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
               <div className="min-w-32 flex-1">
-                <p className="font-medium">{option.label}</p>
+                {option.label && <p className="font-medium">{option.label}</p>}
                 {option.price && (
                   <p className="text-muted">{formatPrice(option.price, getLocale())}</p>
                 )}
               </div>
               <Button
-                aria-label={m.choose_option({ option: option.label })}
+                aria-label={m.choose_option({ option: option.label || wish.title })}
                 disabled={disabled || pending !== null}
                 onClick={() => {
                   setProblem(null);
