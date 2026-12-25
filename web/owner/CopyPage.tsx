@@ -1,8 +1,8 @@
 import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
+import { isOpen } from "../../shared/lists.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
@@ -10,6 +10,7 @@ import { getLocale } from "../paraglide/runtime.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Choice } from "./FormParts.tsx";
+import type { OwnListSummary } from "./Lists.tsx";
 import { type Copied, copyable, type PrivateIdea } from "./privateIdea.ts";
 import { MissingPrivateIdea } from "./PrivateIdeas.tsx";
 import { Loading, Screen } from "./Screen.tsx";
@@ -22,13 +23,14 @@ import { useForm } from "./useForm.ts";
 export function CopyPage() {
   const { ideaId } = useParams();
   const saved = useQuery(api.owner.privateIdeas.mine);
-  const lists = useQuery(api.owner.lists.mine);
-  if (!saved || !lists) return <Loading />;
+  const all = useQuery(api.owner.lists.mine);
+  if (!saved || !all) return <Loading />;
   const idea = saved.ideas.find(({ id }) => id === ideaId);
   if (!idea) return <MissingPrivateIdea />;
+  const lists = all.lists.filter(isOpen);
   if (lists.length === 0) {
     return (
-      <Screen title={m.copy_to_list()} intro={m.no_lists()}>
+      <Screen title={m.copy_to_list()} intro={m.no_open_lists()}>
         <Link to="/" className={buttonStyle("primary", "mt-6")}>
           {m.start_list()}
         </Link>
@@ -38,7 +40,7 @@ export function CopyPage() {
   return <CopyForm idea={idea} lists={lists} />;
 }
 
-type Props = { idea: PrivateIdea; lists: FunctionReturnType<typeof api.owner.lists.mine> };
+type Props = { idea: PrivateIdea; lists: OwnListSummary[] };
 
 function CopyForm({ idea, lists }: Props) {
   const navigate = useNavigate();

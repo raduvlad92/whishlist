@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { digest as digestInput } from "../../shared/contracts.ts";
+import { isOpen } from "../../shared/lists.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
 import { check, refuse } from "./input.ts";
@@ -33,7 +34,7 @@ export async function findOwnList(ctx: QueryCtx, listId: string): Promise<Doc<"l
 /** A list the signed-in owner may still change. */
 export async function requireEditableList(ctx: QueryCtx, listId: string): Promise<Doc<"lists">> {
   const list = await findOwnList(ctx, listId);
-  if (!list || (list.state !== "draft" && list.state !== "active")) throw refuse("not_found");
+  if (!list || !isOpen(list)) throw refuse("not_found");
   return list;
 }
 

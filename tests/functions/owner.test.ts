@@ -19,12 +19,17 @@ test("someone else's list looks like one that does not exist", async () => {
   const { t, stranger, listId, puzzle } = await withOwners();
   const { id: wishId, revision, ...rest } = await puzzle();
   const wish = editable(rest);
+  const copying = { draftKey: "copy", title: "Mine now", occasionDate: null, wishIds: [wishId] };
 
   expect(await stranger.query(api.owner.lists.get, { listId })).toBeNull();
   expect(await stranger.query(api.owner.lists.get, { listId: "nonsense" })).toBeNull();
-  expect(await stranger.query(api.owner.lists.mine, {})).toEqual([]);
+  const nothing = { lists: [], hasArchive: false };
+  expect(await stranger.query(api.owner.lists.mine, {})).toEqual(nothing);
   const attempts = [
     () => stranger.mutation(api.owner.lists.update, { listId, revision: 1, list: party }),
+    () => stranger.mutation(api.owner.lists.close, { listId, archive: true }),
+    () => stranger.mutation(api.owner.lists.setArchived, { listId, archived: true }),
+    () => stranger.mutation(api.owner.lists.copy, { listId, ...copying }),
     () => stranger.mutation(api.owner.wishes.add, { listId, wish }),
     () => stranger.mutation(api.owner.wishes.update, { wishId, revision, wish }),
     () => stranger.mutation(api.owner.wishes.move, { wishId, before: null }),
@@ -42,7 +47,7 @@ test("saving the same draft again returns the list it already became", async () 
   const draft = { draftKey: "draft-1", list: party, wishes: ["A football", " A book "] };
   const first = await owner.mutation(api.owner.lists.create, draft);
   expect(await owner.mutation(api.owner.lists.create, draft)).toBe(first);
-  expect(await owner.query(api.owner.lists.mine, {})).toHaveLength(2);
+  expect((await owner.query(api.owner.lists.mine, {})).lists).toHaveLength(2);
   const saved = await owner.query(api.owner.lists.get, { listId: first });
   expect(saved).toMatchObject({ title: "Party", profileName: "Leo", state: "draft" });
   expect(saved?.wishes.map(({ title }) => title)).toEqual(["A football", "A book"]);

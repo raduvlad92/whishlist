@@ -38,14 +38,18 @@ const pricesOf = ({ options }: Idea): Price[] =>
     .flatMap(({ price, offers }) => [price, ...offers.map((offer) => offer.price)])
     .filter((price) => price !== null);
 
-/** Every word has to appear somewhere, in any order. */
 function hasWords({ title, note, options, tags = [], person }: Idea, text: string): boolean {
   const labels = options.map(({ label }) => label);
   const shops = options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url)));
-  const content = simplified([title, note, person, ...labels, ...shops, ...tags].join("\n"));
+  return containsWords([title, note, person, ...labels, ...shops, ...tags].join("\n"), text);
+}
+
+/** Every word has to appear somewhere, in any order. */
+export function containsWords(content: string, text: string): boolean {
+  const simple = simplified(content);
   return simplified(text)
     .split(/\s+/)
-    .every((word) => content.includes(word));
+    .every((word) => simple.includes(word));
 }
 
 export function matches(idea: Idea, { text, tag, upTo }: Filter): boolean {

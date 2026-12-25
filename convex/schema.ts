@@ -22,6 +22,8 @@ export default defineSchema({
     /** Such as "2027-03-14". */
     occasionDate: v.union(v.string(), v.null()),
     state: v.union(v.literal("draft"), v.literal("active"), v.literal("closed"), v.literal("archived")),
+    /** When it was closed, also if it is archived by now. Guests keep their receipts for a while. */
+    closedAt: v.union(v.number(), v.null()),
     revision: v.number(),
     /** Chosen by the browser that started the list, so saving it twice still makes one list. */
     draftKey: v.string(),

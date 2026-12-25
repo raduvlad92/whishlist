@@ -139,12 +139,11 @@ test("access ends when a link is revoked, rotated or expired, or the list closes
     "close" as const,
   ];
   for (const ending of endings) {
-    const { t, links, listId, exchange, view, reserve } = await setup();
+    const { t, links, exchange, view, reserve, closeList } = await setup();
     const parent = (await exchange(links.class))!;
     const grandma = (await exchange(links.family))!;
-    if (ending === "close") {
-      await t.mutation(internal.testing.setListState, { listId, state: "closed" });
-    } else {
+    if (ending === "close") await closeList();
+    else {
       await t.mutation(internal.testing.setShare, { publicId: links.class.publicId, ...ending });
     }
     expect(await view(links.class, parent)).toBeNull();

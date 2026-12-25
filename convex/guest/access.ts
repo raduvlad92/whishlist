@@ -6,6 +6,8 @@ const DAY = 24 * 60 * 60 * 1000;
 export const SHARE_GRANT_LIFETIME = 30 * DAY;
 /** A guest may reserve months ahead, so managing a gift outlives browsing access. */
 export const RECEIPT_GRANT_LIFETIME = 365 * DAY;
+/** How long guests can still look up what they chose on a list that was closed. */
+const RECEIPT_AFTER_CLOSING = 30 * DAY;
 const MAX_RECEIPTS = 100;
 
 export async function findSession(
@@ -140,6 +142,7 @@ async function openGrant(
   const { wishId } = commitment;
   const wish = await ctx.db.get("wishes", wishId);
   const list = wish && (await ctx.db.get("lists", wish.listId));
+  if (list && list.closedAt !== null && list.closedAt + RECEIPT_AFTER_CLOSING <= now) return null;
   const receipt = toReceipt(commitment, {
     readOnly: list?.state !== "active",
     withdrawn: wish?.state !== "listed",

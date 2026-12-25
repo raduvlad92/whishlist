@@ -8,7 +8,10 @@ import { uniqueTags } from "./tags.ts";
 /** Pilot limits per organiser, from PRD section 9.5. */
 export const LIMITS = {
   profiles: 10,
+  /** Open at the same time. */
   lists: 25,
+  /** Including closed and archived ones. */
+  allLists: 200,
   wishesPerList: 200,
   optionsPerWish: 10,
   offersPerOption: 5,
