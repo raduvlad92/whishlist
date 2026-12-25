@@ -1,0 +1,316 @@
+# Implementation plan
+
+Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0 to M5. Phases 2 and 3 are not planned here because the PRD makes them conditional on pilot results.
+
+Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
+
+**Status:** M0 tickets 1 to 3 are done. Ticket 4 is next and needs the accounts listed in section 1.
+
+**Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
+
+## 1. Decisions
+
+Agreed on 25 December 2026.
+
+| # | Question | Decision |
+| --- | --- | --- |
+| D1 | Which domain? | Start on `wishlist.deletecookies.dev`. The domain is already on Cloudflare. If the product moves to its own domain later, keep the old address redirecting: browsers carry the part after `#` across a redirect, so links already in chats keep working |
+| D2 | Is US$5/month a hard ceiling? | No. The Cloudflare account is already on Workers Paid. The US$5 target applies to usage on top of that |
+| D3 | Is it acceptable that Resend stores email data in the US? | Yes for the pilot, and disclose it. The mail provider stays behind one small adapter |
+| D4 | What happens to a shared wish after a material edit? | The save dialog asks which links should show the change. Links that showed the wish are pre-ticked, and unticking removes the wish from that link. New options and offers start unticked |
+| D5 | How long can a guest manage a gift from the same browser? | 30 days for browsing access. Access to a guest's own receipt lasts until the receipt expires, capped at 12 months |
+
+**Only you can do these**
+
+| Item | Needed by |
+| --- | --- |
+| Access to the Cloudflare account, plus Convex and Clerk accounts. The Convex deployment must be created in the EU region and the R2 buckets with EU jurisdiction. Neither can be changed later | M0 ticket 4 |
+| DNS records on `deletecookies.dev` for Clerk and Resend | Start of M3 |
+| Two phones, one iOS and one Android, with WhatsApp | M0 ticket 4 |
+| Permission review for each merchant domain (terms, robots rules, feeds) | M2 track A |
+| Native-speaker review of the German, Italian and Romanian text | End of M3 |
+| Privacy notices, processor terms and recruiting 20–30 households | M4 |
+
+## 2. Approach
+
+1. **Prove the reservation first.** The one unforgivable failure is two people buying the same gift. The first real code is one Convex mutation and a 50-way race against a real backend.
+2. **Build secrecy into the data shapes from the start.** Owner, recipient, guest and receipt responses are separate functions with separate return types. Retrofitting this would mean re-auditing every query.
+3. **Ship vertical slices.** Each ticket is one pull request that ends in something demonstrable and leaves the main branch deployable.
+4. **Write all interface text through the message catalogue from M1.** English only at first. The other languages are then a translation task, not a refactor.
+5. **Use Leo's birthday everywhere.** One fixture file seeds unit tests, integration tests, browser tests and demos.
+
+## 3. Stack and repository layout
+
+The PRD fixes Cloudflare Workers, Convex and R2, and proposes Clerk and Resend. The rest are my choices.
+
+| Concern | Choice | Reason |
+| --- | --- | --- |
+| Package setup | One npm package, no workspaces | Convex, the Worker and the web app share types and domain logic by relative import. Nothing is published separately |
+| Web | React 19, Vite 8, React Router, Tailwind 4 | Matches the PRD. Tailwind tokens carry the three list themes |
+| Worker | Hono with `@cloudflare/vite-plugin` 2 and the `cf` CLI | Small router. The dev server runs the real Workers runtime. Version 2 of the plugin replaces Wrangler and its config file with `cf` and `cloudflare.config.ts` |
+| Owner sign-in | `@clerk/react` | The older `@clerk/clerk-react` package is deprecated |
+| Worker-to-Convex credential | `jose` signed tokens | An established library that uses the Web Crypto APIs both runtimes list |
+| Validation | Zod 4 at the Worker and Convex HTTP boundary, Convex validators on every function | The Worker's checks are never the only checks |
+| Languages | Paraglide | Compiles messages to plain functions, so the guest page loads only what it uses and Convex can reuse them for email |
+| Image processing | Cloudflare Images binding | Decoding a 16-megapixel image takes about 64 MB before any processing, too close to the Worker's 128 MB limit |
+| Tests | Vitest 5, `convex-test`, Playwright, axe | The Workers test pool is left out. It pins an old Vitest and brings in packages with known vulnerabilities. Browser tests run the built Worker in its real runtime instead |
+
+```
+docs/        PRD.md, implementation-plan.md
+shared/      Pure logic: money, URL cleaning, eligibility and caps, state transitions, API contracts
+convex/
+  schema.ts  auth.config.ts  convex.config.ts  http.ts  crons.ts
+  testing.ts     Fixtures. Refuses to run in production
+  owner/     Public functions. Identity required. Never import coordination/
+  guest/     Internal functions only, reached through http.ts
+  coordination/  Revealed views. Require a recorded spoiler confirmation
+  jobs/      Imports, mail, media cleanup, deletion
+worker/      Guest API, media, import fetcher, service token, throttling, /healthz
+web/
+  owner/     Signed-in app. Loads Clerk and the Convex client
+  guest/     Separate entry point. Loads neither
+messages/    en, de, it, ro
+scripts/     local.mjs runs any command against a Convex backend on this machine
+tests/       fixtures/leo.ts, unit/, functions/, race/, e2e/
+```
+
+The two web entry points matter. Guest pages must load fast on an unfamiliar phone and carry no third-party scripts, so Clerk must not be reachable from the guest bundle. The build fails if they are, and a test blocks `convex/owner` from importing `convex/coordination` or naming a reservation table.
+
+## 4. Core design
+
+### 4.1 Reservation transaction
+
+`guest.reserve` is one internal Convex mutation. In order, it:
+
+1. Loads the guest's session.
+2. Looks up the request key for this session. Same key and same payload returns the stored result, authorised by the receipt and not by the link: if the link was revoked in between, the guest still needs to learn that the reservation went through. Same key with a different payload fails.
+3. Checks the share: grant, version, expiry, role and list state.
+4. Checks that the wish and option are approved for this share, and that the guest was looking at the current version.
+5. Reads the wish's single `wishSlots` row. If it is held, returns a conflict without writing anything.
+6. Writes the slot, a `commitments` row with a snapshot of the chosen details, the request key, a receipt grant and a new freshness marker for each guest link that shows this wish.
+
+Losing requests write nothing and session activity is not updated here, because extra writes would create conflicts between unrelated guests. Convex retries conflicting mutations automatically but does not document how many times. If retries run out, the Worker tries once more with the same request key and then returns 503. In the M0 race tests, 50 competing guests and 25 guests choosing different gifts on the same list never reached that point.
+
+Pledges use the same path. The slot holds the running total instead of a holder.
+
+### 4.2 Freshness without leaks or runaway cost
+
+Guests poll every 10 seconds. Recomputing the list on each poll would read roughly 200 KB for a 200-wish list and use up the free 1 GB of database traffic after about 280 three-minute visits (*estimate*). Instead, each share has one small `shareMarkers` row holding a random value.
+
+- The marker changes only when something **visible in that share** changes, so an edit to a hidden wish is undetectable.
+- It is random, not a counter, so a guest cannot count events.
+- Recipient links have no reservation-driven marker. Theirs changes only on owner edits.
+
+### 4.3 Keeping the surprise
+
+Every place where a reservation could show itself to the owner or recipient:
+
+| Leak | Prevention |
+| --- | --- |
+| Live query refreshes when a gift is reserved | Owner queries never read `wishSlots`, `commitments` or `shareMarkers`, so nothing re-runs |
+| Reserving changes a wish's revision or timestamp | Reservations never write to `wishes`, `options` or `lists` |
+| Withdrawing or editing a reserved wish shows a different warning | The same wording always appears: "If someone already chose this, we'll let them know" |
+| Changing a contribution target fails only when pledges exist | The review step always appears, even with no pledges |
+| Export, usage page or error text mentions commitments | Export states only that coordination data is excluded. Errors use generic codes |
+| Owner opens their own guest link | On sign-in the Worker sets a signed HttpOnly cookie. The guest exchange recognises the list's owner and asks for the spoiler confirmation before returning any list |
+
+A reveal is stored against the owner's current sign-in session, so a new session asks again. M0 ticket 7 checks that the required Clerk claims reach Convex.
+
+### 4.4 Shares and eligibility
+
+- `shareSelections` stores what the owner approved, at option and offer level, with revisions, plus the currently eligible subset.
+- The eligible subset is recalculated in the same transaction as any owner edit that affects it. Guest reads and reservations then use simple lookups and cannot disagree.
+- An option excluded by the cap at publication is not approved. A later price drop cannot add it.
+- Preview and publish call the same function in `shared/`. Publishing includes a digest of the preview and fails if it is stale.
+- Link secrets are 256-bit random values created in a Convex action. Only a SHA-256 digest is used for lookup. A separately encrypted copy supports **Copy again**.
+
+### 4.5 Guest sessions and the service boundary
+
+- The link `/g/<public-id>#<secret>` loads a static shell. The page POSTs the secret, removes it from the address bar and receives a `Secure`, `HttpOnly`, `SameSite` cookie. Its `__Host-` prefix stops other sites under `deletecookies.dev` from reading or replacing it. The exchange response includes the first page of wishes to save a round trip.
+- One browser has one session with several grants. A share grant covers one link at one version, and a receipt grant covers one commitment. They are separate tables with separate lifetimes. Rotating a link invalidates its share grants and leaves receipts alone.
+- Each Worker call to Convex carries a token valid for about 60 seconds, bound to the route and a hash of the body, with a key ID so credentials can be rotated.
+- State-changing requests need a matching `Origin` and a custom header.
+
+### 4.6 Data model additions
+
+The tables in PRD section 9.3 stand. These are added:
+
+| Table | Purpose |
+| --- | --- |
+| `shareGrants`, `receiptGrants` | Replace the PRD's single `grants` table |
+| `wishPrivate` | Owner-only notes, kept out of any document a guest query reads |
+| `shareMarkers` | Freshness value per share (4.2) |
+| `operations` | Request keys and payload hashes, kept for at least 24 hours |
+| `reveals` | Which owner session confirmed the spoiler warning, for which list |
+| `quotas` | Import, upload and email counters per owner |
+| `deletionLedger` | Deleted account references, reapplied after any restore |
+
+## 5. Milestones and tickets
+
+Each ticket lists what proves it done. IDs in brackets refer to the PRD.
+
+### M0 · Prove the riskiest assumptions
+
+| # | Ticket | Done when | Status |
+| --- | --- | --- | --- |
+| 1 | Project skeleton, CI, local Convex backend, test-only sign-in issuer | A fresh clone runs all checks with no accounts. Production ignores the test issuer even if its keys are present | Done |
+| 2 | **Leo's puzzle in Convex.** Three options, two shares, the reservation mutation (RSV-01) | 50 parallel attempts through both shares leave one holder. Replaying the winner returns the same receipt. Reusing its key with another payload fails | Done |
+| 3 | Worker guest path: exchange, session, service token, minimal guest page | Reserving Mars in one browser closes Moon in another. The class response never contains Galaxy | Done |
+| 4 | Deploy to a test environment and try real phones | A results table for WhatsApp, SMS, iMessage and QR scanners on iOS and Android: does the secret survive, and does the cookie persist after reopening | |
+| 5 | Import probe on five merchant domains | Per domain: structured data present, blocked or not, CPU time used, permission status | |
+| 6 | Image probe with the Images binding | Verified handling of a 16-megapixel JPEG, rotated photo, animated WebP and corrupt file. Output confirmed free of metadata | |
+| 7 | Clerk probe | Session ID and re-authentication age readable inside Convex functions | |
+
+Ticket 6 has a specific concern. By default Cloudflare keeps copyright and content-credential metadata, and the binding does not expose the setting that changes this. If the probe confirms it, the Worker strips those blocks from the WebP output before storing it.
+
+**Gate:** ticket 2 must pass before anything else is built on it. If secrets do not survive in a messenger, design the "reopen the full link" screen before M1. If fewer than five domains are usable, reduce the import promise before M2.
+
+### M1 · End-to-end birthday
+
+| # | Ticket | PRD |
+| --- | --- | --- |
+| 1 | Sign-in, account creation, ownership helper used by every owner function | ORG-01 |
+| 2 | Local draft, 24-hour expiry, exactly-once save after sign-in | ORG-01, T01 |
+| 3 | Design foundations: colour and type tokens, core components, focus, announcements, 44 px targets | §8 |
+| 4 | Profile, list and wish editing for *Exactly this* and *Any of these*, with revision conflicts | ORG-02, ORG-03 |
+| 5 | Share creation: select wishes and options, preview, publish, copy, rotate, revoke | SHR-01, T07 |
+| 6 | Guest list and commitment screens: reserve, release, bought, undo, **Manage my gifts**, request limits on guest routes | RSV-01, RSV-02, T08 in part |
+| 7 | Lost connection after reserving: check the outcome before retrying | T16 |
+| 8 | Recipient view and the owner-opens-guest-link warning | SHR-02, T06 |
+
+**Exit:** Leo's puzzle works on two phones. T05, T06, T07 and T16 pass for the wish types built so far.
+
+### M2 · Capture and organise
+
+The two tracks are independent and can run in parallel.
+
+**Track A · Capture**
+
+| # | Ticket | PRD |
+| --- | --- | --- |
+| A1 | Link parsing: tracking removal, variant preservation, invalid rows, 30-row limit with overflow kept | IMP-01 |
+| A2 | Batches, jobs, leases, retries and the reclaim sweep. Four at a time per batch, two per merchant | IMP-01, §9.5 |
+| A3 | Import fetcher: allowlisted hosts, redirects checked manually, time and size limits, JSON-LD then page metadata | IMP-01, §10.1 |
+| A4 | Adapters per permitted domain, 20 stored test pages each, a feature switch each | IMP-02 |
+| A5 | Review screen: per-row progress, edit, retry, bulk approve, resume after reload | T02 |
+| A6 | Duplicate handling: skip, keep separate, add store, group as alternatives | T03 |
+
+**Track B · Organise**
+
+| # | Ticket | PRD |
+| --- | --- | --- |
+| B1 | Options, offers and variants editor, up to ten options and five offers each | ORG-03 |
+| B2 | Image upload, processing, private storage, authorised serving, orphan cleanup | IMP-03, T04 |
+| B3 | Ordering by keyboard and drag, tags, priority, search, filters | ORG-04 |
+| B4 | Private ideas and the reviewed copy to a list | T11 |
+| B5 | Multiple lists, dashboard, archive, copy for next year | ORG-02 |
+
+**Exit:** a mixed batch of 20 links survives a refresh, accounts for every row and publishes selected entries.
+
+### M3 · Full MVP
+
+| # | Ticket | PRD |
+| --- | --- | --- |
+| 1 | Remaining wish types: something like this, surprise me, experience | ORG-03 |
+| 2 | Contribution pledges | PLG-01, T09 |
+| 3 | Budget caps, exclusion reasons and approval of material edits (D4) | SHR-01, T04, T12 |
+| 4 | QR code, native share, expiry, greeting, generic link preview | SHR-01 |
+| 5 | Themes and covers | ORG-02 |
+| 6 | German, Italian and Romanian text, dates, plurals, currency precision | SHR-03, T12 |
+| 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details | RSV-02, T08 |
+| 8 | Close, archive, withdraw, 30-day receipts | T13 |
+| 9 | Gift coordination reveal, stale flags, void | SHR-02, RSV-01 |
+| 10 | Account export and deletion, retention sweeps | §10.2, T14 |
+| 11 | Reports, restricted support view, `/healthz`, alerts | §10.2 |
+| 12 | Product events, usage meter, limits, feature switches | §9.5, §11 |
+| 13 | Hardening: failure injection, accessibility, performance, security review | T10, T15, §8 |
+
+Tickets 1, 4, 5 and 6 are independent. Ticket 9 needs 2, ticket 10 needs 7 and 8, ticket 13 comes last.
+
+**Exit:** all 16 scenarios pass on mobile and desktop.
+
+### M4 · Family pilot
+
+Move Clerk, Convex, R2 and Resend to production on the chosen domain. Before the first household: rehearse a restore including the deletion ledger, finish the privacy review and confirm the usage alerts fire. Then run the paired timing tests and unassisted guest sessions from PRD section 12.3, and review weekly metrics, support load and actual cost.
+
+### M5 · Public release
+
+Fix what the pilot shows, then check each release condition in PRD section 12.3. If the sample is too small to judge, extend the pilot. Open one market at a time, starting with Germany.
+
+## 6. Test strategy and traceability
+
+| Layer | Runs against | Covers |
+| --- | --- | --- |
+| Unit | `shared/` | Money, link cleaning, caps, state transitions |
+| Function | `convex-test` | Ownership, projections, transitions, idempotency |
+| **Race** | A real local Convex backend | T05 and T09. The `convex-test` documentation does not claim to simulate conflicting transactions, so a pass there would prove nothing. Splitting the check and the write into two steps makes this suite fail with three or four winners |
+| Worker | Playwright requests against the built Worker | Sessions, CSRF, redirect and host policy, media authorisation |
+| Browser | Playwright in Chromium, Firefox and WebKit, with axe. 320, 390 and 1,440 px now, 768 px from M1 | Whole journeys |
+| Manual | Real phones, screen readers | In-app browsers, T15 |
+
+Two standing checks run in CI on every change:
+
+- **Payload check:** every guest and recipient response for Leo's fixture is searched for values that audience must not see, such as Galaxy, €28 and private notes.
+- **Spoiler check:** owner and recipient responses are captured before and after a reservation and must be identical byte for byte, apart from request IDs.
+
+| Scenario | First passes | Layer |
+| --- | --- | --- |
+| T01 draft saved once | M1 | Function, browser |
+| T02 30-link batch | M2 | Function, browser |
+| T03 variants and stores | M2 | Function |
+| T04 excluded data and images | M1 for data, M2 for images, M3 with caps | Payload check, Worker |
+| T05 50-way race | **M0** | Race |
+| T06 surprise preserved | M1 | Spoiler check, browser |
+| T07 revoke one link | M1 | Function, browser |
+| T08 confirm, undo, recover | M1, recovery in M3 | Function, browser |
+| T09 concurrent pledges | M3 | Race |
+| T10 injected failures | M3 | Function, Worker |
+| T11 private idea copy | M2 | Function, payload check |
+| T12 language and currency | M3 | Browser |
+| T13 close, archive, copy | M3 | Function |
+| T14 deletion during import | M3 | Function |
+| T15 accessible controls | M3, axe from M1 | Browser, manual |
+| T16 lost connection | M1 | Browser |
+
+## 7. Cost model
+
+*Estimate* for one guest visit: 30 wishes, 20 images, three minutes open, one reservation.
+
+| Resource | Per visit | Included allowance | Visits covered |
+| --- | --- | --- | --- |
+| Worker requests | About 41 | 10,000,000 a month on Workers Paid | About 240,000 a month |
+| Convex function calls, counting two per request | About 82 | 1,000,000 a month | About 12,000 a month |
+| Convex database traffic | About 160 KB | 1 GB a month | About 6,000 a month |
+| Images | None. Thumbnails are processed once at upload | 5,000 transformations a month | Not affected |
+
+A pilot of 30 lists with 30 guests each, visiting three times, is about 2,700 visits. That fits the free Convex allowance. Database traffic is the first limit reached.
+
+- **Convex Free has hard caps**, and writes may fail once they are reached. The usage meter must alert well before that, because the failing write could be a reservation.
+- **The EU region costs 30% more** than US prices once usage is billed.
+- **Convex Free has no daily backups.** M4 needs a scheduled export to a private EU bucket and a rehearsed restore.
+- **Image requests dominate.** The PRD requires a permission check for each one. If this becomes the bottleneck, options are lazy loading, then smaller pages. Signed image links would weaken immediate revocation, so they are a last resort.
+
+## 8. Risks
+
+| Risk | Early signal | Response |
+| --- | --- | --- |
+| Merchants block fetches from Cloudflare | M0 ticket 5 | Reduce the supported list. Manual entry is a complete path, not an error state |
+| In-app browsers drop the secret or the cookie | M0 ticket 4 | Reopen screen, and offer the recovery link immediately after reserving |
+| A new query leaks a reservation to the owner | Spoiler check fails | The boundary test and byte comparison block the merge |
+| Busy lists cause write conflicts on the marker row | Reservation latency in race tests | Split the marker by wish group. Correctness is unaffected |
+| Owners are signed out often | Pilot feedback | Clerk's free plan fixes sessions at seven days. Local drafts protect unsaved work. A longer session needs a paid plan |
+| Clerk branding on sign-in reduces trust | Drop-off at sign-in | Removing it needs a paid plan. Measure first |
+
+## 9. Gaps found in the PRD
+
+Resolved as described.
+
+| Gap | Resolution |
+| --- | --- |
+| Export, deletion, support view, health checks, events and cost metering belong to no milestone, yet M3 must pass T14 | Added as M3 tickets 10 to 12 |
+| The interface table has no way to check the outcome of a timed-out request, which T16 needs | Add `GET /api/guest/operations/{key}` |
+| Also missing: version check, my gifts, issue recovery link, remove contact, report | Add `GET /api/guest/lists/{id}/version`, `GET /api/receipts`, `POST /api/receipts/{id}/recovery`, `DELETE /api/receipts/{id}/contact`, `POST /api/reports` |
+| "Material change" is undefined | Title, budget, target, size, colour, edition, condition, required characteristics, and option or offer destination. Notes, tags, order, priority and images are not material. Price changes only re-run the cap |
+| The egress policy asks to exclude private addresses, but a Worker cannot inspect the resolved address before connecting | Rely on the strict host allowlist, HTTPS on port 443 only, no IP addresses, and a check on every redirect |
+| Rate limits are described as if global | Cloudflare's limiter counts per location. Use it for traffic spikes, and enforce exact limits for email and imports in Convex |
+| Resend remembers email keys for only 24 hours | Never automatically resend a message of uncertain delivery after that. Mark it for review |
