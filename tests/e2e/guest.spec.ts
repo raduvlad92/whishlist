@@ -118,24 +118,46 @@ test("a lost answer is never shown as success, and checking again settles it", a
     await route.fetch(); // The server completes it, but the guest never hears back.
     return route.abort();
   });
-  // Keep the page from noticing by itself, so this covers the button.
-  await page.route("**/version", (route) => route.abort());
+  // The page would also find out by itself at its next check. Block that, to cover the button.
+  await page.route("**/api/guest/lists/**", (route) => route.abort());
 
   await choose(page, "Mars").click();
   await expect(page.getByText("Please don’t buy it yet.").first()).toBeVisible();
   await expect(page.getByText("Reserved for you", { exact: true })).toBeHidden();
   await expectAccessible(page);
 
-  await page.getByRole("button", { name: "Check again" }).first().click();
+  await page.getByRole("article").getByRole("button", { name: "Check again" }).click();
   await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
   const { commitments } = await runQuery(internal.testing.inspectWish, { wishId: wish.id });
   expect(commitments).toHaveLength(1);
+});
+
+test("the page finds out by itself what happened to a lost answer", async ({ browser }) => {
+  const { links } = await seedLeo();
+  const { page } = await visit(browser, links.class);
+  await page.route("**/api/guest/reservations", async (route) => {
+    await route.fetch();
+    return route.abort();
+  });
+  // Hold back its checks until the uncertain state has been seen.
+  await page.route("**/api/guest/lists/**", (route) => route.abort());
+  await choose(page, "Mars").click();
+  await expect(page.getByText("Please don’t buy it yet.").first()).toBeVisible();
+
+  await page.unroute("**/api/guest/lists/**");
+  await returnToTab(page);
+  await expect(page.getByText("Reserved for you", { exact: true })).toBeVisible();
 });
 
 test("losing the race is explained", async ({ browser }) => {
   const { links } = await seedLeo();
   const parent = await visit(browser, links.class);
   const grandma = await visit(browser, links.family);
+  // Her page would notice the reservation at its next check. Block that, so she can still try.
+  const version = `/api/guest/lists/${links.family.publicId}/version`;
+  const unchanged = await (await grandma.context.request.get(version)).json();
+  await grandma.page.route(`**${version}`, (route) => route.fulfill({ json: unchanged }));
+
   await choose(parent.page, "Mars").click();
   await expect(parent.page.getByText("Reserved for you", { exact: true })).toBeVisible();
 
