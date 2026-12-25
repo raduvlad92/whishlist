@@ -11,6 +11,7 @@ import { Icon } from "../ui/Icon.tsx";
 import {
   emptyOffer,
   emptyOption,
+  hasNoShops,
   isLabelled,
   type OfferRow,
   type OptionErrors,
@@ -136,9 +137,9 @@ function OptionFields(props: OptionFieldsProps) {
           </Field>
         )}
         <AmountField
-          label={kind === "surprise" ? m.budget_in({ currency }) : m.price_in({ currency })}
+          label={amountLabel(kind, currency)}
           // A hint beside a hint, so that both inputs start at the same height.
-          hint={hint && m.price_hint()}
+          hint={hint && (kind === "contribution" ? m.target_hint() : m.price_hint())}
           error={errors?.amount}
           value={row.amount}
           onChange={(amount) => onChange({ amount })}
@@ -158,7 +159,7 @@ function OptionFields(props: OptionFieldsProps) {
         />
       ))}
       <div className="-mx-2 mt-2 -mb-1 flex flex-wrap justify-between empty:hidden">
-        {kind !== "surprise" && row.offers.length < LIMITS.offersPerOption && (
+        {!hasNoShops(kind) && row.offers.length < LIMITS.offersPerOption && (
           <Button
             ref={shops.adder}
             look="quiet"
@@ -172,6 +173,11 @@ function OptionFields(props: OptionFieldsProps) {
       </div>
     </div>
   );
+}
+
+function amountLabel(kind: Kind, currency: Currency): string {
+  if (kind === "contribution") return m.target_in({ currency });
+  return kind === "surprise" ? m.budget_in({ currency }) : m.price_in({ currency });
 }
 
 const columns = "grid gap-4 sm:grid-cols-[1fr_12rem]";

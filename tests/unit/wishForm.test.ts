@@ -35,6 +35,19 @@ test("only what belongs to the type is checked and saved", () => {
   });
 });
 
+test("a contribution needs a target and has no shops", () => {
+  const fund = withKind(sized, "contribution");
+  const { wish, errors } = readFields(fund);
+  expect(wish).toBeNull();
+  expect(errors.options[row!.key]!.amount).toBe("Say how much is needed in total.");
+  const options = [{ ...fund.options[0]!, amount: "120" }];
+  expect(readFields({ ...fund, options }).wish).toMatchObject({
+    kind: "contribution",
+    terms: [],
+    options: [{ label: "", price: { amountMinor: 12_000, currency: "EUR" }, offers: [] }],
+  });
+});
+
 test("something similar needs to say what matters", () => {
   const { wish, errors } = readFields(withKind(jumper, "similar"));
   expect(wish).toBeNull();

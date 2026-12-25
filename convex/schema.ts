@@ -66,6 +66,11 @@ export default defineSchema({
     terms,
     /** Only for the organiser. No link may ever show them. */
     tags: v.array(v.string()),
+    /**
+     * It has been on a link, so its type can no longer change, not even while no link shows it.
+     * Missing on ideas from before we kept this.
+     */
+    wasShared: v.optional(v.boolean()),
     state: v.union(v.literal("listed"), v.literal("withdrawn")),
     order: v.number(),
     revision: v.number(),
@@ -191,15 +196,21 @@ export default defineSchema({
   receiptGrants: defineTable({
     sessionId: v.id("guestSessions"),
     commitmentId: v.id("commitments"),
+    /** Missing on grants from before there were pledges. */
+    wishId: v.optional(v.id("wishes")),
     expiresAt: v.number(),
   })
     .index("by_session_and_commitment", ["sessionId", "commitmentId"])
+    .index("by_session_and_wish", ["sessionId", "wishId"])
     .index("by_session", ["sessionId"]),
 
   /** Exactly one row per wish. Every competing reservation reads and writes this row. */
   wishSlots: defineTable({
     wishId: v.id("wishes"),
+    /** Whoever has it. Always null for a contribution, which many can have a part in. */
     commitmentId: v.union(v.id("commitments"), v.null()),
+    /** All active pledges for a contribution together. Missing until the first one. */
+    pledged: v.optional(v.number()),
   }).index("by_wish", ["wishId"]),
 
   commitments: defineTable({
@@ -208,6 +219,8 @@ export default defineSchema({
     /** The link it came through. Missing on reservations from before we kept this. */
     shareId: v.optional(v.id("shares")),
     state: v.union(v.literal("reserved"), v.literal("bought"), v.literal("released")),
+    /** Only for a contribution, in the minor units of its target. The guest can change it. */
+    pledged: v.optional(v.number()),
     revision: v.number(),
     /** What the guest agreed to. Later edits by the owner never change it. */
     snapshot: v.object({

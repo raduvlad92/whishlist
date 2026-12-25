@@ -8,13 +8,17 @@
  * @module
  */
 
+import type * as coordination_targets from "../coordination/targets.js";
 import type * as guest_access from "../guest/access.js";
+import type * as guest_attempts from "../guest/attempts.js";
 import type * as guest_lists from "../guest/lists.js";
+import type * as guest_pledges from "../guest/pledges.js";
 import type * as guest_receipts from "../guest/receipts.js";
 import type * as guest_reservations from "../guest/reservations.js";
 import type * as guest_reveals from "../guest/reveals.js";
 import type * as guest_sessions from "../guest/sessions.js";
 import type * as http from "../http.js";
+import type * as lib_pledges from "../lib/pledges.js";
 import type * as lib_shares from "../lib/shares.js";
 import type * as lib_slots from "../lib/slots.js";
 import type * as lib_validators from "../lib/validators.js";
@@ -36,13 +40,17 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "coordination/targets": typeof coordination_targets;
   "guest/access": typeof guest_access;
+  "guest/attempts": typeof guest_attempts;
   "guest/lists": typeof guest_lists;
+  "guest/pledges": typeof guest_pledges;
   "guest/receipts": typeof guest_receipts;
   "guest/reservations": typeof guest_reservations;
   "guest/reveals": typeof guest_reveals;
   "guest/sessions": typeof guest_sessions;
   http: typeof http;
+  "lib/pledges": typeof lib_pledges;
   "lib/shares": typeof lib_shares;
   "lib/slots": typeof lib_slots;
   "lib/validators": typeof lib_validators;

@@ -1,6 +1,7 @@
-import type { Receipt } from "../../shared/contracts.ts";
+import type { Progress, Receipt } from "../../shared/contracts.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { getGoal, progressOf } from "../lib/pledges.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 export const SHARE_GRANT_LIFETIME = 30 * DAY;
@@ -63,7 +64,7 @@ export async function wouldSpoil(
 const works = ({ state, expiresAt }: Doc<"shares">, now: number) =>
   state === "active" && (expiresAt === null || expiresAt > now);
 
-type OpenShare = { share: Doc<"shares">; list: Doc<"lists"> };
+export type OpenShare = { share: Doc<"shares">; list: Doc<"lists"> };
 
 /** A link that currently works, whoever is asking. Checked on every single request. */
 export async function findUsableShare(
@@ -124,6 +125,24 @@ export async function openReceipt(
   return held && held.receipt;
 }
 
+/** What this session pledged for a contribution. There is never more than one active pledge. */
+export async function findPledge(
+  ctx: QueryCtx,
+  session: Doc<"guestSessions">,
+  wishId: Id<"wishes">,
+  now: number,
+): Promise<Receipt | null> {
+  const grants = ctx.db
+    .query("receiptGrants")
+    .withIndex("by_session_and_wish", (q) => q.eq("sessionId", session._id).eq("wishId", wishId))
+    .order("desc");
+  for await (const grant of grants) {
+    const held = await openGrant(ctx, session, grant, now);
+    if (held && held.receipt.state !== "released") return held.receipt;
+  }
+  return null;
+}
+
 export type HeldGift = { receipt: Receipt; wishId: Id<"wishes">; listId: Id<"lists"> | null };
 
 /** Everything this session still holds, newest first, whichever links it came through. */
@@ -158,18 +177,31 @@ async function openGrant(
   const share = commitment.shareId && (await ctx.db.get("shares", commitment.shareId));
   const canOpen =
     isActive && share && works(share, now) && (await hasOpened(ctx, session, share, now));
-  const circumstances = { readOnly: !isActive, withdrawn: wish?.state !== "listed" };
-  const receipt = toReceipt(commitment, circumstances, Boolean(canOpen));
+  const isShared = canOpen && commitment.pledged !== undefined;
+  const receipt = toReceipt(commitment, {
+    readOnly: !isActive,
+    withdrawn: wish?.state !== "listed",
+    canOpenList: Boolean(canOpen),
+    progress: isShared ? progressOf(await getGoal(ctx, wishId)) : null,
+  });
   return { receipt, wishId, listId: list?._id ?? null };
 }
 
+type Circumstances = Pick<Receipt, "readOnly" | "withdrawn"> & {
+  canOpenList: boolean;
+  progress: Progress | null;
+};
+
 /** Without the list, all that is left is what the guest agreed to and may still have to change. */
-export function toReceipt(
-  { _id: id, optionId, snapshot, state, revision }: Doc<"commitments">,
-  circumstances: Pick<Receipt, "readOnly" | "withdrawn">,
-  canOpenList: boolean,
+function toReceipt(
+  { _id: id, optionId, snapshot, pledged, state, revision }: Doc<"commitments">,
+  { canOpenList, progress, ...circumstances }: Circumstances,
 ): Receipt {
   const { offers = [], listTitle = null, ...agreed } = snapshot;
   const fromList = canOpenList ? { offers, listTitle } : { offers: [], listTitle: null };
-  return { id, optionId, ...agreed, ...fromList, state, revision, ...circumstances };
+  const pledge =
+    pledged !== undefined && agreed.price
+      ? { amount: { ...agreed.price, amountMinor: pledged }, progress }
+      : null;
+  return { id, optionId, ...agreed, ...fromList, pledge, state, revision, ...circumstances };
 }

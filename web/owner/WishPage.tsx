@@ -1,14 +1,15 @@
 import { useMutation, useQuery } from "convex/react";
 import { useId, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { type Kind, TERMS } from "../../shared/kinds.ts";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { More } from "../ui/More.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
+import { priceSummary } from "../ui/words.ts";
 import { Choice, CurrencyField, FormFooter } from "./FormParts.tsx";
 import { useKept } from "./kept.ts";
 import { IdeaPreview } from "./LinkPreview.tsx";
@@ -25,6 +26,8 @@ import { useForm } from "./useForm.ts";
 import { useIsWide } from "./useIsWide.ts";
 import { forgetView } from "./views.ts";
 import {
+  type Draft,
+  draftOf,
   fieldsFrom,
   fieldsOf,
   previewOf,
@@ -64,12 +67,8 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
   const copied = (!wish && state?.copied) || null;
   const title = (!wish && state?.title) || "";
   // Whatever was taken along starts a form of its own, and never continues an earlier one.
-  const form = wish
-    ? `idea ${wish.id}`
-    : copied
-      ? `copy ${list.id}`
-      : `new idea ${list.id} ${title}`;
-  const kept = useKept(form, () => ({
+  const form = wish ? draftOf(wish) : copied ? `copy ${list.id}` : `new idea ${list.id} ${title}`;
+  const kept = useKept<Draft>(form, () => ({
     fields: copied
       ? fieldsFrom(copied, list.currency)
       : { ...fieldsOf(wish, list.currency), ...(title && { title }) },
@@ -79,7 +78,11 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
   const setFields = (changed: WishFields) => kept.change({ fields: changed, revision });
   const change = (changed: Partial<WishFields>) => setFields({ ...fields, ...changed });
 
-  const { wish: input, errors } = readFields(fields);
+  const locked = wish?.kindLocked ?? false;
+  const { wish: read, errors } = readFields(fields);
+  // People may have pledged for this target, so it has a page of its own.
+  const hasFixedTarget = locked && wish?.kind === "contribution";
+  const input = read && (hasFixedTarget ? { ...read, options: wish.options } : read);
   const {
     form: element,
     submit,
@@ -107,7 +110,6 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
     dismissConflict();
   };
 
-  const locked = wish?.kindLocked ?? false;
   const isWide = useIsWide();
   const working = links.filter((link) => !hasEnded(link));
   const showing = wish && working.length > 0 && <Showing wish={wish} links={working} />;
@@ -152,7 +154,11 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
               onChange={(text) => change({ terms: { ...fields.terms, [name]: text } })}
             />
           ))}
-          <OptionEditor fields={fields} errors={showErrors ? errors : null} onChange={change} />
+          {hasFixedTarget ? (
+            <FixedTarget wish={wish} />
+          ) : (
+            <OptionEditor fields={fields} errors={showErrors ? errors : null} onChange={change} />
+          )}
           <Field label={m.note()} hint={m.note_hint()}>
             {(control) => (
               <textarea
@@ -182,7 +188,12 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
               error={showErrors ? errors.tags : undefined}
               onChange={(tags) => change({ tags })}
             />
-            <CurrencyField value={fields.currency} onChange={(currency) => change({ currency })} />
+            {!hasFixedTarget && (
+              <CurrencyField
+                value={fields.currency}
+                onChange={(currency) => change({ currency })}
+              />
+            )}
           </More>
           {/* The same words whether or not somebody did choose it. */}
           {locked && <p className="text-muted">{m.edit_keeps_choice()}</p>}
@@ -210,6 +221,17 @@ function WishEditor({ list, links, wish, onRemoving = () => {} }: EditorProps) {
         </div>
       </div>
     </Screen>
+  );
+}
+
+function FixedTarget({ wish }: { wish: OwnWish }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2">
+      <p className="text-lg font-bold">{priceSummary(wish.kind, wish.options)}</p>
+      <Link to="target" className={buttonStyle("quiet")}>
+        {m.change_target()}
+      </Link>
+    </div>
   );
 }
 
@@ -314,6 +336,7 @@ function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind)
     { kind: "similar", name: m.similar(), hint: m.similar_hint() },
     { kind: "surprise", name: m.surprise(), hint: m.surprise_hint() },
     { kind: "experience", name: m.experience(), hint: m.experience_hint() },
+    { kind: "contribution", name: m.contribution(), hint: m.contribution_hint() },
   ] as const;
   const hintId = useId();
   return (

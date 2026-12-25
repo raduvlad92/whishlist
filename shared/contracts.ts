@@ -27,6 +27,27 @@ export const reserveRequest = z.strictObject({
 });
 export type ReserveRequest = z.infer<typeof reserveRequest>;
 
+/** In minor units, such as cents. */
+const amountMinor = z.int().positive();
+
+export const pledgeRequest = z.strictObject({
+  publicId,
+  wishId: opaque,
+  amountMinor,
+  /** Which version of the wish the guest was looking at, and so also in which currency. */
+  view: opaque,
+  requestKey,
+});
+export type PledgeRequest = z.infer<typeof pledgeRequest>;
+
+/** Pledges another amount instead. Taking a pledge back is an ordinary release. */
+export const adjustRequest = z.strictObject({
+  amountMinor,
+  revision: z.int().positive(),
+  requestKey,
+});
+export type AdjustRequest = z.infer<typeof adjustRequest>;
+
 export const changeRequest = z.strictObject({
   action: z.enum(COMMITMENT_ACTIONS),
   /** Which version of the receipt the guest was looking at. */
@@ -54,6 +75,8 @@ export const revealCall = z.strictObject({ publicId, ownerDigest: digest });
 export const reserveCall = reserveRequest.extend({ sessionDigest: digest });
 export const receiptsCall = z.strictObject({ sessionDigest: digest });
 export const changeCall = changeRequest.extend({ receiptId: opaque, sessionDigest: digest });
+export const pledgeCall = pledgeRequest.extend({ sessionDigest: digest });
+export const adjustCall = adjustRequest.extend({ receiptId: opaque, sessionDigest: digest });
 
 export const servicePaths = {
   exchange: "/service/guest/exchange",
@@ -63,6 +86,8 @@ export const servicePaths = {
   reserve: "/service/guest/reserve",
   receipts: "/service/guest/receipts",
   change: "/service/guest/change",
+  pledge: "/service/guest/pledge",
+  adjust: "/service/guest/adjust",
 } as const;
 
 // Responses. Guest and recipient views are separate types on purpose: a recipient view has no
@@ -72,6 +97,9 @@ export const servicePaths = {
 export type OfferView = { id: string; url: string; price: Price | null };
 
 export type OptionView = { id: string; label: string; price: Price | null; offers: OfferView[] };
+
+/** How far a contribution has come, everyone together. Never says who, or how many they are. */
+export type Progress = { target: Price; missing: Price };
 
 export type Receipt = {
   id: string;
@@ -86,6 +114,11 @@ export type Receipt = {
   offers: OfferView[];
   /** The list it came from. Null once the guest can't open that any more. */
   listTitle: string | null;
+  /**
+   * What this guest pledged. Null for a gift. The progress is about everyone, so it is null once
+   * the guest can't open the list any more.
+   */
+  pledge: { amount: Price; progress: Progress | null } | null;
   state: CommitmentState;
   revision: number;
   /** The organiser closed the list, so this can no longer be changed. */
@@ -104,7 +137,11 @@ type WishView = {
   options: OptionView[];
 };
 
-export type GuestWish = WishView & { view: string } & ({ status: "available" | "covered" } | { status: "mine"; receipt: Receipt });
+export type GuestWish = WishView & {
+  view: string;
+  /** Only for contributions. */
+  progress: Progress | null;
+} & ({ status: "available" | "covered" } | { status: "mine"; receipt: Receipt });
 
 export type GuestView = {
   role: "guest";
@@ -135,6 +172,8 @@ export type ListView = GuestView | RecipientView;
 export type ConflictCode =
   /** Another guest holds this wish. Never say who, or which option. */
   | "already_reserved"
+  /** A pledge for more than is still missing. */
+  | "too_much"
   /** This browser already holds the wish through an earlier attempt. */
   | "already_yours"
   /** The owner changed the wish after the guest loaded it. */

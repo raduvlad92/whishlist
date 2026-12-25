@@ -1,17 +1,18 @@
 import { v } from "convex/values";
 import { moveBefore } from "../../shared/order.ts";
-import { LIMITS, wishInput } from "../../shared/wishes.ts";
+import { LIMITS, type WishInput, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
 import { kind, offer, price, terms } from "../lib/validators.ts";
 import {
   announceMove,
   insertWish,
-  isShared,
   listedWishes,
+  optionsOf,
   refreshLinks,
   removeFromLinks,
   saveOptions,
+  wasShared,
 } from "../lib/wishes.ts";
 import { requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
@@ -42,7 +43,7 @@ export const add = mutation({
   },
 });
 
-async function requireWish(
+export async function requireWish(
   ctx: QueryCtx,
   wishId: string,
   /** The version the organiser was looking at, if it matters. */
@@ -61,13 +62,29 @@ export const update = mutation({
   handler: async (ctx, args): Promise<null> => {
     const wish = await requireWish(ctx, args.wishId, args.revision);
     const { options, ...fields } = check(wishInput, args.wish);
-    if (fields.kind !== wish.kind && (await isShared(ctx, wish._id))) throw refuse("kind_locked");
+    if (await wasShared(ctx, wish)) {
+      if (fields.kind !== wish.kind) throw refuse("kind_locked");
+      // Refused whether or not anything was pledged. See convex/coordination/targets.ts.
+      if (wish.kind === "contribution" && !(await hasSamePrice(ctx, wish._id, options[0]))) {
+        throw refuse("target_locked");
+      }
+    }
     await ctx.db.patch("wishes", wish._id, { ...fields, revision: wish.revision + 1 });
     await saveOptions(ctx, wish._id, options);
     await refreshLinks(ctx, wish._id);
     return null;
   },
 });
+
+async function hasSamePrice(
+  ctx: QueryCtx,
+  wishId: Id<"wishes">,
+  option: WishInput["options"][number] | undefined,
+): Promise<boolean> {
+  const [saved] = await optionsOf(ctx, wishId);
+  const [a, b] = [saved?.price, option?.price];
+  return a?.amountMinor === b?.amountMinor && a?.currency === b?.currency;
+}
 
 /**
  * Puts a wish directly in front of another one, or at the end. Its place is not part of what the

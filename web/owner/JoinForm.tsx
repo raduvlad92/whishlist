@@ -9,6 +9,7 @@ import type { OwnList, OwnWish } from "./ListPage.tsx";
 import type { BatchRow } from "./ReviewPage.tsx";
 import { Notice } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
+import { hasNoShops } from "./wishForm.ts";
 
 type Props = { row: BatchRow; list: OwnList; onDone: () => void };
 
@@ -18,8 +19,8 @@ type Props = { row: BatchRow; list: OwnList; onDone: () => void };
  */
 export function JoinForm({ row, list, onDone }: Props) {
   const join = useMutation(api.owner.imports.join);
-  // A surprise names no product, so it has no shops and no alternatives.
-  const joinable = list.wishes.filter(({ kind }) => kind !== "surprise");
+  // These name no product, so they have no shops and no alternatives.
+  const joinable = list.wishes.filter(({ kind }) => !hasNoShops(kind));
   const suggested = joinable.some(({ id }) => id === row.match?.idea?.id) ? row.match?.idea : null;
   const [wishId, setWishId] = useState<string>(suggested?.id ?? "");
   const [optionId, setOptionId] = useState<string>(suggested?.optionId ?? "");

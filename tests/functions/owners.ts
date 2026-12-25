@@ -35,8 +35,8 @@ export function editable(wish: Omit<OwnWish, "id" | "revision">) {
 }
 
 /** Leo's list, its organiser, and a second organiser who has nothing to do with it. */
-export async function withOwners() {
-  const context = await setup();
+export async function withOwners(fixture?: Parameters<typeof setup>[0]) {
+  const context = await setup(fixture);
   const { t, listId } = context;
   const owner = t.withIdentity({ tokenIdentifier: "owner" });
   const stranger = t.withIdentity({ tokenIdentifier: "stranger" });

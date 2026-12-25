@@ -83,6 +83,16 @@ test("filters by tag and by the lowest price in one currency", () => {
   expect(found({ upTo: price(20), text: "ball" })).toEqual([ball]);
 });
 
+test("everyone can afford a part of a contribution", () => {
+  const fund = (amount: Idea["options"][number]["price"]) =>
+    idea("Telescope", { kind: "contribution", options: [option("", amount)] });
+  const fits = (one: Idea, upTo: Filter["upTo"]) => matches(one, { text: "", tag: null, upTo });
+  expect(fits(fund(price(120)), price(5))).toBe(true);
+  expect(fits(fund(price(120)), price(500, "RON"))).toBe(false);
+  // By price, it stands where its target belongs.
+  expect(sorted([fund(price(120)), ball], "price", "EUR")[0]).toBe(ball);
+});
+
 test("what a shop charges counts more than what the organiser guessed", () => {
   const offer = (amount: number | null) => ({
     url: "https://toys.example",

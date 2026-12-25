@@ -6,7 +6,7 @@ import { LIMITS, pastedRow, pastedText, type WishInput, wishInput } from "../../
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { price } from "../lib/validators.ts";
-import { insertWish, isShared, listedWishes, optionsOf, saveOptions } from "../lib/wishes.ts";
+import { insertWish, listedWishes, optionsOf, saveOptions, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
 
@@ -227,7 +227,7 @@ export const join = mutation({
     const joined = args.optionId
       ? { kind: wish.kind, options: withShop(current, args.optionId, row) }
       : { kind: "any_one", options: withOption(current, wish, row) };
-    if (joined.kind !== wish.kind && (await isShared(ctx, wish._id))) throw refuse("kind_locked");
+    if (joined.kind !== wish.kind && (await wasShared(ctx, wish))) throw refuse("kind_locked");
     const { title, note, mostWanted, terms, tags } = wish;
     const edited = { title, note, mostWanted, terms, tags, ...joined };
     const { options, ...fields } = check(wishInput, edited);

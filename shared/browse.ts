@@ -1,4 +1,4 @@
-import type { Term } from "./kinds.ts";
+import type { Kind, Term } from "./kinds.ts";
 import type { Currency, Price } from "./money.ts";
 import { shopHost } from "./shopLink.ts";
 import { tagKey } from "./tags.ts";
@@ -10,6 +10,7 @@ import { tagKey } from "./tags.ts";
 
 type Offer = { url: string; price: Price | null };
 export type Idea = {
+  kind?: Kind;
   title: string;
   note: string | null;
   mostWanted: boolean;
@@ -63,7 +64,7 @@ export function containsWords(content: string, text: string): boolean {
 export function matches(idea: Idea, { text, tag, upTo }: Filter): boolean {
   if (tag !== null && !idea.tags?.some((other) => tagKey(other) === tagKey(tag))) return false;
   // Amounts in another currency say nothing about this limit, and neither does a missing one.
-  if (upTo && !(cheapest(idea.options, upTo.currency) <= upTo.amountMinor)) return false;
+  if (upTo && !(leastFor(idea, upTo.currency) <= upTo.amountMinor)) return false;
   return hasWords(idea, text);
 }
 
@@ -75,6 +76,12 @@ const cheapest = (options: Idea["options"], currency: Currency): number =>
       .filter((price) => price.currency === currency)
       .map(({ amountMinor }) => amountMinor),
   );
+
+/** What someone has to spend at least. Any part of a contribution helps. */
+function leastFor({ kind, options }: Idea, currency: Currency): number {
+  const least = cheapest(options, currency);
+  return kind === "contribution" && Number.isFinite(least) ? 0 : least;
+}
 
 export const hasPrice = ({ options }: Idea, currency: Currency) =>
   Number.isFinite(cheapest(options, currency));
@@ -124,7 +131,7 @@ const ENOUGH = 3;
 /** Up to three limits that each leave a different part of these ideas. */
 export function budgetsFor(ideas: Idea[], currency: Currency | null): Price[] {
   if (!currency) return [];
-  const amounts = ideas.map(({ options }) => cheapest(options, currency)).filter(Number.isFinite);
+  const amounts = ideas.map((idea) => leastFor(idea, currency)).filter(Number.isFinite);
   const within = (limit: number) => amounts.filter((amount) => amount <= limit).length;
   const useful = ROUND.map((units) => units * 100).filter((limit, index) => {
     const before = index === 0 ? 0 : within(ROUND[index - 1]! * 100);

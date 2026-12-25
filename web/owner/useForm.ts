@@ -1,8 +1,11 @@
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { explain, refusalOf } from "./refusals.ts";
 
-/** What every editing form does around saving. `save` only runs once the form has no errors. */
-export function useForm(valid: boolean, save: () => Promise<void>) {
+/**
+ * What every editing form does around saving. `save` only runs once the form has no errors. It
+ * answers `false` if the server found one more, and otherwise leaves the page.
+ */
+export function useForm(valid: boolean, save: () => Promise<void | false>) {
   const form = useRef<HTMLFormElement>(null);
   const [attempts, setAttempts] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -18,7 +21,7 @@ export function useForm(valid: boolean, save: () => Promise<void>) {
     setSaving(true);
     setProblem(null);
     try {
-      await save();
+      if ((await save()) === false) setSaving(false);
     } catch (error) {
       const isConflict = refusalOf(error) === "conflict";
       setConflict(isConflict);

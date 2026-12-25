@@ -5,7 +5,7 @@ const euro = (amount: number) => ({ amountMinor: amount * 100, currency: "EUR" a
 
 /**
  * Leo's birthday, from section 3.1 of the PRD. Used by every kind of check and by the local demo.
- * It holds the puzzle for now. The book, planetarium and telescope arrive with their wish types.
+ * It holds only the puzzle, because most checks are about one gift that one guest gets.
  * Two shops sell Moon, one of them for less. Only one is known to sell Galaxy, and none Mars.
  */
 export const leo = {
@@ -56,6 +56,28 @@ export const leo = {
       greeting: null,
       optionLabels: ["Moon", "Mars", "Galaxy"],
     },
+  },
+};
+
+/** Leo's list with something that the family can chip in for and that the class never hears about. */
+export const withTelescope = {
+  wishes: [
+    ...leo.wishes,
+    {
+      kind: "contribution" as const,
+      title: "A telescope fund",
+      note: "To see the rings of Saturn.",
+      mostWanted: false,
+      terms: [],
+      tags: [],
+      options: [{ label: "", price: euro(120), offers: [] }],
+    },
+  ],
+  shares: {
+    ...leo.shares,
+    // The only option of the fund has no name.
+    family: { ...leo.shares.family, optionLabels: [...leo.shares.family.optionLabels, ""] },
+    leo: { ...leo.shares.leo, optionLabels: [...leo.shares.leo.optionLabels, ""] },
   },
 };
 

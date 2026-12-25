@@ -5,8 +5,9 @@ import { DEFAULT_THEME } from "../../shared/themes.ts";
 import { LIMITS } from "../../shared/wishes.ts";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
+import { getGoal, progressOf } from "../lib/pledges.ts";
 import { getSlot } from "../lib/slots.ts";
-import { findSession, heldGifts, openReceipt, openShare, wouldSpoil } from "./access.ts";
+import { findPledge, findSession, heldGifts, openReceipt, openShare, wouldSpoil } from "./access.ts";
 
 type VisibleWish = { wish: Doc<"wishes">; view: string; options: OptionView[] };
 
@@ -58,7 +59,14 @@ async function forGuest(
   { wish, view, options }: VisibleWish,
   now: number,
 ): Promise<GuestWish> {
-  const base = { ...published(wish), view, options };
+  if (wish.kind === "contribution") {
+    const progress = progressOf(await getGoal(ctx, wish._id));
+    const base = { ...published(wish), view, options, progress };
+    const receipt = await findPledge(ctx, session, wish._id, now);
+    if (receipt) return { ...base, status: "mine", receipt };
+    return { ...base, status: progress.missing.amountMinor === 0 ? "covered" : "available" };
+  }
+  const base = { ...published(wish), view, options, progress: null };
   const slot = await getSlot(ctx, wish._id);
   if (!slot.commitmentId) return { ...base, status: "available" };
   const receipt = await openReceipt(ctx, session, slot.commitmentId, now);

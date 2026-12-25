@@ -47,7 +47,7 @@
     "codegen": "paraglide-js compile --project ./project.inlang --outdir ./web/paraglide --strategy baseLocale --no-emit-readme --silent",
     "lint": "oxlint --deny-warnings",
     "typecheck": "npm run codegen && tsc",
-    "test": "vitest run --project unit --project functions",
+    "test": "npm run codegen && vitest run --project unit --project functions",
     "test:race": "node scripts/local.mjs npx vitest run --project race",
     "test:e2e": "node scripts/local.mjs \"npm run build && npx playwright test\"",
     "check": "npm run typecheck && npm run lint && npm test && npm run test:race && npm run test:e2e"

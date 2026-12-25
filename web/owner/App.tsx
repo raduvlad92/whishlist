@@ -25,6 +25,7 @@ import { PrivateIdeaPage } from "./PrivateIdeaPage.tsx";
 import { PrivateIdeas } from "./PrivateIdeas.tsx";
 import { ReviewPage } from "./ReviewPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
+import { TargetPage } from "./TargetPage.tsx";
 import { column, Loading, Screen } from "./Screen.tsx";
 import { forgetAllViews } from "./views.ts";
 import { WishPage } from "./WishPage.tsx";
@@ -51,6 +52,7 @@ export function App() {
             <Route path="paste/:batchId" element={<ReviewPage />} />
             <Route path="wishes/new" element={<WishPage />} />
             <Route path="wishes/:wishId" element={<WishPage />} />
+            <Route path="wishes/:wishId/target" element={<TargetPage />} />
           </Route>
           <Route path="/private" element={<PrivateIdeas />} />
           <Route path="/private/new" element={<PrivateIdeaPage />} />

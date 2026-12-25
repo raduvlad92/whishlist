@@ -13,7 +13,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { announceEdit } from "../lib/shares.ts";
 import { currency, theme } from "../lib/validators.ts";
-import { insertWish, isShared, listedWishes, optionsOf } from "../lib/wishes.ts";
+import { insertWish, listedWishes, optionsOf, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
 import { profileFor, tidyProfiles } from "./profiles.ts";
@@ -110,7 +110,7 @@ async function describeWish(ctx: QueryCtx, wish: Doc<"wishes">) {
     revision: wish.revision,
     addedAt: wish._creationTime,
     /** Its type can no longer change, because guests may have acted on it. */
-    kindLocked: await isShared(ctx, wish._id),
+    kindLocked: await wasShared(ctx, wish),
     options: options.map(({ _id, label, price, offers }) => ({ id: _id, label, price, offers })),
   };
 }
