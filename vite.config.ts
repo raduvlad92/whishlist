@@ -1,0 +1,52 @@
+import { cloudflare } from "@cloudflare/vite-plugin";
+import { paraglideVitePlugin } from "@inlang/paraglide-js";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
+
+/** Fails the build if the guest page could load sign-in code or talk to Convex directly. */
+function guestBundleGuard(): Plugin {
+  const forbidden = /node_modules\/(@clerk|convex)\/|\/web\/owner\/|\/convex\//;
+  return {
+    name: "guest-bundle-guard",
+    applyToEnvironment: (environment) => environment.name === "client",
+    generateBundle(_, bundle) {
+      const queue = Object.values(bundle).flatMap((file) =>
+        file.type === "chunk" && file.isEntry && file.facadeModuleId?.endsWith("guest.html")
+          ? [file.fileName]
+          : [],
+      );
+      if (queue.length === 0) this.error("The guest page is missing from the build.");
+      const reachable = new Set(queue);
+      for (const name of reachable) {
+        const file = bundle[name];
+        if (file?.type !== "chunk") continue;
+        const leak = file.moduleIds.find((id) => forbidden.test(id.replaceAll("\\", "/")));
+        if (leak) this.error(`The guest page must not include ${leak}`);
+        for (const next of [...file.imports, ...file.dynamicImports]) reachable.add(next);
+      }
+    },
+  };
+}
+
+export default defineConfig({
+  // A fixed port keeps the links printed by `npm run seed` correct.
+  server: { port: 5190, strictPort: true },
+  plugins: [
+    paraglideVitePlugin({
+      project: "./project.inlang",
+      outdir: "./web/paraglide",
+      strategy: ["baseLocale"],
+      emitReadme: false,
+    }),
+    react(),
+    tailwindcss(),
+    cloudflare(),
+    guestBundleGuard(),
+  ],
+  environments: {
+    client: {
+      build: { rolldownOptions: { input: { home: "index.html", guest: "guest.html" } } },
+    },
+  },
+});

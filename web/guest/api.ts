@@ -1,0 +1,37 @@
+import type {
+  ErrorBody,
+  ErrorCode,
+  ListView,
+  Receipt,
+  ReserveRequest,
+} from "../../shared/contracts.ts";
+
+export type Result<T> = { ok: true; data: T } | { ok: false; code: ErrorCode };
+
+const TIMEOUT_MS = 20_000;
+
+/** Any failure to get a clear answer becomes "temporary": we do not know what happened. */
+async function call<T>(path: string, body?: unknown): Promise<Result<T>> {
+  try {
+    const response = await fetch(path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: body === undefined ? {} : { "Content-Type": "application/json", "X-Wishlist": "1" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const reply = await response.json();
+    return response.ok
+      ? { ok: true, data: reply as T }
+      : { ok: false, code: (reply as ErrorBody).error.code };
+  } catch {
+    return { ok: false, code: "temporary" };
+  }
+}
+
+export const exchange = (publicId: string, secret: string) =>
+  call<ListView>("/api/guest/exchange", { publicId, secret });
+export const getList = (publicId: string) => call<ListView>(`/api/guest/lists/${publicId}`);
+export const getVersion = (publicId: string) =>
+  call<{ marker: string }>(`/api/guest/lists/${publicId}/version`);
+export const reserve = (request: ReserveRequest) =>
+  call<{ receipt: Receipt }>("/api/guest/reservations", request);
