@@ -1,8 +1,9 @@
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery } from "./_generated/server";
-import { insertShare, newOpaqueValue, setSelectedOptions } from "./lib/shares.ts";
-import { insertWish } from "./lib/wishes.ts";
+import { existing, insertShare, newOpaqueValue, setSelected } from "./lib/shares.ts";
+import { offer } from "./lib/validators.ts";
+import { insertWish, optionsOf } from "./lib/wishes.ts";
 import schema from "./schema.ts";
 
 /** Fixtures for checks and local demos. Refuses to run in production. */
@@ -26,7 +27,13 @@ export const seedList = internalMutation({
         kind: wishFields.kind,
         title: wishFields.title,
         note: wishFields.note,
-        options: v.array(v.object({ label: optionFields.label, price: optionFields.price })),
+        options: v.array(
+          v.object({
+            label: optionFields.label,
+            price: optionFields.price,
+            offers: v.array(offer.omit("id")),
+          }),
+        ),
       }),
     ),
     shares: v.array(
@@ -36,7 +43,7 @@ export const seedList = internalMutation({
         greeting: shareFields.greeting,
         publicId: shareFields.publicId,
         secretDigest: shareFields.secretDigest,
-        /** Options to show, by label. Wishes with none of them stay off this link. */
+        /** Options to show with all their shops, by label. Other wishes stay off this link. */
         optionLabels: v.array(v.string()),
       }),
     ),
@@ -60,25 +67,35 @@ export const seedList = internalMutation({
       state: "active",
       revision: 1,
     });
-    const seeded: { id: Id<"wishes">; options: Record<string, Id<"options">> }[] = [];
+    const seeded: { id: Id<"wishes">; rows: Doc<"options">[] }[] = [];
     for (const { options, ...fields } of wishes) {
-      const input = { ...fields, options: options.map((option) => ({ id: null, ...option })) };
-      const id = await insertWish(ctx, listId, input);
-      const rows = await ctx.db
-        .query("options")
-        .withIndex("by_wish_and_order", (q) => q.eq("wishId", id))
-        .collect();
-      seeded.push({ id, options: Object.fromEntries(rows.map(({ label, _id }) => [label, _id])) });
+      const input = options.map(({ offers, ...option }) => ({
+        id: null,
+        ...option,
+        offers: offers.map((offer) => ({ id: null, ...offer })),
+      }));
+      const id = await insertWish(ctx, listId, { ...fields, options: input });
+      seeded.push({ id, rows: await optionsOf(ctx, id) });
     }
     for (const { optionLabels, ...share } of shares) {
-      const selected = seeded.map(({ id: wishId, options }) => ({
-        wishId,
-        optionIds: optionLabels.flatMap((label) => options[label] ?? []),
-      }));
+      const selected = seeded.map(({ id: wishId, rows }) => {
+        const options = rows.filter(({ label }) => optionLabels.includes(label));
+        return {
+          wishId,
+          optionIds: options.map(({ _id }) => _id),
+          offerIds: options.flatMap(({ offers }) => offers.map(({ id }) => id)),
+        };
+      });
       const shown = selected.filter(({ optionIds }) => optionIds.length > 0);
       await insertShare(ctx, { listId, draftKey: newOpaqueValue(), ...share }, shown);
     }
-    return { listId, wishes: seeded };
+    return {
+      listId,
+      wishes: seeded.map(({ id, rows }) => ({
+        id,
+        options: Object.fromEntries(rows.map(({ label, _id }) => [label, _id])),
+      })),
+    };
   },
 });
 
@@ -120,7 +137,9 @@ export const removeOption = internalMutation({
       .withIndex("by_share_and_wish", (q) => q.eq("shareId", share!._id).eq("wishId", wishId))
       .unique();
     const optionIds = selection!.optionIds.filter((id) => id !== optionId);
-    await setSelectedOptions(ctx, selection!, optionIds);
+    const { offerIds } = selection!;
+    const options = await optionsOf(ctx, wishId);
+    await setSelected(ctx, selection!, existing(options, { optionIds, offerIds }));
   },
 });
 

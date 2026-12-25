@@ -1,7 +1,7 @@
 import type { WishInput } from "../../shared/wishes.ts";
-import type { Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
-import { changeMarker, setSelectedOptions } from "./shares.ts";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { changeMarker, existing, newOpaqueValue, setSelected } from "./shares.ts";
 import { addSlot } from "./slots.ts";
 
 /** The only way to create a wish, so that none can exist without its slot. */
@@ -23,42 +23,44 @@ export async function insertWish(
   return wishId;
 }
 
-/** Makes a wish's options exactly these, in this order, and returns the ones that remain. */
+export function optionsOf(ctx: QueryCtx, wishId: Id<"wishes">): Promise<Doc<"options">[]> {
+  return ctx.db
+    .query("options")
+    .withIndex("by_wish_and_order", (q) => q.eq("wishId", wishId))
+    .collect();
+}
+
+/** Makes a wish's options and their shop links exactly these, in this order. */
 export async function saveOptions(
   ctx: MutationCtx,
   wishId: Id<"wishes">,
   options: WishInput["options"],
-): Promise<Id<"options">[]> {
-  const old = await ctx.db
-    .query("options")
-    .withIndex("by_wish_and_order", (q) => q.eq("wishId", wishId))
-    .collect();
-  const kept: Id<"options">[] = [];
-  for (const [order, { id, label, price }] of options.entries()) {
-    const existing = old.find(({ _id }) => _id === id);
-    if (existing) {
-      await ctx.db.patch("options", existing._id, { label, price, order });
-      kept.push(existing._id);
-    } else {
-      await ctx.db.insert("options", { wishId, label, price, order });
-    }
+): Promise<void> {
+  const old = await optionsOf(ctx, wishId);
+  for (const [order, { id, label, price, ...option }] of options.entries()) {
+    const saved = old.find(({ _id }) => _id === id);
+    const offers = option.offers.map((offer) => {
+      const known = saved?.offers.some(({ id }) => id === offer.id);
+      return { ...offer, id: known ? offer.id! : newOpaqueValue() };
+    });
+    const fields = { label, price, offers, order };
+    if (saved) await ctx.db.patch("options", saved._id, fields);
+    else await ctx.db.insert("options", { wishId, ...fields });
   }
-  for (const { _id } of old) if (!kept.includes(_id)) await ctx.db.delete("options", _id);
-  return kept;
+  for (const { _id } of old) {
+    if (!options.some(({ id }) => id === _id)) await ctx.db.delete("options", _id);
+  }
 }
 
 /**
- * Brings every link that shows this wish up to date after an edit. Options can only leave a link
- * here, never join it: a new option stays private until the organiser adds it to that link.
+ * Brings every link that shows this wish up to date after an edit. Options and shop links can only
+ * leave a link here, never join it: a new one stays private until the organiser adds it there.
  */
-export async function refreshLinks(
-  ctx: MutationCtx,
-  wishId: Id<"wishes">,
-  remaining: Id<"options">[],
-): Promise<void> {
+export async function refreshLinks(ctx: MutationCtx, wishId: Id<"wishes">): Promise<void> {
+  const options = await optionsOf(ctx, wishId);
   for (const selection of await selectionsOf(ctx, wishId)) {
-    const optionIds = selection.optionIds.filter((id) => remaining.includes(id));
-    if (selection.optionIds.length > 0) await setSelectedOptions(ctx, selection, optionIds);
+    if (selection.optionIds.length === 0) continue;
+    await setSelected(ctx, selection, existing(options, selection));
   }
 }
 

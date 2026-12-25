@@ -1,10 +1,11 @@
 import { useState } from "react";
-import type { GuestWish, Receipt, ReserveRequest } from "../../shared/contracts.ts";
+import type { GuestWish, OptionView, Receipt, ReserveRequest } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
 import { reserve } from "./api.ts";
 import { Button } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
+import { BeforeYouGo } from "./BeforeYouGo.tsx";
 import { announcement, Commitment } from "./Commitment.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
@@ -22,14 +23,19 @@ type Props = {
 export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, announce }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
   const [answers, setAnswers] = useState(0);
+  const returnToTitle = () => setAnswers((count) => count + 1);
   const answered = (message: string) => {
     announce(message);
-    setAnswers((count) => count + 1);
+    returnToTitle();
   };
+  /** ID of the shop link that made us ask about reserving. We ask once per gift. */
+  const [leavingFor, setLeavingFor] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
 
   const { pending, start, retry, forget } = useWrite(
     (request: ReserveRequest) => reserve(request),
     async (result) => {
+      setLeavingFor(null);
       if (result.ok) {
         const { receipt } = result.data;
         onReceipt(receipt);
@@ -45,11 +51,22 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
   );
 
   const uncertain = pending?.phase === "uncertain" && wish.status !== "mine";
+  const busy = disabled || pending !== null;
+  const choose = (option: OptionView) => {
+    setProblem(null);
+    void start({ publicId, wishId: wish.id, optionId: option.id, view: wish.view });
+  };
+  const nameOf = (option: OptionView) => option.label || wish.title;
+  // Looked up each time, because the organiser may change or remove it meanwhile.
+  const [leaving] = wish.options.flatMap((option) =>
+    option.offers.filter(({ id }) => id === leavingFor).map((offer) => ({ option, offer })),
+  );
   return (
     <Card title={wish.title} note={wish.note} answers={answers}>
       {wish.status === "mine" && (
         <Commitment
           receipt={wish.receipt}
+          offers={wish.options.find(({ id }) => id === wish.receipt.optionId)?.offers}
           disabled={disabled}
           onChanged={(receipt) => {
             // The page may have learned by itself how an uncertain reservation ended.
@@ -72,23 +89,39 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
         </Uncertain>
       )}
 
-      {wish.status === "available" && !uncertain && (
-        <Options
-          options={wish.options}
-          action={(option) => (
-            <Button
-              aria-label={m.choose_option({ option: option.label || wish.title })}
-              disabled={disabled || pending !== null}
-              onClick={() => {
-                setProblem(null);
-                void start({ publicId, wishId: wish.id, optionId: option.id, view: wish.view });
-              }}
-            >
-              {pending?.request.optionId === option.id ? m.choosing() : m.choose()}
-            </Button>
-          )}
-        />
-      )}
+      {wish.status === "available" &&
+        !uncertain &&
+        (leaving ? (
+          <BeforeYouGo
+            name={nameOf(leaving.option)}
+            offer={leaving.offer}
+            busy={busy}
+            onReserve={() => choose(leaving.option)}
+            onLeave={() => {
+              setLeavingFor(null);
+              returnToTitle();
+            }}
+          />
+        ) : (
+          <Options
+            options={wish.options}
+            action={(option) => (
+              <Button
+                aria-label={m.choose_option({ option: nameOf(option) })}
+                disabled={busy}
+                onClick={() => choose(option)}
+              >
+                {pending?.request.optionId === option.id ? m.choosing() : m.choose()}
+              </Button>
+            )}
+            onVisit={(offer, event) => {
+              if (asked || busy) return;
+              event.preventDefault();
+              setAsked(true);
+              setLeavingFor(offer.id);
+            }}
+          />
+        ))}
     </Card>
   );
 }

@@ -4,6 +4,11 @@ import { defineConfig, devices } from "@playwright/test";
 const HOST = "127.0.0.1";
 const PORT = 4173;
 const ORIGIN = `http://${HOST}:${PORT}`;
+/**
+ * A separate address for each parallel worker. From a single one, all tests together would run into
+ * the limit per address. Cloudflare sets this header itself, so real visitors cannot choose it.
+ */
+const ADDRESS = `10.0.0.${Number(process.env.TEST_PARALLEL_INDEX ?? 0) + 1}`;
 
 /** Runs the built Worker in its real runtime. Start it with `npm run test:e2e`. */
 export default defineConfig({
@@ -14,6 +19,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     baseURL: ORIGIN,
+    extraHTTPHeaders: { "CF-Connecting-IP": ADDRESS },
     // Screenshots made every WebKit step take over a second on two cores. Page snapshots remain.
     trace: { mode: "retain-on-failure", screenshots: false },
   },

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { api } from "../../convex/_generated/api.js";
 import { LIMITS } from "../../shared/wishes.ts";
-import { type ListFields, type OwnWish, party, refused, withOwners } from "./owners.ts";
+import { type ListFields, type OwnWish, party, plain, refused, withOwners } from "./owners.ts";
 
 const labels = (view: { wishes: { options?: { label: string }[] }[] }) =>
   view.wishes[0]?.options?.map(({ label }) => label);
@@ -62,7 +62,7 @@ test("input that the form would reject is also rejected here", async () => {
         kind: "exact",
         title: "Free",
         note: null,
-        options: [{ id: null, label: "", price: { amountMinor: -100, currency: "EUR" } }],
+        options: [{ ...plain, price: { amountMinor: -100, currency: "EUR" } }],
       },
     }),
   ];
@@ -115,7 +115,7 @@ test("the type of an idea is fixed once it has been shared", async () => {
   expect((await list()).wishes[0]).toMatchObject({ kindLocked: true });
   await expect(editPuzzle(asExact)).rejects.toMatchObject(refused("kind_locked"));
 
-  const option = { id: null, label: "Red", price: null };
+  const option = { ...plain, label: "Red" };
   const wish = { kind: "exact" as const, title: "A football", note: null, options: [option] };
   const wishId = await owner.mutation(api.owner.wishes.add, { listId, wish });
   expect((await list()).wishes[1]).toMatchObject({ kindLocked: false });
@@ -136,7 +136,7 @@ test("edits reach the links, but a new option stays private", async () => {
     options: [
       { ...mars!, label: "Mars, 500 pieces" },
       galaxy!,
-      { id: null, label: "Saturn", price: null },
+      { ...plain, label: "Saturn" },
       moon!,
     ],
   }));
@@ -172,6 +172,17 @@ test("a removed idea leaves every link, and whoever chose it is told", async () 
   expect(commitments).toMatchObject([{ state: "reserved" }]);
 });
 
+/** Random IDs differ between two lists anyway. What matters is where the same one appears again. */
+function withNumberedIds(answers: unknown): unknown {
+  const seen: string[] = [];
+  const uuid = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
+  const numbered = JSON.stringify(answers).replace(uuid, (id) => {
+    if (!seen.includes(id)) seen.push(id);
+    return `random-${seen.indexOf(id)}`;
+  });
+  return JSON.parse(numbered);
+}
+
 test("nothing the organiser sees or does differs once a gift is chosen", async () => {
   /** Everything the organiser gets back from the same steps. */
   const organise = async (chosen: boolean) => {
@@ -184,7 +195,7 @@ test("nothing the organiser sees or does differs once a gift is chosen", async (
       answers.push(await editPuzzle(() => ({ note: "Ages 7 and up" })), await list());
       answers.push(await withdrawPuzzle(), await list());
     });
-    return { answers, updated };
+    return { answers: withNumberedIds(answers), updated };
   };
   const chosen = await organise(true);
   expect(chosen).toEqual(await organise(false));

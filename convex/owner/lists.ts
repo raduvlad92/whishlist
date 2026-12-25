@@ -4,7 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { announceEdit } from "../lib/shares.ts";
 import { currency } from "../lib/validators.ts";
-import { insertWish } from "../lib/wishes.ts";
+import { insertWish, optionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
 
@@ -61,10 +61,7 @@ export const get = query({
 });
 
 async function describeWish(ctx: QueryCtx, wish: Doc<"wishes">) {
-  const options = await ctx.db
-    .query("options")
-    .withIndex("by_wish_and_order", (q) => q.eq("wishId", wish._id))
-    .collect();
+  const options = await optionsOf(ctx, wish._id);
   const selection = await ctx.db
     .query("shareSelections")
     .withIndex("by_wish", (q) => q.eq("wishId", wish._id))
@@ -77,7 +74,7 @@ async function describeWish(ctx: QueryCtx, wish: Doc<"wishes">) {
     revision: wish.revision,
     /** Its type can no longer change, because guests may have acted on it. */
     kindLocked: selection !== null,
-    options: options.map(({ _id, label, price }) => ({ id: _id, label, price })),
+    options: options.map(({ _id, label, price, offers }) => ({ id: _id, label, price, offers })),
   };
 }
 
@@ -132,7 +129,7 @@ export const create = mutation({
       revision: 1,
     });
     for (const title of titles) {
-      const options = [{ id: null, label: "", price: null }];
+      const options = [{ id: null, label: "", price: null, offers: [] }];
       await insertWish(ctx, listId, { kind: "exact", title, note: null, options });
     }
     return listId;

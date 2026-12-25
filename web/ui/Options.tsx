@@ -1,18 +1,24 @@
-import type { ReactNode } from "react";
-import type { OptionView } from "../../shared/contracts.ts";
+import type { MouseEvent, ReactNode } from "react";
+import type { OfferView, OptionView } from "../../shared/contracts.ts";
 import { formatPrice } from "../../shared/money.ts";
+import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
+import { Shops } from "./Shops.tsx";
 
 type Props = {
   options: OptionView[];
   /** What can be done with each option, if anything. */
-  action?: (option: OptionView) => ReactNode;
+  action?: ((option: OptionView) => ReactNode) | undefined;
+  /** Called before a shop opens, and may prevent it. */
+  onVisit?: ((offer: OfferView, event: MouseEvent) => void) | undefined;
 };
 
 /** The options of an idea, as people with a link see them. */
-export function Options({ options, action }: Props) {
+export function Options({ options, action, onVisit }: Props) {
   // An idea can be just its title. Without a button, there is nothing left to show then.
-  const shown = action ? options : options.filter(({ label, price }) => label || price);
+  const shown = options.filter(
+    ({ label, price, offers }) => action || label || price || offers.length > 0,
+  );
   if (shown.length === 0) return null;
   return (
     <ul className="mt-4 divide-y divide-line border-t border-line">
@@ -23,8 +29,17 @@ export function Options({ options, action }: Props) {
             {option.price && <p className="text-muted">{formatPrice(option.price, getLocale())}</p>}
           </div>
           {action?.(option)}
+          <Shops offers={option.offers} onVisit={onVisit} className="basis-full" />
         </li>
       ))}
     </ul>
   );
+}
+
+/** Says once for the whole list where its prices come from. */
+export function PriceSource({ wishes }: { wishes: { options: OptionView[] }[] }) {
+  const priced = wishes.some(({ options }) =>
+    options.some(({ price, offers }) => price || offers.some((offer) => offer.price)),
+  );
+  return priced ? <p className="mt-4 text-sm text-muted">{m.price_source()}</p> : null;
 }

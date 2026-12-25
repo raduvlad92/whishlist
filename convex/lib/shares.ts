@@ -38,7 +38,22 @@ export async function announceEdit(ctx: MutationCtx, listId: Id<"lists">): Promi
   for (const share of shares) await changeMarker(ctx, share._id);
 }
 
-export type SelectedWish = { wishId: Id<"wishes">; optionIds: Id<"options">[] };
+/** What a link shows for one wish. */
+export type Selected = Pick<Doc<"shareSelections">, "optionIds" | "offerIds">;
+export type SelectedWish = Selected & { wishId: Id<"wishes"> };
+
+/** The part of a selection that exists. A shop link counts only together with its option. */
+export function existing(
+  options: Doc<"options">[],
+  selected: { optionIds: string[]; offerIds: string[] },
+): Selected {
+  const kept = options.filter(({ _id }) => selected.optionIds.includes(_id));
+  const offerIds = kept.flatMap(({ offers }) => offers.map(({ id }) => id));
+  return {
+    optionIds: kept.map(({ _id }) => _id),
+    offerIds: offerIds.filter((id) => selected.offerIds.includes(id)),
+  };
+}
 
 type NewShare = Omit<WithoutSystemFields<Doc<"shares">>, "state" | "version" | "expiresAt">;
 
@@ -66,31 +81,31 @@ export async function selectOptions(
   // A new link needs its first marker, whatever it shows.
   let changed = old.length === 0;
   for (const selection of old) {
-    const optionIds = wishes.find(({ wishId }) => wishId === selection.wishId)?.optionIds;
-    if (optionIds && haveSameItems(optionIds, selection.optionIds)) continue;
+    const wish = wishes.find(({ wishId }) => wishId === selection.wishId);
+    if (wish && isSame(wish, selection)) continue;
     changed = true;
-    if (!optionIds) await ctx.db.delete("shareSelections", selection._id);
-    else {
-      await ctx.db.patch("shareSelections", selection._id, { optionIds, view: newOpaqueValue() });
-    }
+    if (!wish) await ctx.db.delete("shareSelections", selection._id);
+    else await ctx.db.patch("shareSelections", selection._id, { ...wish, view: newOpaqueValue() });
   }
-  for (const { wishId, optionIds } of wishes) {
-    if (old.some((selection) => selection.wishId === wishId)) continue;
+  for (const wish of wishes) {
+    if (old.some(({ wishId }) => wishId === wish.wishId)) continue;
     changed = true;
-    await ctx.db.insert("shareSelections", { shareId, wishId, optionIds, view: newOpaqueValue() });
+    await ctx.db.insert("shareSelections", { shareId, ...wish, view: newOpaqueValue() });
   }
   if (changed) await changeMarker(ctx, shareId);
 }
 
+const isSame = (a: Selected, b: Selected) =>
+  haveSameItems(a.optionIds, b.optionIds) && haveSameItems(a.offerIds, b.offerIds);
 const haveSameItems = (a: string[], b: string[]) =>
   a.length === b.length && a.every((item) => b.includes(item));
 
 /** Changes what a link shows for one wish. It invalidates what guests have loaded. */
-export async function setSelectedOptions(
+export async function setSelected(
   ctx: MutationCtx,
   selection: Doc<"shareSelections">,
-  optionIds: Id<"options">[],
+  selected: Selected,
 ): Promise<void> {
-  await ctx.db.patch("shareSelections", selection._id, { optionIds, view: newOpaqueValue() });
+  await ctx.db.patch("shareSelections", selection._id, { ...selected, view: newOpaqueValue() });
   await changeMarker(ctx, selection.shareId);
 }

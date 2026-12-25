@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { formatPrice } from "../../shared/money.ts";
@@ -8,6 +8,7 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
+import { Shops } from "../ui/Shops.tsx";
 import { formatDate } from "./dates.ts";
 import { Links } from "./Links.tsx";
 import { explain, refusalOf } from "./refusals.ts";
@@ -76,6 +77,7 @@ export function ListPage() {
 
 function Wish({ wish, onRemoved }: { wish: OwnWish; onRemoved: () => void }) {
   const withdraw = useMutation(api.owner.wishes.withdraw);
+  const headingId = useId();
   const { asking, opener, ask, close } = useQuestion();
   const [removing, setRemoving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -92,13 +94,21 @@ function Wish({ wish, onRemoved }: { wish: OwnWish; onRemoved: () => void }) {
     }
   }
 
-  const options = wish.options.flatMap(({ id, label, price }) => {
+  const options = wish.options.flatMap(({ id, label, price, offers }) => {
     const text = [label, price && formatPrice(price, getLocale())].filter(Boolean).join(" · ");
-    return text ? [<li key={id}>{text}</li>] : [];
+    if (!text && offers.length === 0) return [];
+    return [
+      <li key={id}>
+        {text}
+        <Shops offers={offers} />
+      </li>,
+    ];
   });
   return (
-    <article className="rounded-2xl border border-line bg-surface p-5">
-      <h3 className="font-display text-lg font-semibold text-balance">{wish.title}</h3>
+    <article aria-labelledby={headingId} className="rounded-2xl border border-line bg-surface p-5">
+      <h3 id={headingId} className="font-display text-lg font-semibold text-balance">
+        {wish.title}
+      </h3>
       {wish.note && <p className="mt-1 whitespace-pre-line text-muted">{wish.note}</p>}
       {wish.kind === "any_one" && <p className="mt-2 text-sm font-semibold">{m.any_one()}</p>}
       {options.length > 0 && <ul className="mt-1">{options}</ul>}

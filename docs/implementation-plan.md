@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. What is left before M2 is putting M1 online.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. M1 ticket 1 is done except for Clerk: signing in works on a developer's machine only. M0 tickets 4 to 7 and Clerk need the accounts listed in section 1. M1 still has to be put online, which waits for the same accounts. In M2, ticket B1 is done and A1 has started.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -134,7 +134,9 @@ A reveal is stored against that cookie, which signing out removes, so a new sign
 
 ### 4.6 Data model additions
 
-The tables in PRD section 9.3 stand. These are added:
+The tables in PRD section 9.3 stand, with one exception. An option has at most five offers, so they are stored inside it instead of in their own table. A long list then loads without a lookup per option, and the duplicate check in A6 reads the options of the destination list. An offer without a price has its option's price.
+
+These are added:
 
 | Table | Purpose |
 | --- | --- |
@@ -191,7 +193,7 @@ The two tracks are independent and can run in parallel.
 
 | # | Ticket | PRD |
 | --- | --- | --- |
-| A1 | Link parsing: tracking removal, variant preservation, invalid rows, 30-row limit with overflow kept | IMP-01 |
+| A1 | Link parsing: tracking removal, variant preservation, invalid rows, 30-row limit with overflow kept. *Checking and cleaning one link is done* | IMP-01 |
 | A2 | Batches, jobs, leases, retries and the reclaim sweep. Four at a time per batch, two per merchant | IMP-01, §9.5 |
 | A3 | Import fetcher: allowlisted hosts, redirects checked manually, time and size limits, JSON-LD then page metadata | IMP-01, §10.1 |
 | A4 | Adapters per permitted domain, 20 stored test pages each, a feature switch each | IMP-02 |
@@ -202,7 +204,7 @@ The two tracks are independent and can run in parallel.
 
 | # | Ticket | PRD |
 | --- | --- | --- |
-| B1 | Options, offers and variants editor, up to ten options and five offers each | ORG-03 |
+| B1 | Options, offers and variants editor, up to ten options and five offers each. *Done, including shop links for guests and their approval per link* | ORG-03 |
 | B2 | Image upload, processing, private storage, authorised serving, orphan cleanup | IMP-03, T04 |
 | B3 | Ordering by keyboard and drag, tags, priority, search, filters | ORG-04 |
 | B4 | Private ideas and the reviewed copy to a list | T11 |

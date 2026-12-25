@@ -2,25 +2,14 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
-import type { Currency } from "../../shared/money.ts";
-import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Choice, CurrencyField, FormFooter } from "./FormParts.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
+import { OptionEditor } from "./OptionEditor.tsx";
 import { Loading, Screen } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
-import {
-  emptyRow,
-  fieldsOf,
-  type OptionRow,
-  readFields,
-  rowsOf,
-  type WishErrors,
-  type WishFields,
-  withKind,
-} from "./wishForm.ts";
+import { fieldsOf, readFields, type WishFields, withKind } from "./wishForm.ts";
 
 /** Adds an idea, or edits the one that the address names. */
 export function WishPage() {
@@ -82,7 +71,8 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
           locked={locked}
           onChange={(kind) => setFields(withKind(fields, kind))}
         />
-        <Options fields={fields} errors={showErrors ? errors : null} onChange={change} />
+        <OptionEditor fields={fields} errors={showErrors ? errors : null} onChange={change} />
+        {locked && <p className="text-sm text-muted">{m.new_stay_private()}</p>}
         <CurrencyField value={fields.currency} onChange={(currency) => change({ currency })} />
         <Field label={m.note()} hint={m.note_hint()}>
           {(control) => (
@@ -126,118 +116,5 @@ function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind)
         ))}
       </div>
     </fieldset>
-  );
-}
-
-type OptionsProps = {
-  fields: WishFields;
-  errors: WishErrors | null;
-  onChange: (changed: Pick<WishFields, "options">) => void;
-};
-
-function Options({ fields, errors, onChange }: OptionsProps) {
-  const rows = rowsOf(fields);
-  const [first] = rows;
-  const changeRow = (key: string) => (changed: Partial<OptionRow>) =>
-    onChange({
-      options: fields.options.map((row) => (row.key === key ? { ...row, ...changed } : row)),
-    });
-
-  if (fields.kind === "exact") {
-    return (
-      <OptionFields
-        row={first!}
-        label={m.details()}
-        hint={m.details_hint()}
-        currency={fields.currency}
-        errors={errors?.options[first!.key]}
-        onChange={changeRow(first!.key)}
-      />
-    );
-  }
-  return (
-    <>
-      {rows.map((row, index) => {
-        const name = m.option_number({ number: index + 1 });
-        return (
-          <div
-            key={row.key}
-            role="group"
-            aria-label={name}
-            className="rounded-2xl border border-line bg-surface p-4"
-          >
-            <OptionFields
-              row={row}
-              label={name}
-              currency={fields.currency}
-              errors={errors?.options[row.key]}
-              onChange={changeRow(row.key)}
-            />
-            {rows.length > 2 && (
-              <Button
-                look="quiet"
-                className="mt-2 -ml-2"
-                aria-label={m.remove_option({ number: index + 1 })}
-                onClick={() => onChange({ options: rows.filter(({ key }) => key !== row.key) })}
-              >
-                {m.remove()}
-              </Button>
-            )}
-          </div>
-        );
-      })}
-      {rows.length < LIMITS.optionsPerWish && (
-        <Button
-          look="secondary"
-          className="justify-self-start"
-          onClick={() => onChange({ options: [...rows, emptyRow()] })}
-        >
-          {m.add_option()}
-        </Button>
-      )}
-    </>
-  );
-}
-
-type OptionFieldsProps = {
-  row: OptionRow;
-  label: string;
-  hint?: string;
-  currency: Currency;
-  errors: WishErrors["options"][string] | undefined;
-  onChange: (changed: Partial<OptionRow>) => void;
-};
-
-function OptionFields({ row, label, hint, currency, errors, onChange }: OptionFieldsProps) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
-      <Field label={label} hint={hint} error={errors?.label}>
-        {(control) => (
-          <input
-            {...control}
-            value={row.label}
-            maxLength={120}
-            autoComplete="off"
-            onChange={(event) => onChange({ label: event.target.value })}
-          />
-        )}
-      </Field>
-      {/* A hint beside a hint, so that both inputs start at the same height. */}
-      <Field
-        label={m.price_in({ currency })}
-        hint={hint && m.price_hint()}
-        error={errors?.amount}
-      >
-        {(control) => (
-          <input
-            {...control}
-            value={row.amount}
-            inputMode="decimal"
-            autoComplete="off"
-            onChange={(event) => onChange({ amount: event.target.value })}
-          />
-        )}
-      </Field>
-    </div>
   );
 }

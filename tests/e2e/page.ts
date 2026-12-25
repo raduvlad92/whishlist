@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { type Browser, expect, type Page } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 import { randomSecret } from "../../shared/crypto.ts";
 import { seedLeo } from "../backend.ts";
 import type { Link } from "../fixtures/leo.ts";
@@ -31,6 +31,17 @@ export async function openAddress(browser: Browser, address: string) {
 export const someone = () => `maria-${randomSecret().slice(0, 8)}`;
 export const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+/** Long enough for the key to repeat. */
+export async function holdEnter(target: Locator) {
+  await target.focus();
+  const { keyboard } = target.page();
+  for (let i = 0; i < 3; i++) await keyboard.down("Enter");
+  await keyboard.up("Enter");
+}
+
+export const shop = (within: Page | Locator, host: string) =>
+  within.getByRole("link", { name: `View shop · ${host} (opens in a new tab)` });
 
 export async function signIn(page: Page, name: string) {
   await page.getByLabel("Local sign-in: any name").fill(name);

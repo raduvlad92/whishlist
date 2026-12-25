@@ -3,7 +3,7 @@ import type { ListView } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
-import { Options } from "../ui/Options.tsx";
+import { Options, PriceSource } from "../ui/Options.tsx";
 import { Message, Page } from "../ui/Page.tsx";
 import { Gift } from "./Gift.tsx";
 import { useList } from "./useList.ts";
@@ -62,6 +62,7 @@ export function App({ publicId }: { publicId: string }) {
             </div>
           )}
           <Summary list={state.list} />
+          <PriceSource wishes={openWishes(state.list)} />
           <div className="mt-6 grid gap-4">
             {state.list.role === "guest" &&
               state.list.unlistedGifts.map((receipt) => (
@@ -121,6 +122,10 @@ function MyGiftsLink() {
     </a>
   );
 }
+
+/** Ideas whose options are on the page. */
+const openWishes = (list: ListView) =>
+  list.role === "guest" ? list.wishes.filter(({ status }) => status === "available") : list.wishes;
 
 function Summary({ list }: { list: ListView }) {
   if (list.wishes.length === 0) return <p className="mt-6">{m.nothing_to_show()}</p>;

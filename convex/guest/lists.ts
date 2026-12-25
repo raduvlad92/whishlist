@@ -15,12 +15,17 @@ async function visibleWishes(ctx: QueryCtx, share: Doc<"shares">): Promise<Visib
     .withIndex("by_share_and_wish", (q) => q.eq("shareId", share._id))
     .take(LIMITS.wishesPerList);
   const visible: VisibleWish[] = [];
-  for (const { wishId, optionIds, view } of selections) {
+  for (const { wishId, optionIds, offerIds, view } of selections) {
     const wish = await ctx.db.get("wishes", wishId);
     const options = (await Promise.all(optionIds.map((id) => ctx.db.get("options", id))))
       .filter((option) => option !== null)
       .sort((a, b) => a.order - b.order)
-      .map(({ _id, label, price }) => ({ id: _id, label, price }));
+      .map(({ _id, label, price, offers }) => ({
+        id: _id,
+        label,
+        price,
+        offers: offers.filter(({ id }) => offerIds.includes(id)),
+      }));
     if (wish && options.length > 0) visible.push({ wish, view, options });
   }
   return visible.sort((a, b) => a.wish.order - b.wish.order);

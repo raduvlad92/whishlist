@@ -7,6 +7,7 @@ import {
   openAddress,
   openLeosList,
   returnToTab,
+  shop,
   signIn,
   someone,
   startList,
@@ -89,6 +90,30 @@ test("a link shows exactly what the organiser previewed", async ({ page, browser
   await expectAccessible(page);
 });
 
+test("shops can be left out of a link", async ({ page, browser }) => {
+  await openLeosList(page);
+  await page.getByRole("link", { name: "Create a link" }).click();
+  await page.getByLabel("Name of the link").fill("Neighbours");
+  await expect(box(page, "example.com")).toHaveCount(0);
+  await box(page, "Moon").check();
+  await expect(box(page, "example.com")).toBeChecked();
+  await expectAccessible(page);
+  await box(page, "toys.example.org").uncheck();
+  await button(page, "Preview").click();
+  await expect(shop(page, "example.com")).toBeVisible();
+  await expect(shop(page, "toys.example.org")).toHaveCount(0);
+  await expectAccessible(page);
+  await button(page, "Create a link").click();
+
+  const guest = await openAsGuest(browser, await addressOn(page));
+  await expect(shop(guest, "example.com")).toBeVisible();
+  expect(await guest.content()).not.toContain("toys.example.org");
+
+  await page.getByRole("link", { name: "Change what it shows" }).click();
+  await expect(box(page, "example.com")).toBeChecked();
+  await expect(box(page, "toys.example.org")).not.toBeChecked();
+});
+
 test("a new list can be shared from start to finish", async ({ page, browser }) => {
   await startList(page);
   await button(page, "Sign in to save").click();
@@ -147,7 +172,7 @@ test("replacing a link locks out whoever has the old one", async ({ page, browse
   await expect(reserved(guest)).toBeVisible();
 
   await button(page, "Replace this link").click();
-  await expect(button(page, "Yes, replace it")).toBeFocused();
+  await expect(page.getByText("Replace this link with a new one?")).toBeFocused();
   await expectAccessible(page);
   await button(page, "Yes, replace it").click();
   await expect(page.getByRole("status")).toContainText("The old link no longer works.");

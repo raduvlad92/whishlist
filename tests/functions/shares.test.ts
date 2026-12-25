@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api.js";
 import { randomSecret } from "../../shared/crypto.ts";
 import { selectedWishes, type Selection } from "../../shared/selection.ts";
 import { LIMITS } from "../../shared/wishes.ts";
-import { party, refused, withOwners } from "./owners.ts";
+import { party, plain, refused, withOwners } from "./owners.ts";
 
 type NewShare = FunctionArgs<typeof api.owner.shares.publish>;
 
@@ -13,11 +13,10 @@ async function withLinks() {
   const context = await withOwners();
   const { owner, list, listId } = context;
 
-  /** Option IDs of the puzzle, by label. */
+  /** Options of the puzzle by label, without any of their shop links. */
   const pick = async (...labels: string[]): Promise<Selection> => {
     const [puzzle] = (await list()).wishes;
-    const options = puzzle!.options.filter(({ label }) => labels.includes(label));
-    return { [puzzle!.id]: options.map(({ id }) => id) };
+    return puzzle!.options.filter(({ label }) => labels.includes(label)).map(({ id }) => id);
   };
   /** What the form sends once the organiser has seen the preview. */
   const approve = async (selection: Selection, label = "Neighbours") => {
@@ -29,6 +28,7 @@ async function withLinks() {
         wishId: id,
         revision,
         optionIds: options.map((option) => option.id),
+        offerIds: options.flatMap(({ offers }) => offers.map((offer) => offer.id)),
       })),
     };
   };
@@ -80,7 +80,7 @@ test("a new list opens to guests with its first link", async () => {
     role: "recipient",
     label: "Leo",
     listRevision: saved.revision,
-    wishes: [{ wishId, revision, optionIds: [options[0]!.id] }],
+    wishes: [{ wishId, revision, optionIds: [options[0]!.id], offerIds: [] }],
   });
   const { publicId, secret } = await stranger.action(api.owner.shares.reveal, { shareId });
   const link = { publicId, secret: secret! };
@@ -105,8 +105,7 @@ test("nothing is published that the organiser has not just seen", async () => {
   const seen = await approve(moon);
   const puzzle = seen.wishes[0]!;
   const football = { kind: "exact" as const, title: "A football", note: null };
-  const options = [{ id: null, label: "", price: null }];
-  await owner.mutation(api.owner.wishes.add, { listId, wish: { ...football, options } });
+  await owner.mutation(api.owner.wishes.add, { listId, wish: { ...football, options: [plain] } });
   const otherOption = (await list()).wishes[1]!.options[0]!.id;
 
   const invalid = [
@@ -214,7 +213,7 @@ test("changing what a link shows affects that link only", async () => {
     (await see()).wishes[0]?.options.map(({ label }) => label);
 
   await editPuzzle(({ options }) => ({
-    options: [...options, { id: null, label: "Saturn", price: null }],
+    options: [...options, { ...plain, label: "Saturn" }],
   }));
   const before = await guest.see();
   const save = async (...names: string[]) =>

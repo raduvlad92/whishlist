@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { m } from "../paraglide/messages.js";
 import { Button } from "./Button.tsx";
@@ -19,28 +19,47 @@ export function useQuestion() {
   };
 }
 
-type Props = {
+type AskProps = {
   question: string;
-  consequence?: string;
+  consequence?: string | undefined;
+  /** The possible answers. */
+  children: ReactNode;
+};
+
+/**
+ * A question that takes the place of whatever was pressed. Focus goes to its text and not to an
+ * answer, because an Enter key held a moment too long would give that answer straight away.
+ */
+export function Ask({ question, consequence, children }: AskProps) {
+  const text = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => text.current?.focus(), []);
+  return (
+    <div role="group" aria-label={question} className="mt-4">
+      <p ref={text} tabIndex={-1} className="font-medium">
+        {question}
+      </p>
+      {consequence && <p className="mt-1 text-muted">{consequence}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
+type Props = Omit<AskProps, "children"> & {
   yes: string;
   busy: boolean;
   onYes: () => void;
   onNo: () => void;
 };
 
-export function Question({ question, consequence, yes, busy, onYes, onNo }: Props) {
+export function Question({ yes, busy, onYes, onNo, ...ask }: Props) {
   return (
-    <div role="group" aria-label={question} className="mt-4">
-      <p className="font-medium">{question}</p>
-      {consequence && <p className="mt-1 text-muted">{consequence}</p>}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button autoFocus disabled={busy} onClick={onYes}>
-          {yes}
-        </Button>
-        <Button look="secondary" disabled={busy} onClick={onNo}>
-          {m.keep_it()}
-        </Button>
-      </div>
-    </div>
+    <Ask {...ask}>
+      <Button disabled={busy} onClick={onYes}>
+        {yes}
+      </Button>
+      <Button look="secondary" disabled={busy} onClick={onNo}>
+        {m.keep_it()}
+      </Button>
+    </Ask>
   );
 }

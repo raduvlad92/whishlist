@@ -42,7 +42,7 @@ export function Choice({ title, hint, invalid = false, ...input }: ChoiceProps) 
         aria-invalid={invalid || undefined}
         className="mt-0.5 size-5 shrink-0 accent-accent"
       />
-      <span>
+      <span className="min-w-0 wrap-anywhere">
         <span className="block font-semibold">{title}</span>
         {hint && <span className="block text-sm text-muted">{hint}</span>}
       </span>

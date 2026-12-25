@@ -10,6 +10,8 @@ export type ListFields = FunctionArgs<typeof api.owner.lists.create>["list"];
 type WishFields = FunctionArgs<typeof api.owner.wishes.update>["wish"];
 
 export const refused = (code: Refusal) => ({ data: { code } });
+/** An option with nothing filled in. */
+export const plain = { id: null, label: "", price: null, offers: [] };
 export const party: ListFields = {
   title: "Party",
   profileName: "Leo",
