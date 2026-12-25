@@ -5,7 +5,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { amountText, formatPrice, parseAmount } from "../../shared/money.ts";
 import { parseShopLink, shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
+import { regionalLocale } from "../ui/language.ts";
 import { AmountField } from "../ui/AmountField.tsx";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
@@ -84,11 +84,11 @@ export function PastedRow({ row, batchId, list }: Props) {
         <>
           <div className="flex flex-wrap items-center gap-x-2">
             {link && (
-              <ShopLink href={link} className={buttonStyle("quiet", "-ml-2 gap-1 text-left font-semibold wrap-anywhere")}>
+              <ShopLink href={link} className={buttonStyle("quiet", "-ml-2 gap-1 text-left font-semibold underline wrap-anywhere")}>
                 {m.view_shop({ shop: shopHost(link) })}
               </ShopLink>
             )}
-            {row.price && <span className="text-muted">{formatPrice(row.price, getLocale())}</span>}
+            {row.price && <span className="text-muted">{formatPrice(row.price, regionalLocale())}</span>}
           </div>
           {status === "bad_link" && row.title && <p className="wrap-anywhere">{row.url}</p>}
           {note && <p className="font-medium">{note}</p>}
@@ -128,7 +128,7 @@ export function PastedRow({ row, batchId, list }: Props) {
                 </Button>
               )}
               <Button
-                look="quiet"
+                look="plain"
                 disabled={busy}
                 aria-label={m.skip_row({ name })}
                 onClick={() => void run(() => skip({ rowId, skipped: true }))}
@@ -176,7 +176,7 @@ function EditForm({ row, list, onDone }: FormProps) {
   const edit = useMutation(api.owner.imports.edit);
   const [title, setTitle] = useState(row.title);
   const [url, setUrl] = useState(row.url);
-  const [amount, setAmount] = useState(row.price ? amountText(row.price, getLocale()) : "");
+  const [amount, setAmount] = useState(row.price ? amountText(row.price, regionalLocale()) : "");
   const currency = row.price?.currency ?? list.currency;
   const amountMinor = parseAmount(amount);
   const errors = {

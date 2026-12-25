@@ -6,7 +6,7 @@ import { isOpen } from "../../shared/lists.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
+import { regionalLocale } from "../ui/language.ts";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Choice } from "./FormParts.tsx";
@@ -52,7 +52,7 @@ function CopyForm({ idea, lists }: Props) {
     { key: "title", name: m.copy_name(), value: all.title },
     { key: "details", name: m.copy_details(), value: all.details },
     { key: "url", name: m.copy_link_part(), value: all.url && shopHost(all.url) },
-    { key: "price", name: m.copy_price(), value: all.price && formatPrice(all.price, getLocale()) },
+    { key: "price", name: m.copy_price(), value: all.price && formatPrice(all.price, regionalLocale()) },
   ] as const;
   const offered = parts.filter(({ value }) => value);
 

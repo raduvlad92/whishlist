@@ -83,7 +83,7 @@ test("a gift stays manageable after its link is turned off", async () => {
   await t.mutation(internal.testing.setShare, { publicId: links.class.publicId, state: "revoked" });
 
   expect(await view(links.class, parent)).toBeNull();
-  expect(await mine(parent)).toEqual([receipt]);
+  expect(await mine(parent)).toEqual([{ ...receipt, listTitle: null }]);
   expect(await change(parent, receipt, "release")).toMatchObject(changedTo("released"));
   expect(await mine(parent)).toEqual([]);
   expect((await view(links.family, grandma))?.wishes[0]).toMatchObject({ status: "available" });
@@ -92,7 +92,7 @@ test("a gift stays manageable after its link is turned off", async () => {
 test("closing the list makes receipts read-only, and after 30 days they are gone", async () => {
   const { parent, receipt, change, mine, closeList } = await withMarsReserved();
   await closeList();
-  expect(await mine(parent)).toEqual([{ ...receipt, readOnly: true }]);
+  expect(await mine(parent)).toEqual([{ ...receipt, listTitle: null, readOnly: true }]);
   expect(await change(parent, receipt, "release")).toEqual(conflict("read_only"));
   vi.advanceTimersByTime(29 * DAY);
   // Closing it again gives nobody more time.

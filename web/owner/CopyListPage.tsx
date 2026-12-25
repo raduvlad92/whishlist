@@ -9,6 +9,7 @@ import { Field } from "../ui/Field.tsx";
 import { today } from "./dates.ts";
 import { Choice } from "./FormParts.tsx";
 import { Missing, type OwnList } from "./ListPage.tsx";
+import { useLook } from "./Look.tsx";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 
@@ -16,6 +17,7 @@ import { useForm } from "./useForm.ts";
 export function CopyListPage() {
   const { listId } = useParams();
   const list = useQuery(api.owner.lists.get, { listId: listId! });
+  useLook(list?.theme);
   if (list === undefined) return <Loading />;
   return list ? <CopyListForm list={list} /> : <Missing />;
 }
@@ -40,7 +42,11 @@ function CopyListForm({ list }: { list: OwnList }) {
   });
 
   return (
-    <Screen title={m.copy_list()} intro={m.copy_list_intro()} back={{ to: `/lists/${list.id}`, label: list.title }}>
+    <Screen
+      title={m.copy_list()}
+      intro={m.copy_list_intro()}
+      back={{ to: `/lists/${list.id}`, label: list.title }}
+    >
       <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
         <Field label={m.list_title()} error={showErrors ? titleProblem : undefined}>
           {(control) => (

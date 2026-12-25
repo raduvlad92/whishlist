@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
-import { Link, useNavigationType } from "react-router";
+import { Link, useLocation, useNavigationType } from "react-router";
 import { m } from "../paraglide/messages.js";
-import { buttonStyle } from "../ui/Button.tsx";
+import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { titleSize } from "../ui/words.ts";
 
@@ -12,6 +12,9 @@ let isFirstScreen = true;
 export function useScreenHeading(title: string) {
   const heading = useRef<HTMLHeadingElement>(null);
   const wentBack = useNavigationType() === "POP";
+  // The page moves focus to the idea that was just saved instead.
+  const { state } = useLocation() as { state: { saved?: string } | null };
+  const isElsewhere = Boolean(state?.saved);
   useEffect(() => {
     document.title = `${title} · ${m.app_name()}`;
   }, [title]);
@@ -19,7 +22,7 @@ export function useScreenHeading(title: string) {
   // someone has already started typing in.
   useLayoutEffect(() => {
     // Going back should return to the same scroll position.
-    if (!isFirstScreen) heading.current?.focus({ preventScroll: wentBack });
+    if (!isFirstScreen && !isElsewhere) heading.current?.focus({ preventScroll: wentBack });
     isFirstScreen = false;
     // Only when the screen appears.
   }, []);
@@ -47,11 +50,11 @@ export function Screen({ title, intro, back, isWide = false, frame, children }: 
       <h1
         ref={ref}
         tabIndex={-1}
-        className={`font-extrabold wrap-anywhere hyphens-auto ${titleSize(title)}`}
+        className={`font-extrabold wrap-anywhere hyphens-auto [hyphenate-limit-chars:12_4_4] ${titleSize(title)}`}
       >
         {title}
       </h1>
-      {intro && <p className="mt-2 text-lg text-muted">{intro}</p>}
+      {intro && <p className="mt-1 text-lg text-muted">{intro}</p>}
     </>
   );
   return (
@@ -67,6 +70,18 @@ export function Screen({ title, intro, back, isWide = false, frame, children }: 
         {children}
       </div>
     </main>
+  );
+}
+
+/** For a form that someone left without saving and has now come back to. */
+export function Unsaved({ onDiscard }: { onDiscard: () => void }) {
+  return (
+    <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 rounded-md bg-tint px-4 py-1.5">
+      <p className="font-medium">{m.unsaved()}</p>
+      <Button look="quiet" className="-mr-2" onClick={onDiscard}>
+        {m.discard()}
+      </Button>
+    </div>
   );
 }
 

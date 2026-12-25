@@ -3,9 +3,11 @@
   "loading": "Apro la lista…",
   "covered": "Ci pensa già qualcuno.",
   "all_covered": "A tutto ciò che è su questa lista pensa già qualcuno. Grazie!",
-  "still_free": "{free} su {total} ancora liberi",
+  "still_free": "{free} su {total} ancora disponibili",
+  "show_more": "Mostra tutto",
   "your_gifts": "I tuoi regali",
   "choose_a_gift": "Scegli un regalo",
+  "choose_hint": "Gli altri vedono solo che è già preso, non da chi.",
   "already_covered": "Già presi",
   "nothing_to_show": "Per ora qui non ci sono idee.",
   "choose": "Lo regalo io",
@@ -16,9 +18,25 @@
   "choosing": "Prenotazione in corso…",
   "view_shop": "Vai al negozio · {shop}",
   "view_website": "Vai al sito · {website}",
+  "go_to": "Vai su {place}",
   "new_tab": "(si apre in una nuova scheda)",
   "price_source": "I prezzi sono stati inseriti a mano. Vale il prezzo del negozio.",
   "price_from": "da {amount}",
+  "options_above": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Un’altra opzione costa di più.",
+        "countPlural=other": "Altre {count} opzioni costano di più."
+      }
+    }
+  ],
   "reserve_first": "Vuoi prima prenotare “{option}”?",
   "reserve_first_reason": "Guardare non basta per prenotare: nel frattempo potrebbe sceglierlo qualcun altro.",
   "just_looking": "Guarda solo il negozio",
@@ -28,6 +46,7 @@
   "reserved_next_step_surprise": "Devi ancora trovare qualcosa e comprarlo.",
   "reserved_next_step_experience": "Devi ancora organizzarlo.",
   "reserved_announcement": "Hai prenotato: {option}. {next}",
+  "changed_since": "Da quando l’hai scelto, l’idea è stata modificata. Ora dice:",
   "same_browser": "Per cambiare idea più tardi, torna qui con questo stesso browser.",
   "confirm": "L’ho comprato",
   "confirm_experience": "L’ho organizzato",
@@ -38,11 +57,11 @@
   "arranged_announcement": "Segnato come organizzato.",
   "undo": "In realtà non l’ho comprato",
   "undo_experience": "In realtà non l’ho organizzato",
-  "release": "Rinuncia",
+  "release": "Ho cambiato idea",
   "release_question": "Vuoi lasciarlo a qualcun altro?",
   "release_yes": "Sì, rinuncio",
   "keep_it": "Lo tengo",
-  "released": "Hai rinunciato. Ora può sceglierlo qualcun altro.",
+  "released": "Non è più prenotato per te. Ora può sceglierlo qualcun altro.",
   "withdrawn": "Questa idea è stata ritirata. Chiedi a chi ha fatto la lista prima di comprare.",
   "withdrawn_experience": "Questa idea è stata ritirata. Chiedi a chi ha fatto la lista prima di organizzare.",
   "withdrawn_bought": "Questa idea è stata ritirata dopo il tuo acquisto. Chiedi a chi ha fatto la lista.",
@@ -66,6 +85,7 @@
   "try_again": "Riprova",
   "my_gifts": "I miei regali",
   "my_gifts_intro": "Quello che hai scelto in questo browser.",
+  "from_list": "Da “{list}”",
   "chose_earlier": "Hai già scelto un regalo? Puoi ancora gestirlo.",
   "loading_gifts": "Cerco i tuoi regali…",
   "failed_gifts_title": "Non siamo riusciti a caricare i tuoi regali",
@@ -78,6 +98,7 @@
   "loading_page": "Caricamento…",
   "home_title": "Idee regalo, senza doppioni",
   "home_body": "Condividi una lista con parenti e amici. Ogni regalo viene scelto una volta sola e la sorpresa resta tale, anche per te.",
+  "start_first_list": "Crea la tua prima lista",
   "how_title": "Come funziona",
   "how_ideas": "Scrivi le idee",
   "how_ideas_body": "Scrivile o incolla i link di qualsiasi negozio.",
@@ -92,7 +113,7 @@
   "list_title_hint": "Per esempio “Il compleanno di Leo”.",
   "title_missing": "Dai un nome alla lista.",
   "first_ideas": "Prime idee (facoltativo)",
-  "first_ideas_hint": "Una per riga. I dettagli puoi aggiungerli dopo.",
+  "first_ideas_hint": "Una per riga. Vanno bene anche i link dei negozi.",
   "ideas_too_long": "Al massimo 30 righe, con non più di 120 caratteri ciascuna.",
   "draft_kept": "Solo su questo dispositivo, per 24 ore al massimo.",
   "draft_not_kept": "Questo browser non può conservare la bozza. Salvala prima di uscire.",
@@ -107,7 +128,6 @@
   "sign_out": "Esci",
   "back_to_start": "Torna alla pagina iniziale",
   "my_lists": "Le mie liste",
-  "no_lists": "Non hai ancora salvato una lista.",
   "no_open_lists": "Non hai liste aperte in cui copiarla.",
   "find_list": "Cerca una lista",
   "no_list_matches": "Nessuna lista corrisponde.",
@@ -151,8 +171,25 @@
   "quick_add_hint": "Scrivi un nome o incolla i link di un negozio.",
   "add_with_details": "Aggiungi con i dettagli",
   "idea_added": "«{title}» è nella lista.",
+  "ideas_added": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} idea è nella lista.",
+        "countPlural=other": "{count} idee sono nella lista."
+      }
+    }
+  ],
   "idea_added_private": "I tuoi link non la mostrano ancora.",
   "idea_added_details": "Aggiungi prezzo o negozio",
+  "show_in": "Mostra in «{link}»",
+  "not_in_links": "La vedi solo tu",
   "find_idea": "Cerca un’idea",
   "sort_and_filter": "Ordina e filtra",
   "sort_by": "Ordina per",
@@ -164,12 +201,13 @@
   "any_tag": "Tutte le etichette",
   "highest_price": "Prezzo massimo in {currency}",
   "highest_price_hint": "Esclude le idee senza prezzo.",
-  "any_price": "Qualsiasi prezzo",
   "up_to": "Fino a {amount}",
   "up_to_label": "Fino a",
-  "only_free": "Solo ciò che è ancora libero",
+  "only_free": "Disponibili",
   "showing": "Idee mostrate: {count} di {total}.",
   "nothing_matches": "Nessuna idea corrisponde.",
+  "hidden_by_filters": "C’è, ma i filtri lo nascondono.",
+  "show_hidden": "Mostra",
   "show_all": "Mostra tutto",
   "change_order": "Cambia l’ordine",
   "order_intro": "I link mostrano le idee in quest’ordine. Trascina un’idea oppure usa le sue frecce.",
@@ -177,44 +215,7 @@
   "move_down": "Sposta in giù: {title}",
   "moved": "{title}: ora in posizione {position} di {total}.",
   "done": "Fatto",
-  "paste_links": "Incolla link",
-  "paste_title": "Incolla link di negozi",
-  "paste_intro": "Un solo link, un lungo elenco o un intero messaggio che contiene link. Li controlli uno per uno prima di aggiungerli.",
-  "paste_field": "Link o testo",
-  "paste_hint": "Le parole davanti a un link diventano il suo nome. Puoi incollare {count} link alla volta.",
-  "paste_missing": "Incolla almeno un link.",
   "paste_too_long": "È troppo testo in una volta sola. Incollalo un po’ alla volta.",
-  "links_found": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} link trovato.",
-        "countPlural=other": "{count} link trovati."
-      }
-    }
-  ],
-  "links_surplus": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "L’ultimo viene dopo gli altri.",
-        "countPlural=other": "Gli ultimi {count} vengono dopo gli altri."
-      }
-    }
-  ],
-  "check_links": "Controllali",
   "review_title": "Controlla ciò che hai incollato",
   "review_intro": "Le nuove idee restano private finché non le selezioni per un link.",
   "review_progress": "Decisi {decided} di {total}",
@@ -348,10 +349,18 @@
   "copy_review_title": "Controlla la copia",
   "copy_review_intro": "Gli invitati possono leggerla quando selezioni l’idea per un link. Fino ad allora la vedi solo tu in “{list}”.",
   "edit_idea_title": "Modifica l’idea",
+  "remove_this": "Rimuovi questa idea",
+  "preview_idea": "Cosa vede chi ha un link",
+  "shown_in_title": "Dove si vede",
+  "shown_none": "Non si vede",
+  "shown_part": "Si vede solo in parte",
+  "shown_all": "Si vede",
+  "show": "Mostra",
+  "show_whole": "Mostra tutto",
+  "hide": "Nascondi",
+  "edit_keeps_choice": "Chi ha un link vede le tue modifiche. Se qualcuno ha già scelto questa idea, saprà che è cambiata. Le nuove opzioni e i nuovi link ai negozi restano privati finché non li mostri.",
   "edit": "Modifica",
   "edit_idea": "Modifica {title}",
-  "remove": "Togli",
-  "remove_idea": "Togli {title}",
   "remove_question": "Togliere questa idea?",
   "remove_consequence": "Sparisce da tutti i link. Chi l’ha già scelta vedrà che è stata ritirata.",
   "remove_yes": "Sì, toglila",
@@ -407,7 +416,6 @@
   "website_link": "Sito {number}",
   "website_link_hint": "Copialo dalla barra degli indirizzi del browser.",
   "remove_website": "Togli il sito {number}",
-  "new_stay_private": "Chiunque abbia un link vede le tue modifiche. Le nuove opzioni e i nuovi link di negozi restano privati finché non li selezioni per quel link.",
   "amount_unclear": "Scrivilo così: 12,50.",
   "most_wanted": "Il più desiderato",
   "most_wanted_hint": "Lo vede chiunque può vedere questa idea.",
@@ -422,6 +430,8 @@
   "note": "Nota per gli invitati (facoltativo)",
   "note_hint": "Può leggerla chiunque veda questa idea.",
   "save": "Salva",
+  "saved": "Salvato",
+  "unsaved": "Queste sono le tue modifiche non salvate.",
   "save_anyway": "Salva comunque la mia versione",
   "cancel": "Annulla",
   "edit_conflict": "È stato modificato altrove dopo che l’hai aperto.",
@@ -434,24 +444,12 @@
   "links": "Link",
   "create_link": "Crea un link",
   "no_links": "Nessun altro può ancora vedere questa lista. Crea un link per condividerla.",
+  "ideas_shown": "mostra {count} su {total}",
+  "all_links": "Mostra tutti i {count} link",
   "for_givers": "Per chi fa i regali",
-  "idea_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} idea",
-        "countPlural=other": "{count} idee"
-      }
-    }
-  ],
   "change_link": "Modifica questo link",
   "link_label": "Nome del link",
+  "family_and_friends": "Famiglia e amici",
   "link_label_hint": "Per esempio “Genitori della classe”. Lo vedi solo tu.",
   "link_label_missing": "Dai un nome al link.",
   "theme": "Aspetto",
@@ -477,7 +475,7 @@
   "givers_hint": "Può prenotare le idee e vede a che cosa pensa già qualcuno.",
   "recipient_hint": "Mostra solo le idee, nient’altro. Non dice mai se qualcosa è stato scelto.",
   "selection_question": "Che cosa deve mostrare?",
-  "selection_hint": "Le idee, le opzioni e i link di negozi che aggiungi dopo restano privati finché non li selezioni qui.",
+  "selection_hint": "Quello che aggiungi dopo resta privato finché non mostri anche quello.",
   "selection_missing": "Seleziona almeno un’idea.",
   "selected_count": "{count} su {total} selezionate",
   "select_all": "Seleziona tutto",
@@ -487,12 +485,14 @@
   "preview_title": "Ecco che cosa vedranno",
   "preview_intro": "L’anteprima non mostra mai se qualcosa è già stato scelto.",
   "preview_outdated": "La lista è appena stata modificata altrove. Questa è la versione più recente: guardala di nuovo.",
+  "preview_empty": "Spunta un’idea per vederla qui.",
+  "not_created_yet": "Il link non esiste ancora.",
   "back_to_choices": "Indietro",
   "link_address": "Link",
   "link_ready": "Il tuo link è pronto. Ora puoi mandarlo.",
   "copy_link": "Copia il link",
   "share": "Condividi",
-  "share_title": "Una lista dei desideri per te",
+  "share_title": "Una lista di idee regalo",
   "share_failed": "Non ha funzionato. Copia il link, invece.",
   "qr_code": "Codice QR",
   "qr_hint": "Inquadralo con la fotocamera di un telefono per aprire il link.",

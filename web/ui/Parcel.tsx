@@ -15,16 +15,26 @@ export function Parcel({ className = "size-14" }: { className?: string }) {
   );
 }
 
+/** Small enough to count at a glance, where a pattern would only be noise. */
+export function Dot() {
+  return (
+    <span className="relative block aspect-square overflow-hidden rounded-xs bg-paper">
+      <span className="absolute inset-y-0 left-[30%] w-[20%] bg-ribbon" />
+      <span className="absolute inset-x-0 top-[34%] h-[20%] bg-ribbon" />
+    </span>
+  );
+}
+
 /** The top of a card about a gift that is yours. `isNew` wraps it before their eyes. */
 export function Wrapping({ isNew }: { isNew: boolean }) {
   return (
-    <div aria-hidden className={`relative h-18 overflow-hidden ${isNew ? "motion-safe:animate-unroll" : ""}`}>
+    <div aria-hidden className={`relative h-15 shrink-0 overflow-hidden ${isNew ? "motion-safe:animate-unroll" : ""}`}>
       <Paper scale={0.6} />
       <div
         className={`absolute inset-x-0 top-1/2 h-5 -translate-y-1/2 border-y-2 border-ribbon-fold bg-ribbon ${isNew ? "motion-safe:animate-pull" : ""}`}
       />
       <Bow
-        className={`absolute top-1/2 left-5 w-22 -translate-y-1/2 ${isNew ? "motion-safe:animate-tie" : ""}`}
+        className={`absolute top-1/2 left-4 w-20 -translate-y-1/2 ${isNew ? "motion-safe:animate-tie" : ""}`}
       />
     </div>
   );

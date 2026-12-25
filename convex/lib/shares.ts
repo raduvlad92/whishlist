@@ -100,6 +100,23 @@ const isSame = (a: Selected, b: Selected) =>
 const haveSameItems = (a: string[], b: string[]) =>
   a.length === b.length && a.every((item) => b.includes(item));
 
+/** Makes a link show exactly this much of one wish, and nothing of it if no option is selected. */
+export async function selectWish(
+  ctx: MutationCtx,
+  shareId: Id<"shares">,
+  { wishId, ...selected }: SelectedWish,
+): Promise<void> {
+  const old = await ctx.db
+    .query("shareSelections")
+    .withIndex("by_share_and_wish", (q) => q.eq("shareId", shareId).eq("wishId", wishId))
+    .unique();
+  if (old ? isSame(old, selected) : selected.optionIds.length === 0) return;
+  if (old && selected.optionIds.length > 0) return setSelected(ctx, old, selected);
+  if (old) await ctx.db.delete("shareSelections", old._id);
+  else await ctx.db.insert("shareSelections", { shareId, wishId, ...selected, view: newOpaqueValue() });
+  await changeMarker(ctx, shareId);
+}
+
 /** Changes what a link shows for one wish. It invalidates what guests have loaded. */
 export async function setSelected(
   ctx: MutationCtx,

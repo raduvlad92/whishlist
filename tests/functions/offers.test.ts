@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { api } from "../../convex/_generated/api.js";
+import { api, internal } from "../../convex/_generated/api.js";
 import type { ListView } from "../../shared/contracts.ts";
 import { LIMITS } from "../../shared/wishes.ts";
 import { type OwnWish, plainLink, refused, withOwners } from "./owners.ts";
@@ -113,12 +113,39 @@ test("unsafe, repeated and too many shop links are refused", async () => {
   await editShops("Mars", () => numbered(LIMITS.offersPerOption));
 });
 
-test("a receipt never carries shop links, so they end with the list", async () => {
-  const { links, openAs, reserve, mine } = await withOffers();
+/** What is left of a gift once its guest can't open the list any more. */
+const bare = { optionLabel: "Moon", offers: [], listTitle: null };
+
+test("a gift remembers the shops of its link, and only those", async () => {
+  const { links, openAs, reserve, mine, optionOf, approve, editShops } = await withOffers();
+  const moon = await optionOf("Moon");
+  await approve([moon.id], [moon.offers[0]!.id]);
   const parent = await openAs(links.class);
-  const { id } = (await parent.see()).wishes[0]!.options[0]!;
   await reserve(links.class, parent.session, "Moon");
-  const gifts = await mine(parent.session);
-  expect(gifts).toMatchObject([{ optionLabel: "Moon", optionId: id }]);
-  expect(JSON.stringify(gifts)).not.toContain("example.");
+  // The organiser takes the shop away again, but the guest already agreed to this.
+  await editShops("Moon", () => []);
+  const [gift] = await mine(parent.session);
+  expect(gift).toMatchObject({ optionId: moon.id, listTitle: "Leo's birthday" });
+  expect(gift!.offers.map(({ url }) => url)).toEqual([MOON[0]]);
 });
+
+test.each(["revoked", "replaced", "expired", "closed"])(
+  "shops and the name of the list end with a link that is %s",
+  async (how) => {
+    const { t, links, openAs, reserve, mine, owner, listId, closeList } = await withOffers();
+    const [share] = await owner.query(api.owner.shares.forList, { listId });
+    const shareId = share!.id;
+    const parent = await openAs(links.class);
+    await reserve(links.class, parent.session, "Moon");
+    if (how === "revoked") await owner.mutation(api.owner.shares.revoke, { shareId });
+    if (how === "replaced") await owner.action(api.owner.shares.rotate, { shareId, version: 1 });
+    if (how === "closed") await closeList();
+    if (how === "expired") {
+      const { publicId } = links.class;
+      await t.mutation(internal.testing.setShare, { publicId, expiresAt: Date.now() });
+    }
+    const gifts = await mine(parent.session);
+    expect(gifts).toMatchObject([bare]);
+    expect(JSON.stringify(gifts)).not.toMatch(/example\.|birthday/);
+  },
+);

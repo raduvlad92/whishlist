@@ -90,10 +90,13 @@ export const reserve = internalMutation({
       price: option.price,
       kind: publicKind(wish.kind),
       terms: wish.terms,
+      offers: option.offers.filter(({ id }) => selection.offerIds.includes(id)),
+      listTitle: open.list.title,
     };
     const commitmentId = await ctx.db.insert("commitments", {
       wishId,
       optionId,
+      shareId: open.share._id,
       state: "reserved",
       revision: 1,
       snapshot,
@@ -113,7 +116,7 @@ export const reserve = internalMutation({
     const commitment = await ctx.db.get("commitments", commitmentId);
     return {
       outcome: "reserved",
-      receipt: toReceipt(commitment!, { readOnly: false, withdrawn: false }),
+      receipt: toReceipt(commitment!, { readOnly: false, withdrawn: false }, true),
       sessionExpiresAt: expiresAt,
     };
   },

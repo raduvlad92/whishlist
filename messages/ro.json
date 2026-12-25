@@ -3,9 +3,11 @@
   "loading": "Se deschide lista…",
   "covered": "Se ocupă deja cineva de asta.",
   "all_covered": "De tot ce e pe lista asta se ocupă deja cineva. Mulțumim!",
-  "still_free": "{free} din {total} încă libere",
+  "still_free": "{free} din {total} încă disponibile",
+  "show_more": "Arată tot",
   "your_gifts": "Cadourile tale",
   "choose_a_gift": "Alege un cadou",
+  "choose_hint": "Ceilalți văd doar că e luat, nu și de cine.",
   "already_covered": "Deja alese",
   "nothing_to_show": "Momentan nu e nicio idee aici.",
   "choose": "Îl dăruiesc eu",
@@ -16,9 +18,26 @@
   "choosing": "Se rezervă…",
   "view_shop": "Vezi magazinul · {shop}",
   "view_website": "Vezi site-ul · {website}",
+  "go_to": "Mergi la {place}",
   "new_tab": "(se deschide într-o filă nouă)",
   "price_source": "Prețurile au fost scrise de mână. Contează prețul din magazin.",
   "price_from": "de la {amount}",
+  "options_above": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Încă o opțiune costă mai mult.",
+        "countPlural=few": "Alte {count} opțiuni costă mai mult.",
+        "countPlural=other": "Alte {count} de opțiuni costă mai mult."
+      }
+    }
+  ],
   "reserve_first": "Rezervi mai întâi „{option}”?",
   "reserve_first_reason": "Dacă doar te uiți, nu se rezervă nimic și între timp îl poate alege altcineva.",
   "just_looking": "Doar mă uit la magazin",
@@ -28,6 +47,7 @@
   "reserved_next_step_surprise": "Mai trebuie să găsești ceva și să cumperi.",
   "reserved_next_step_experience": "Mai trebuie să organizezi totul.",
   "reserved_announcement": "Ai rezervat: {option}. {next}",
+  "changed_since": "De când ai ales, ideea a fost modificată. Acum scrie:",
   "same_browser": "Ca să schimbi ceva mai târziu, revino în același browser.",
   "confirm": "L-am cumpărat",
   "confirm_experience": "Am organizat",
@@ -38,11 +58,11 @@
   "arranged_announcement": "Marcat ca fiind organizat.",
   "undo": "De fapt, nu l-am cumpărat",
   "undo_experience": "De fapt, nu am organizat",
-  "release": "Renunț",
+  "release": "M-am răzgândit",
   "release_question": "Lași pe altcineva să aleagă asta?",
   "release_yes": "Da, renunț",
   "keep_it": "Îl păstrez",
-  "released": "Ai renunțat. Acum îl poate alege altcineva.",
+  "released": "Nu mai e rezervat pentru tine. Acum îl poate alege altcineva.",
   "withdrawn": "Ideea a fost retrasă. Întreabă pe cine a făcut lista înainte să cumperi.",
   "withdrawn_experience": "Ideea a fost retrasă. Întreabă pe cine a făcut lista înainte să organizezi ceva.",
   "withdrawn_bought": "Ideea a fost retrasă după ce ai cumpărat cadoul. Întreabă pe cine a făcut lista.",
@@ -66,6 +86,7 @@
   "try_again": "Încearcă din nou",
   "my_gifts": "Cadourile mele",
   "my_gifts_intro": "Ce ai ales în acest browser.",
+  "from_list": "Din „{list}”",
   "chose_earlier": "Ai ales deja un cadou? Îl poți gestiona în continuare.",
   "loading_gifts": "Se caută cadourile tale…",
   "failed_gifts_title": "Cadourile tale nu s-au putut încărca",
@@ -78,6 +99,7 @@
   "loading_page": "Se încarcă…",
   "home_title": "Idei de cadouri, fără dubluri",
   "home_body": "Trimite o listă familiei și prietenilor. Fiecare cadou e ales o singură dată, iar surpriza rămâne surpriză, chiar și pentru tine.",
+  "start_first_list": "Creează prima ta listă",
   "how_title": "Cum funcționează",
   "how_ideas": "Notează ideile",
   "how_ideas_body": "Scrie-le sau lipește linkuri din orice magazin.",
@@ -92,7 +114,7 @@
   "list_title_hint": "De exemplu „Ziua lui Leo”.",
   "title_missing": "Dă-i listei un nume.",
   "first_ideas": "Primele idei (opțional)",
-  "first_ideas_hint": "Câte una pe rând. Detaliile le poți adăuga mai târziu.",
+  "first_ideas_hint": "Câte una pe rând. Merg și linkuri de la magazine.",
   "ideas_too_long": "Cel mult 30 de rânduri, cu cel mult 120 de caractere fiecare.",
   "draft_kept": "Doar pe acest dispozitiv, cel mult 24 de ore.",
   "draft_not_kept": "Acest browser nu poate păstra ciorna. Salveaz-o înainte să pleci.",
@@ -107,7 +129,6 @@
   "sign_out": "Deconectare",
   "back_to_start": "Înapoi la pagina de start",
   "my_lists": "Listele mele",
-  "no_lists": "Nu ai salvat încă nicio listă.",
   "no_open_lists": "Nu ai nicio listă deschisă în care să o copiezi.",
   "find_list": "Caută o listă",
   "no_list_matches": "Nicio listă nu se potrivește.",
@@ -151,8 +172,26 @@
   "quick_add_hint": "Scrie un nume sau lipește linkuri dintr-un magazin.",
   "add_with_details": "Adaugă cu detalii",
   "idea_added": "„{title}” e pe listă.",
+  "ideas_added": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} idee este pe listă.",
+        "countPlural=few": "{count} idei sunt pe listă.",
+        "countPlural=other": "{count} de idei sunt pe listă."
+      }
+    }
+  ],
   "idea_added_private": "Linkurile tale nu o arată încă.",
   "idea_added_details": "Adaugă preț sau magazin",
+  "show_in": "Arată în „{link}”",
+  "not_in_links": "O vezi doar tu",
   "find_idea": "Caută o idee",
   "sort_and_filter": "Sortează și filtrează",
   "sort_by": "Sortează după",
@@ -164,12 +203,13 @@
   "any_tag": "Orice etichetă",
   "highest_price": "Prețul maxim în {currency}",
   "highest_price_hint": "Ascunde ideile fără preț.",
-  "any_price": "Orice preț",
   "up_to": "Până la {amount}",
   "up_to_label": "Până la",
-  "only_free": "Doar ce e încă liber",
+  "only_free": "Disponibile",
   "showing": "Idei afișate: {count} din {total}.",
   "nothing_matches": "Nicio idee nu se potrivește.",
+  "hidden_by_filters": "Există, dar filtrele îl ascund.",
+  "show_hidden": "Arată",
   "show_all": "Arată tot",
   "change_order": "Schimbă ordinea",
   "order_intro": "Linkurile arată ideile în această ordine. Trage o idee la locul ei sau folosește săgețile.",
@@ -177,46 +217,7 @@
   "move_down": "Mută mai jos: {title}",
   "moved": "{title}: acum pe locul {position} din {total}.",
   "done": "Gata",
-  "paste_links": "Lipește linkuri",
-  "paste_title": "Lipește linkuri din magazine",
-  "paste_intro": "Un singur link, o listă lungă sau un mesaj întreg cu linkuri în el. Le verifici pe fiecare înainte să fie adăugate.",
-  "paste_field": "Linkuri sau text",
-  "paste_hint": "Cuvintele din fața unui link devin numele lui. Numărul maxim de linkuri odată: {count}.",
-  "paste_missing": "Lipește cel puțin un link.",
   "paste_too_long": "E prea mult text deodată. Lipește-l pe bucăți.",
-  "links_found": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} link găsit.",
-        "countPlural=few": "{count} linkuri găsite.",
-        "countPlural=other": "{count} de linkuri găsite."
-      }
-    }
-  ],
-  "links_surplus": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Ultimul vine după celelalte.",
-        "countPlural=few": "Ultimele {count} vin după celelalte.",
-        "countPlural=other": "Ultimele {count} de linkuri vin după celelalte."
-      }
-    }
-  ],
-  "check_links": "Verifică-le",
   "review_title": "Verifică ce ai lipit",
   "review_intro": "Ideile noi rămân private până le selectezi pentru un link.",
   "review_progress": "Ai decis pentru {decided} din {total}",
@@ -353,10 +354,18 @@
   "copy_review_title": "Verifică copia",
   "copy_review_intro": "Invitații o pot citi după ce selectezi ideea pentru un link. Până atunci o vezi doar tu pe „{list}”.",
   "edit_idea_title": "Editează ideea",
+  "remove_this": "Șterge această idee",
+  "preview_idea": "Ce vede cine are un link",
+  "shown_in_title": "Unde se vede",
+  "shown_none": "Nu se vede",
+  "shown_part": "Se vede doar o parte",
+  "shown_all": "Se vede",
+  "show": "Arată",
+  "show_whole": "Arată tot",
+  "hide": "Ascunde",
+  "edit_keeps_choice": "Cine are un link îți vede modificările. Dacă cineva a ales deja această idee, află că s-a schimbat. Variantele și linkurile noi rămân private până când le arăți.",
   "edit": "Editează",
   "edit_idea": "Editează {title}",
-  "remove": "Scoate",
-  "remove_idea": "Scoate {title}",
   "remove_question": "Scoți ideea?",
   "remove_consequence": "Dispare din toate linkurile. Cine a ales-o deja va vedea că a fost retrasă.",
   "remove_yes": "Da, scoate-o",
@@ -412,7 +421,6 @@
   "website_link": "Site-ul {number}",
   "website_link_hint": "Copiază-l din bara de adrese a browserului.",
   "remove_website": "Scoate site-ul {number}",
-  "new_stay_private": "Oricine are un link vede ce schimbi. Variantele și linkurile noi de magazine rămân private până le selectezi pentru linkul respectiv.",
   "amount_unclear": "Scrie suma așa: 12,50.",
   "most_wanted": "Cel mai dorit",
   "most_wanted_hint": "Vede asta oricine poate vedea ideea.",
@@ -427,6 +435,8 @@
   "note": "Notiță pentru invitați (opțional)",
   "note_hint": "O poate citi oricine vede ideea.",
   "save": "Salvează",
+  "saved": "Salvat",
+  "unsaved": "Acestea sunt modificările tale nesalvate.",
   "save_anyway": "Salvează totuși varianta mea",
   "cancel": "Anulează",
   "edit_conflict": "S-a schimbat ceva în altă parte după ce ai deschis pagina.",
@@ -439,25 +449,12 @@
   "links": "Linkuri",
   "create_link": "Creează un link",
   "no_links": "Încă nu poate vedea nimeni altcineva lista. Creează un link ca să o distribui.",
+  "ideas_shown": "arată {count} din {total}",
+  "all_links": "Arată toate cele {count} linkuri",
   "for_givers": "Pentru cei care fac cadouri",
-  "idea_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} idee",
-        "countPlural=few": "{count} idei",
-        "countPlural=other": "{count} de idei"
-      }
-    }
-  ],
   "change_link": "Schimbă linkul",
   "link_label": "Numele linkului",
+  "family_and_friends": "Familie și prieteni",
   "link_label_hint": "De exemplu „Părinții din clasă”. Îl vezi doar tu.",
   "link_label_missing": "Dă-i linkului un nume.",
   "theme": "Aspect",
@@ -483,7 +480,7 @@
   "givers_hint": "Pot rezerva idei și văd de ce se ocupă deja cineva.",
   "recipient_hint": "Arată ideile și nimic altceva. Nu spune niciodată dacă s-a ales ceva.",
   "selection_question": "Ce să arate?",
-  "selection_hint": "Ideile, variantele și linkurile de magazine adăugate mai târziu rămân private până le selectezi aici.",
+  "selection_hint": "Ce adaugi mai târziu rămâne privat până când arăți și acel lucru.",
   "selection_missing": "Selectează cel puțin o idee.",
   "selected_count": "{count} din {total} selectate",
   "select_all": "Selectează tot",
@@ -493,12 +490,14 @@
   "preview_title": "Asta vor vedea ceilalți",
   "preview_intro": "Previzualizarea nu arată niciodată dacă s-a ales deja ceva.",
   "preview_outdated": "Lista tocmai a fost schimbată în altă parte. Aceasta e ultima versiune, așa că mai uită-te o dată.",
+  "preview_empty": "Bifează o idee ca să o vezi aici.",
+  "not_created_yet": "Linkul nu există încă.",
   "back_to_choices": "Înapoi",
   "link_address": "Link",
   "link_ready": "Linkul tău e gata. Acum îl poți trimite.",
   "copy_link": "Copiază linkul",
   "share": "Distribuie",
-  "share_title": "O listă de dorințe pentru tine",
+  "share_title": "O listă cu idei de cadouri",
   "share_failed": "Nu a mers. Copiază linkul în schimb.",
   "qr_code": "Cod QR",
   "qr_hint": "Îndreaptă spre el camera unui telefon ca să deschizi linkul.",

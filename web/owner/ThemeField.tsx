@@ -17,19 +17,19 @@ export function ThemeField(props: { value: Theme; onChange: (theme: Theme) => vo
       <div className="mt-1.5 grid grid-cols-3 gap-3">
         {THEMES.map((theme) => (
           <Themed key={theme} theme={theme}>
-          <label className="block cursor-pointer overflow-hidden rounded-md bg-surface text-ink shadow-sheet hover:ring-2 hover:ring-accent has-checked:ring-4 has-checked:ring-accent">
-            <Present className="h-28" />
-            <span className="flex items-center gap-2 p-3 font-bold wrap-anywhere">
-              <input
-                type="radio"
-                name="theme"
-                checked={props.value === theme}
-                onChange={() => props.onChange(theme)}
-                className="size-5 shrink-0 accent-accent"
-              />
-              {names[theme]()}
-            </span>
-          </label>
+            <label className="block cursor-pointer overflow-hidden rounded-md bg-surface text-ink shadow-sheet hover:ring-2 hover:ring-accent has-checked:ring-4 has-checked:ring-accent">
+              <Present className="h-28" />
+              <span className="flex items-center gap-2 p-3 font-bold wrap-anywhere">
+                <input
+                  type="radio"
+                  name="theme"
+                  checked={props.value === theme}
+                  onChange={() => props.onChange(theme)}
+                  className="size-5 shrink-0 accent-accent"
+                />
+                {names[theme]()}
+              </span>
+            </label>
           </Themed>
         ))}
       </div>

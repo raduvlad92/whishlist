@@ -5,11 +5,13 @@ const looks = {
   primary:
     "min-h-12 bg-accent px-5 text-on-accent shadow-[0_3px_0_var(--color-accent-strong)] hover:bg-accent-strong active:translate-y-0.75 active:shadow-none",
   secondary: "min-h-12 border-2 border-accent bg-surface px-4.5 text-accent hover:bg-tint",
-  /** For one of several equal choices, where a row of strong buttons would shout. */
-  soft: "min-h-11 bg-tint px-4 text-accent hover:bg-accent hover:text-on-accent",
+  /** For one of several equal choices, where a column of strong buttons would shout. */
+  choice:
+    "min-h-11 border-2 border-accent bg-surface px-3.5 text-accent hover:bg-accent hover:text-on-accent",
   /** For actions beside more important ones. */
-  quiet:
-    "min-h-11 px-2 text-accent underline decoration-accent/40 decoration-2 underline-offset-4 hover:decoration-accent",
+  quiet: "min-h-11 px-2 text-accent decoration-2 underline-offset-4 hover:underline",
+  /** For ways out, and for whatever ends or removes something. */
+  plain: "min-h-11 px-2 text-muted decoration-2 underline-offset-4 hover:text-ink hover:underline",
 };
 
 type Look = keyof typeof looks;

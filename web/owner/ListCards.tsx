@@ -1,13 +1,17 @@
 import { Link } from "react-router";
 import { hasPassed, isOpen } from "../../shared/lists.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
+import { regionalLocale } from "../ui/language.ts";
 import { Present } from "../ui/Parcel.tsx";
 import { Themed } from "../ui/Themed.tsx";
 import { formatDate, formatDay, timeUntil, today } from "./dates.ts";
 import type { OwnListSummary } from "./Lists.tsx";
 
-type Props = { lists: OwnListSummary[]; /** Depends on what stands above the cards. */ level?: 2 | 3 };
+type Props = {
+  lists: OwnListSummary[];
+  /** Depends on what stands above the cards. */
+  level?: 2 | 3;
+};
 
 export function ListCards({ lists, level = 2 }: Props) {
   const Title = `h${level}` as const;
@@ -27,12 +31,9 @@ export function ListCards({ lists, level = 2 }: Props) {
                   {list.title}
                 </Link>
               </Title>
-              <p className="mt-1 text-muted">
-                {m.for_person({ name: list.profileName })}
-                {list.occasionDate && ` · ${formatDate(list.occasionDate, getLocale())}`}
-              </p>
+              <p className="mt-1 text-muted">{m.for_person({ name: list.profileName })}</p>
               <When list={list} />
-              <p className="mt-2 text-muted">{stateOf(list)}</p>
+              <p className="mt-1 text-muted">{stateOf(list)}</p>
             </div>
           </Themed>
         </li>
@@ -41,18 +42,27 @@ export function ListCards({ lists, level = 2 }: Props) {
   );
 }
 
-/** How close the day is, because that decides what to do next. */
+/** The day and how close it is, because that decides what to do next. */
 export function When({ list }: { list: Pick<OwnListSummary, "occasionDate" | "state"> }) {
-  if (!isOpen(list) || !list.occasionDate) return null;
+  if (!list.occasionDate) return null;
+  const locale = regionalLocale();
   const isOver = hasPassed(list, today());
   return (
-    <p className="mt-2 w-fit rounded-sm bg-tint px-2 py-0.5 font-bold text-accent">
-      {isOver ? m.day_passed() : timeUntil(list.occasionDate, getLocale())}
+    <p className="text-muted">
+      {formatDate(list.occasionDate, locale)}
+      {isOpen(list) && (
+        <>
+          {" · "}
+          <span className="font-bold text-accent">
+            {isOver ? m.day_passed() : timeUntil(list.occasionDate, locale)}
+          </span>
+        </>
+      )}
     </p>
   );
 }
 
 function stateOf({ closedAt, hasLinks }: OwnListSummary): string {
-  if (closedAt !== null) return m.closed_on({ date: formatDay(closedAt, getLocale()) });
+  if (closedAt !== null) return m.closed_on({ date: formatDay(closedAt, regionalLocale()) });
   return hasLinks ? m.shared() : m.not_shared();
 }

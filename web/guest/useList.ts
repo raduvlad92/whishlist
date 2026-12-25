@@ -19,7 +19,7 @@ export function useList(publicId: string) {
 
   const show = useCallback((list: ListView) => {
     marker.current = list.marker;
-    rememberList(publicId);
+    rememberList({ publicId, theme: list.theme });
     suggestLanguage(list.language);
     setState({ status: "ready", list });
     setStale(false);

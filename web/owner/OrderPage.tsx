@@ -79,7 +79,11 @@ function Order({ list }: { list: OwnList }) {
   };
 
   return (
-    <Screen title={m.change_order()} intro={m.order_intro()} back={{ to: `/lists/${list.id}`, label: list.title }}>
+    <Screen
+      title={m.change_order()}
+      intro={m.order_intro()}
+      back={{ to: `/lists/${list.id}`, label: list.title }}
+    >
       <p role="status" className="sr-only">
         {status}
       </p>

@@ -7,13 +7,15 @@ import { firstWishes, pastedText } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { inputStyle } from "../ui/Field.tsx";
-import type { OwnList } from "./ListPage.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import { hasEnded, type OwnLink, shownPart, useShowing } from "./Links.tsx";
+import type { OwnList, OwnWish } from "./ListPage.tsx";
 import { explain } from "./refusals.ts";
 import { Notice } from "./Screen.tsx";
 
 type Props = {
   list: OwnList;
-  isShared: boolean;
+  links: OwnLink[];
   /** An active filter could hide exactly what was just added. */
   onAdded: () => void;
 };
@@ -38,7 +40,7 @@ const justNamed = (title: string) => ({
  * One field for whatever the organiser has: a name, several of them, or links to shops. It stays
  * ready for the next one, because ideas rarely come alone.
  */
-export function QuickAdd({ list, isShared, onAdded }: Props) {
+export function QuickAdd({ list, links, onAdded }: Props) {
   const navigate = useNavigate();
   const add = useMutation(api.owner.wishes.add);
   const start = useMutation(api.owner.imports.start);
@@ -47,7 +49,7 @@ export function QuickAdd({ list, isShared, onAdded }: Props) {
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [added, setAdded] = useState<{ id: string; title: string } | null>(null);
+  const [added, setAdded] = useState<string[]>([]);
 
   async function save() {
     const titles = linesOf(text);
@@ -65,8 +67,10 @@ export function QuickAdd({ list, isShared, onAdded }: Props) {
         const batchId = await start({ listId: list.id, draftKey: crypto.randomUUID(), text });
         return void navigate(`paste/${batchId}`);
       }
+      const ids: string[] = [];
       for (const [index, title] of titles.entries()) {
-        setAdded({ id: await add({ listId: list.id, wish: justNamed(title) }), title });
+        ids.push(await add({ listId: list.id, wish: justNamed(title) }));
+        setAdded([...ids]);
         // Whatever is left if the next one fails.
         setText(titles.slice(index + 1).join("\n"));
       }
@@ -79,55 +83,97 @@ export function QuickAdd({ list, isShared, onAdded }: Props) {
   }
 
   return (
-    <form
-      noValidate
-      className="mt-3 rounded-md bg-tint p-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <label htmlFor={id} className="font-bold">
-        {m.quick_add()}
-      </label>
-      <p id={`${id}-hint`} className="text-muted">
-        {m.quick_add_hint()}
+    <div className="mt-3 rounded-md bg-tint p-4">
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <label htmlFor={id} className="font-bold">
+          {m.quick_add()}
+        </label>
+        <p id={`${id}-hint`} className="text-muted">
+          {m.quick_add_hint()}
+        </p>
+        <div className="mt-2 flex items-start gap-3">
+          <textarea
+            ref={field}
+            id={id}
+            aria-describedby={`${id}-hint`}
+            rows={Math.min(6, text.split("\n").length)}
+            value={text}
+            autoComplete="off"
+            className={`${inputStyle} min-w-0 flex-1 resize-none`}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event: KeyboardEvent) => {
+              // Shift and Enter starts another line. Some languages use Enter to finish a character.
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (!event.repeat) void save();
+            }}
+          />
+          <Button type="submit" disabled={saving}>
+            {m.add()}
+          </Button>
+        </div>
+      </form>
+      <Added wishes={list.wishes.filter((wish) => added.includes(wish.id))} links={links} />
+      {problem && <Notice>{problem}</Notice>}
+    </div>
+  );
+}
+
+/** What was just added, and the two things people most often want to do with it next. */
+function Added({ wishes, links }: { wishes: OwnWish[]; links: OwnLink[] }) {
+  const { busy, problem, change } = useShowing();
+  const working = links.filter((link) => !hasEnded(link));
+  const [first] = wishes;
+  const last = wishes.at(-1);
+  const isShownBy = (link: OwnLink) => wishes.every((wish) => shownPart(link, wish) === "all");
+  const isHidden = working.length > 0 && !working.some(isShownBy);
+  return (
+    <>
+      {/* Always there, because screen readers only notice changes to a region they already know. */}
+      <p role="status" className="wrap-anywhere">
+        {last && (
+          <span className="mt-3 block">
+            <span className="font-bold">
+              {wishes.length > 1
+                ? m.ideas_added({ count: wishes.length })
+                : m.idea_added({ title: last.title })}
+            </span>
+            {isHidden && ` ${m.idea_added_private()}`}
+          </span>
+        )}
       </p>
-      <div className="mt-2 flex items-start gap-3">
-        <textarea
-          ref={field}
-          id={id}
-          aria-describedby={`${id}-hint`}
-          rows={Math.min(6, text.split("\n").length)}
-          value={text}
-          autoComplete="off"
-          className={`${inputStyle} min-w-0 flex-1 resize-none`}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event: KeyboardEvent) => {
-            // Shift and Enter starts another line. Some languages use Enter to finish a character.
-            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            if (!event.repeat) void save();
-          }}
-        />
-        <Button type="submit" disabled={saving}>
-          {m.add()}
-        </Button>
-      </div>
-      <div role="status">
-        {added && (
-          <div className="mt-2 flex flex-wrap items-center gap-x-2">
-            <p className="wrap-anywhere">
-              <span className="font-bold">{m.idea_added({ title: added.title })}</span>
-              {isShared && ` ${m.idea_added_private()}`}
-            </p>
-            <Link to={`wishes/${added.id}`} className={buttonStyle("quiet", "-ml-2")}>
+      {first && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {working.map((link) => {
+            const isShown = isShownBy(link);
+            return (
+              <Button
+                key={link.id}
+                look="choice"
+                className="aria-pressed:bg-accent aria-pressed:text-on-accent"
+                aria-pressed={isShown}
+                disabled={busy}
+                onClick={() => void change(link, wishes, !isShown)}
+              >
+                {isShown && <Icon name="check" className="size-4" />}
+                {m.show_in({ link: link.label })}
+              </Button>
+            );
+          })}
+          {wishes.length === 1 && (
+            <Link to={`wishes/${first.id}`} className={buttonStyle("quiet")}>
               {m.idea_added_details()}
             </Link>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
       {problem && <Notice>{problem}</Notice>}
-    </form>
+    </>
   );
 }

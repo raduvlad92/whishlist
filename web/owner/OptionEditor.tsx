@@ -61,7 +61,7 @@ export function OptionEditor({ fields, errors, onChange }: Props) {
             {editor(row, name)}
             {rows.length > 2 && (
               <Button
-                look="quiet"
+                look="plain"
                 className="mt-2 -ml-2"
                 onClick={() => list.remove(row.key)}
               >
@@ -210,7 +210,7 @@ function OfferFields(props: OfferFieldsProps) {
           onChange={(amount) => onChange({ amount })}
         />
       </div>
-      <Button look="quiet" className="-ml-2" onClick={onRemove}>
+      <Button look="plain" className="-ml-2" onClick={onRemove}>
         {isWebsite ? m.remove_website({ number }) : m.remove_shop({ number })}
       </Button>
     </div>

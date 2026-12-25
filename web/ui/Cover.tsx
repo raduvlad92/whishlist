@@ -1,5 +1,7 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useState } from "react";
+import { m } from "../paraglide/messages.js";
 import { Bow } from "./Bow.tsx";
+import { Button } from "./Button.tsx";
 import { Paper } from "./Paper.tsx";
 import { titleSize } from "./words.ts";
 
@@ -9,6 +11,7 @@ type Props = {
   greeting?: string | null;
   level?: 1 | 2;
   headingRef?: Ref<HTMLHeadingElement>;
+  /** Can move the knot: `--x` and `--y` say where the ribbons cross. */
   className?: string;
   children?: ReactNode;
 };
@@ -17,36 +20,53 @@ type Props = {
 export function Cover({ title, greeting, level = 1, headingRef, className = "", children }: Props) {
   const Heading = `h${level}` as const;
   return (
-    <div className={`relative isolate overflow-hidden [--x:4.25rem] [--y:4.75rem] ${className}`}>
+    <div className={`cover relative isolate overflow-hidden ${className}`}>
       <div aria-hidden className="absolute inset-0 -z-10">
         <Paper />
-        <div className="absolute inset-y-0 left-(--x) w-8 -translate-x-1/2 border-x-3 border-ribbon-fold bg-ribbon" />
-        <div className="absolute inset-x-0 top-(--y) h-8 -translate-y-1/2 border-y-3 border-ribbon-fold bg-ribbon" />
-        <Bow className="absolute top-(--y) left-(--x) w-34 -translate-x-1/2 -translate-y-1/2" />
+        <div className="absolute inset-y-0 left-(--x) w-7 -translate-x-1/2 border-x-3 border-ribbon-fold bg-ribbon" />
+        <div className="absolute inset-x-0 top-(--y) h-7 -translate-y-1/2 border-y-3 border-ribbon-fold bg-ribbon" />
+        <Bow className="absolute top-(--y) left-(--x) w-28 -translate-x-1/2 -translate-y-1/2" />
       </div>
-      <div className="relative max-w-md pt-[calc(var(--y)+2.75rem)] pr-6 pb-6 pl-[calc(var(--x)-2.75rem)]">
-        <div className="gift-tag bg-surface px-6 pt-12 pb-5">
+      <div className="relative pt-[calc(var(--y)+1.75rem)] pr-4 pb-5 pl-[calc(var(--x)-2.75rem)] drop-shadow-[0_4px_0_rgb(0_0_0/0.16)]">
+        <div className="gift-tag max-w-md bg-surface px-5 pt-10 pb-4">
           <Heading
             ref={headingRef}
             tabIndex={headingRef ? -1 : undefined}
-            className={`font-extrabold wrap-anywhere hyphens-auto ${titleSize(title)}`}
+            className={`font-extrabold wrap-anywhere hyphens-auto [hyphenate-limit-chars:12_4_4] ${titleSize(title)}`}
           >
             {title}
           </Heading>
-          {greeting && (
-            <p className="mt-2 text-lg wrap-anywhere whitespace-pre-line text-muted">{greeting}</p>
-          )}
+          {greeting && <Greeting key={greeting} text={greeting} />}
           {children}
         </div>
         {/* From the knot through the hole. */}
         <svg
           aria-hidden
-          viewBox="0 0 24 62"
-          className="absolute top-[calc(var(--y)+0.75rem)] left-(--x) h-15.5 w-6 -translate-x-1/2 fill-none stroke-ink stroke-2"
+          viewBox="0 0 24 36"
+          className="absolute top-[calc(var(--y)+0.75rem)] left-(--x) h-9 w-6 -translate-x-1/2 fill-none stroke-ink stroke-2"
         >
-          <path d="M9 0C2 20 4 45 11 62M15 0C24 19 22 43 11 62" />
+          <path d="M9 0C4 12 5 26 11 36M15 0C21 12 19 26 11 36" />
         </svg>
       </div>
     </div>
+  );
+}
+
+/** A long greeting must not push the gifts off the screen. */
+function Greeting({ text }: { text: string }) {
+  const [isLong, setIsLong] = useState(text.length > 160 || text.split("\n").length > 4);
+  return (
+    <>
+      <p
+        className={`mt-1.5 text-lg leading-snug whitespace-pre-line text-muted wrap-anywhere ${isLong ? "line-clamp-4 lg:line-clamp-8" : ""}`}
+      >
+        {text}
+      </p>
+      {isLong && (
+        <Button look="quiet" className="-ml-2" onClick={() => setIsLong(false)}>
+          {m.show_more()}
+        </Button>
+      )}
+    </>
   );
 }

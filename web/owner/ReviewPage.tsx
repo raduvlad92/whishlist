@@ -65,7 +65,11 @@ function Review({ list, batch }: { list: OwnList; batch: Batch }) {
     });
 
   return (
-    <Screen title={m.review_title()} intro={m.review_intro()} back={{ to: `/lists/${list.id}`, label: list.title }}>
+    <Screen
+      title={m.review_title()}
+      intro={m.review_intro()}
+      back={{ to: `/lists/${list.id}`, label: list.title }}
+    >
       <div className="mt-6">
         <h2 ref={progress} tabIndex={-1} className="text-xl font-extrabold">
           {finished ? m.review_done() : m.review_progress({ decided, total: rows.length })}

@@ -5,15 +5,16 @@ import { api } from "../../convex/_generated/api.js";
 import type { Idea, Sort } from "../../shared/browse.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
+import { regionalLocale } from "../ui/language.ts";
+import { arrange, type View, wholeList } from "../ui/arrange.ts";
 import { Button, buttonStyle } from "../ui/Button.tsx";
-import { PriceTag } from "../ui/Chips.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
-import { arrange, Finder, type View, wholeList } from "../ui/Finder.tsx";
+import { PriceTag } from "../ui/Labels.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
 import { formatDate, formatDay } from "./dates.ts";
+import { Finder } from "./Finder.tsx";
 import { named, type PrivateIdea } from "./privateIdea.ts";
 import { explain, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
@@ -66,8 +67,11 @@ export function PrivateIdeas() {
       frame={(heading) => (
         <>
           <Sections />
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-            {heading}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <div>
+              {heading}
+              <p className="mt-1 max-w-xl text-lg text-muted">{m.private_intro()}</p>
+            </div>
             <Link to="/private/new" className={buttonStyle()}>
               <Icon name="plus" />
               {m.add_private_idea()}
@@ -76,7 +80,6 @@ export function PrivateIdeas() {
         </>
       )}
     >
-      <p className="mt-5 text-lg text-muted">{m.private_intro()}</p>
       {saved.ideas.length > 0 ? (
         <Saved ideas={saved.ideas} people={saved.people} />
       ) : (
@@ -136,7 +139,6 @@ function Saved({ ideas, people }: { ideas: PrivateIdea[]; people: string[] }) {
         count={shown.size}
         isFiltered={arranged.isFiltered || person !== ""}
         sorts={SORTS}
-        hasBudgets
         onChange={(changed) => change({ ...view, ...changed })}
         onShowAll={() => change({ ...everything, sort: view.sort, currency: view.currency })}
       >
@@ -227,16 +229,16 @@ function Card({ idea, onGone }: CardProps) {
         >
           {name}
         </h3>
-        {price && <PriceTag>{formatPrice(price, getLocale())}</PriceTag>}
+        {price && <PriceTag>{formatPrice(price, regionalLocale())}</PriceTag>}
       </div>
       <p className="text-muted">
         {m.for_person({ name: idea.profileName })}
-        {date && ` · ${formatDate(date, getLocale())}`}
+        {date && ` · ${formatDate(date, regionalLocale())}`}
       </p>
       {settledAt !== null && (
         <p className="mt-1 font-bold">
           {(status === "bought" ? m.bought_on : m.dismissed_on)({
-            date: formatDay(settledAt, getLocale()),
+            date: formatDay(settledAt, regionalLocale()),
           })}
         </p>
       )}
@@ -264,7 +266,7 @@ function Card({ idea, onGone }: CardProps) {
           onNo={close}
         />
       ) : (
-        <div className="mt-2 -mb-2 -ml-2 flex flex-wrap gap-x-2">
+        <div className="mt-1 -mb-2 -ml-2 flex flex-wrap gap-x-2">
           <Link
             to={idea.id}
             aria-label={m.edit_idea({ title: name })}
@@ -290,7 +292,7 @@ function Card({ idea, onGone }: CardProps) {
                 {m.mark_bought()}
               </Button>
               <Button
-                look="quiet"
+                look="plain"
                 disabled={busy}
                 aria-label={m.dismiss_idea({ title: name })}
                 onClick={() => move("dismissed", m.now_dismissed({ title: name }))}
@@ -310,7 +312,7 @@ function Card({ idea, onGone }: CardProps) {
               </Button>
               <Button
                 ref={opener}
-                look="quiet"
+                look="plain"
                 disabled={busy}
                 aria-label={m.delete_idea({ title: name })}
                 onClick={ask}

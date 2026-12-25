@@ -43,7 +43,8 @@ export function Choice({ title, hint, isFlat = false, invalid = false, ...input 
       <input
         {...input}
         aria-invalid={invalid || undefined}
-        className="mt-0.5 size-5 shrink-0 accent-accent"
+        // Focus must not end up behind the bar at the bottom of a form.
+        className="mt-0.5 size-5 shrink-0 scroll-mt-28 scroll-mb-28 accent-accent"
       />
       <span className="min-w-0 wrap-anywhere">
         <span className="block font-bold">{title}</span>
@@ -60,10 +61,12 @@ type FooterProps = {
   /** Replaces what is in the form with what is saved now. */
   onReload: () => void;
   back: string;
+  /** Lets go of what was typed. */
+  onCancel?: () => void;
 };
 
 /** Save and cancel, and what to do when the same thing was edited somewhere else. */
-export function FormFooter({ saving, problem, conflict, onReload, back }: FooterProps) {
+export function FormFooter({ saving, problem, conflict, onReload, back, onCancel }: FooterProps) {
   return (
     <>
       {problem && <Notice>{problem}</Notice>}
@@ -79,7 +82,7 @@ export function FormFooter({ saving, problem, conflict, onReload, back }: Footer
         <Button type="submit" disabled={saving}>
           {saving ? m.saving() : conflict ? m.save_anyway() : m.save()}
         </Button>
-        <Link to={back} className={buttonStyle("secondary")}>
+        <Link to={back} onClick={onCancel} className={buttonStyle("secondary")}>
           {m.cancel()}
         </Link>
       </div>

@@ -38,24 +38,32 @@ export function LinkPage() {
 
 function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
   const [status, setStatus] = useState("");
+  const { state } = useLocation() as { state: { isNew?: boolean; isChanged?: boolean } | null };
+  const [saved, setSaved] = useState("");
+  // After the page appeared, because screen readers only notice changes to a region they know.
+  useEffect(() => setSaved(state?.isChanged ? m.saved() : ""), [state]);
   const shown = selectedWishes(list.wishes, share.selection);
   const name = list.profileName;
   const { expiresAt } = share;
   const ended = hasEnded(share);
-  const { state } = useLocation() as { state: { isNew?: boolean } | null };
   return (
     <Screen
       title={share.label}
       intro={audience(share.role, list)}
       back={{ to: `/lists/${list.id}`, label: list.title }}
+      isWide
     >
+      <p role="status" className="mt-2 font-bold text-accent empty:mt-0">
+        {saved}
+      </p>
+      <div className="mt-6 grid items-start gap-x-10 gap-y-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
       {ended ? (
-        <div className="mt-6 rounded-md bg-surface p-5 shadow-sheet">
+        <div className="rounded-md bg-surface p-5 shadow-sheet">
           <p className="text-xl font-extrabold">{endedOn(expiresAt!)}</p>
           <p className="mt-1">{m.link_ended_hint()}</p>
         </div>
       ) : (
-        <div className="mt-6 rounded-md bg-surface p-5 shadow-sheet">
+        <div className="rounded-md bg-surface p-5 shadow-sheet">
           {state?.isNew && (
             <p className="mb-4 text-xl font-extrabold text-balance">{m.link_ready()}</p>
           )}
@@ -72,7 +80,7 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
         </div>
       )}
 
-      <section aria-labelledby="shows" className="mt-8">
+      <section aria-labelledby="shows" className="lg:row-span-2">
         <h2 id="shows" className="text-2xl font-extrabold">
           {m.link_shows()}
         </h2>
@@ -99,8 +107,11 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
         </Link>
       </section>
 
-      {!ended && <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />}
-      <TurnOff share={share} />
+      <div className="divide-y divide-line rounded-md bg-surface shadow-sheet">
+        {!ended && <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />}
+        <TurnOff share={share} />
+      </div>
+      </div>
     </Screen>
   );
 }
@@ -258,7 +269,7 @@ function Change({ title, question, consequence, yes, carryOut }: ChangeProps) {
   }
 
   return (
-    <div className="mt-6 border-t-2 border-line pt-3">
+    <div className="px-5 py-1.5 has-[[role=group]]:pb-5">
       {asking ? (
         <Question
           question={question}
@@ -269,7 +280,7 @@ function Change({ title, question, consequence, yes, carryOut }: ChangeProps) {
           onNo={close}
         />
       ) : (
-        <Button ref={opener} look="quiet" className="-ml-2" onClick={ask}>
+        <Button ref={opener} look="plain" className="-ml-2" onClick={ask}>
           {title}
         </Button>
       )}

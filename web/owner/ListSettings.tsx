@@ -1,12 +1,13 @@
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Field } from "../ui/Field.tsx";
 import { CurrencyField, FormFooter } from "./FormParts.tsx";
+import { useKept } from "./kept.ts";
 import { Missing, type OwnList } from "./ListPage.tsx";
-import { Loading, Screen } from "./Screen.tsx";
+import { useTriedLook } from "./Look.tsx";
+import { Loading, Screen, Unsaved } from "./Screen.tsx";
 import { ThemeField } from "./ThemeField.tsx";
 import { useForm } from "./useForm.ts";
 
@@ -17,20 +18,20 @@ export function ListSettings() {
   return list ? <ListForm list={list} /> : <Missing />;
 }
 
-const fieldsOf = ({ title, profileName, currency, occasionDate, theme }: OwnList) => ({
-  title,
-  profileName,
-  currency,
-  occasionDate,
-  theme,
-});
+const fieldsOf = (list: OwnList) => {
+  const { title, profileName, currency, occasionDate, theme, revision } = list;
+  return { fields: { title, profileName, currency, occasionDate, theme }, revision };
+};
 
 function ListForm({ list }: { list: OwnList }) {
   const navigate = useNavigate();
   const update = useMutation(api.owner.lists.update);
-  const [fields, setFields] = useState(() => fieldsOf(list));
-  const [revision, setRevision] = useState(list.revision);
-  const change = (changed: Partial<typeof fields>) => setFields({ ...fields, ...changed });
+  const kept = useKept(`list ${list.id}`, () => fieldsOf(list));
+  const { fields, revision } = kept.value;
+  const change = (changed: Partial<typeof fields>) =>
+    kept.change({ fields: { ...fields, ...changed }, revision });
+  // The page itself shows what a look does.
+  useTriedLook(fields.theme);
 
   const errors = {
     title: fields.title.trim() ? undefined : m.title_missing(),
@@ -42,17 +43,18 @@ function ListForm({ list }: { list: OwnList }) {
       // Saving again after being told about a conflict means "use mine".
       const base = status.conflict ? list.revision : revision;
       await update({ listId: list.id, revision: base, list: fields });
+      kept.forget();
       void navigate(`/lists/${list.id}`);
     },
   );
   const reload = () => {
-    setFields(fieldsOf(list));
-    setRevision(list.revision);
+    kept.restart();
     dismissConflict();
   };
 
   return (
     <Screen title={m.edit_list()} back={{ to: `/lists/${list.id}`, label: list.title }}>
+      {kept.wasKept && <Unsaved onDiscard={reload} />}
       <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
         <Field label={m.list_title()} error={showErrors ? errors.title : undefined}>
           {(control) => (
@@ -90,9 +92,14 @@ function ListForm({ list }: { list: OwnList }) {
             />
           )}
         </Field>
-        <CurrencyField value={fields.currency} onChange={(currency) => change({ currency })} />
         <ThemeField value={fields.theme} onChange={(theme) => change({ theme })} />
-        <FormFooter {...status} onReload={reload} back={`/lists/${list.id}`} />
+        <CurrencyField value={fields.currency} onChange={(currency) => change({ currency })} />
+        <FormFooter
+          {...status}
+          onReload={reload}
+          back={`/lists/${list.id}`}
+          onCancel={kept.forget}
+        />
       </form>
     </Screen>
   );

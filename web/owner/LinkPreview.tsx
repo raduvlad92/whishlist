@@ -1,0 +1,68 @@
+import { publicKind } from "../../shared/kinds.ts";
+import type { Language } from "../../shared/languages.ts";
+import { m } from "../paraglide/messages.js";
+import { buttonStyle } from "../ui/Button.tsx";
+import { Card } from "../ui/Card.tsx";
+import { Cover } from "../ui/Cover.tsx";
+import { Options, PriceSource } from "../ui/Options.tsx";
+import { chooseText } from "../ui/words.ts";
+import { languageOf, type Role, worksUntil } from "./Links.tsx";
+import type { OwnList } from "./ListPage.tsx";
+import type { previewOf } from "./wishForm.ts";
+
+type Look = "primary" | "choice";
+type IdeaPreviewProps = {
+  idea: Parameters<typeof Card>[0]["idea"] & Pick<ReturnType<typeof previewOf>, "options">;
+  role: Role;
+};
+
+/** An idea as it looks behind a link, always as if nobody had chosen it. The truth would spoil it. */
+export function IdeaPreview({ idea, role }: IdeaPreviewProps) {
+  // Looks like the real button. It would do nothing, so nobody has to come across it.
+  const button = (_: unknown, look: Look) => (
+    <span aria-hidden className={buttonStyle(look, "pointer-events-none")}>
+      {chooseText(idea.kind)}
+    </span>
+  );
+  return (
+    <Card idea={idea}>
+      <Options
+        kind={idea.kind}
+        options={idea.options}
+        action={role === "guest" ? button : undefined}
+      />
+    </Card>
+  );
+}
+
+type Props = {
+  list: OwnList;
+  fields: {
+    role: Role;
+    greeting: string;
+    expiresAt: number | null;
+    language: Language | null;
+  };
+  shown: OwnList["wishes"];
+};
+
+/** What people with the link will see. */
+export function LinkPreview({ list, fields, shown }: Props) {
+  const { role, greeting, expiresAt, language } = fields;
+  return (
+    <div className="bg-canvas">
+      <Cover title={list.title} greeting={greeting.trim()} level={2} />
+      <div className="p-4">
+        {shown.length === 0 && <p className="text-muted">{m.preview_empty()}</p>}
+        <PriceSource wishes={shown} />
+        <div className="mt-3 grid gap-4">
+          {shown.map((wish) => (
+            <IdeaPreview key={wish.id} idea={{ ...wish, kind: publicKind(wish.kind) }} role={role} />
+          ))}
+        </div>
+        {expiresAt !== null && <p className="mt-5">{worksUntil(expiresAt)}</p>}
+        {language && <p className="mt-2">{languageOf(language)}</p>}
+      </div>
+    </div>
+  );
+}

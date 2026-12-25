@@ -205,6 +205,8 @@ export default defineSchema({
   commitments: defineTable({
     wishId: v.id("wishes"),
     optionId: v.id("options"),
+    /** The link it came through. Missing on reservations from before we kept this. */
+    shareId: v.optional(v.id("shares")),
     state: v.union(v.literal("reserved"), v.literal("bought"), v.literal("released")),
     revision: v.number(),
     /** What the guest agreed to. Later edits by the owner never change it. */
@@ -214,6 +216,9 @@ export default defineSchema({
       price: v.union(price, v.null()),
       kind: publicKind,
       terms,
+      /** Both only leave the server while the guest can still open the list. */
+      offers: v.optional(v.array(offer)),
+      listTitle: v.optional(v.string()),
     }),
   }).index("by_wish", ["wishId"]),
 

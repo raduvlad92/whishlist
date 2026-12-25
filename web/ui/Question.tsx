@@ -22,6 +22,8 @@ export function useQuestion() {
 type AskProps = {
   question: string;
   consequence?: string | undefined;
+  /** Takes the question back, also with the Escape key. */
+  onCancel: () => void;
   /** The possible answers. */
   children: ReactNode;
 };
@@ -30,11 +32,16 @@ type AskProps = {
  * A question that takes the place of whatever was pressed. Focus goes to its text and not to an
  * answer, because an Enter key held a moment too long would give that answer straight away.
  */
-export function Ask({ question, consequence, children }: AskProps) {
+export function Ask({ question, consequence, onCancel, children }: AskProps) {
   const text = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => text.current?.focus(), []);
   return (
-    <div role="group" aria-label={question} className="mt-4">
+    <div
+      role="group"
+      aria-label={question}
+      className="mt-4"
+      onKeyDown={({ key }) => key === "Escape" && onCancel()}
+    >
       <p ref={text} tabIndex={-1} className="text-lg font-bold">
         {question}
       </p>
@@ -44,7 +51,7 @@ export function Ask({ question, consequence, children }: AskProps) {
   );
 }
 
-type Props = Omit<AskProps, "children"> & {
+type Props = Omit<AskProps, "children" | "onCancel"> & {
   yes: string;
   busy: boolean;
   onYes: () => void;
@@ -53,7 +60,7 @@ type Props = Omit<AskProps, "children"> & {
 
 export function Question({ yes, busy, onYes, onNo, ...ask }: Props) {
   return (
-    <Ask {...ask}>
+    <Ask {...ask} onCancel={onNo}>
       <Button disabled={busy} onClick={onYes}>
         {yes}
       </Button>

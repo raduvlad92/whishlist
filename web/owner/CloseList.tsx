@@ -9,7 +9,7 @@ import { explain } from "./refusals.ts";
 import { Notice } from "./Screen.tsx";
 
 /** Ends a list, after saying what that means. The words never depend on what guests did. */
-export function CloseList({ list, look }: { list: OwnList; look: "secondary" | "quiet" }) {
+export function CloseList({ list, look }: { list: OwnList; look: "secondary" | "plain" }) {
   const closeList = useMutation(api.owner.lists.close);
   const { asking, opener, ask, close } = useQuestion();
   const [busy, setBusy] = useState(false);
@@ -36,6 +36,7 @@ export function CloseList({ list, look }: { list: OwnList; look: "secondary" | "
           consequence={
             list.state === "draft" ? m.close_consequence_draft() : m.close_consequence_shared()
           }
+          onCancel={close}
         >
           <Button disabled={busy} onClick={() => void confirm(false)}>
             {m.close_yes()}

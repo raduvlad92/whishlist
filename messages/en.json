@@ -3,9 +3,11 @@
   "loading": "Opening the list…",
   "covered": "Someone has this covered.",
   "all_covered": "Everything on this list is covered. Thank you!",
-  "still_free": "{free} of {total} still free",
+  "still_free": "{free} of {total} still available",
+  "show_more": "Show more",
   "your_gifts": "Your gifts",
   "choose_a_gift": "Choose a gift",
+  "choose_hint": "The others only see that it’s taken, not by whom.",
   "already_covered": "Already covered",
   "nothing_to_show": "No ideas available right now.",
   "choose": "I’ll get this",
@@ -16,9 +18,25 @@
   "choosing": "Reserving…",
   "view_shop": "View shop · {shop}",
   "view_website": "View website · {website}",
+  "go_to": "Go to {place}",
   "new_tab": "(opens in a new tab)",
   "price_source": "Prices were entered by the organiser. Shops may differ.",
   "price_from": "from {amount}",
+  "options_above": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} more option costs more than that.",
+        "countPlural=other": "{count} more options cost more than that."
+      }
+    }
+  ],
   "reserve_first": "Reserve “{option}” first?",
   "reserve_first_reason": "Looking doesn’t reserve it, so someone else could choose it in the meantime.",
   "just_looking": "Just look at the shop",
@@ -28,6 +46,7 @@
   "reserved_next_step_surprise": "You still need to find something and buy it.",
   "reserved_next_step_experience": "You still need to arrange it.",
   "reserved_announcement": "{option} is reserved for you. {next}",
+  "changed_since": "The organiser has changed this since you chose it. It now says:",
   "same_browser": "To change this later, come back in this same browser.",
   "confirm": "I bought it",
   "confirm_experience": "I arranged it",
@@ -38,11 +57,11 @@
   "arranged_announcement": "Marked as arranged.",
   "undo": "I haven’t bought it after all",
   "undo_experience": "I haven’t arranged it after all",
-  "release": "Release",
+  "release": "I changed my mind",
   "release_question": "Let someone else choose this instead?",
-  "release_yes": "Yes, release it",
+  "release_yes": "Yes, let it go",
   "keep_it": "Keep it",
-  "released": "Released. Someone else can choose it now.",
+  "released": "This is no longer reserved for you. Someone else can choose it now.",
   "withdrawn": "This idea was withdrawn. Check with the organiser before buying.",
   "withdrawn_experience": "This idea was withdrawn. Check with the organiser before arranging it.",
   "withdrawn_bought": "This idea was withdrawn after you bought it. Check with the organiser.",
@@ -66,6 +85,7 @@
   "try_again": "Try again",
   "my_gifts": "My gifts",
   "my_gifts_intro": "What you chose in this browser.",
+  "from_list": "From “{list}”",
   "chose_earlier": "Already chose a gift? You can still manage it.",
   "loading_gifts": "Finding your gifts…",
   "failed_gifts_title": "We couldn’t load your gifts",
@@ -78,6 +98,7 @@
   "loading_page": "Loading…",
   "home_title": "Gift ideas, without the duplicates",
   "home_body": "Share a list with family and friends. Each gift is chosen once, and the surprise stays safe, even from you.",
+  "start_first_list": "Start your first list",
   "how_title": "How it works",
   "how_ideas": "Write down ideas",
   "how_ideas_body": "Type them, or paste links from any shop.",
@@ -92,7 +113,7 @@
   "list_title_hint": "Such as “Leo’s birthday”.",
   "title_missing": "Give the list a name.",
   "first_ideas": "First ideas (optional)",
-  "first_ideas_hint": "One per line. You can add details later.",
+  "first_ideas_hint": "One per line. Links from shops work, too.",
   "ideas_too_long": "Use up to 30 lines, with at most 120 characters each.",
   "draft_kept": "Only on this device, for up to 24 hours.",
   "draft_not_kept": "This browser can’t keep your draft. Save it before you leave.",
@@ -107,7 +128,6 @@
   "sign_out": "Sign out",
   "back_to_start": "Back to the start page",
   "my_lists": "My lists",
-  "no_lists": "You haven’t saved a list yet.",
   "no_open_lists": "You have no open list to copy it to.",
   "find_list": "Find a list",
   "no_list_matches": "No list matches.",
@@ -151,8 +171,25 @@
   "quick_add_hint": "Type a name, or paste links from a shop.",
   "add_with_details": "Add with details",
   "idea_added": "“{title}” is on the list.",
+  "ideas_added": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} idea is on the list.",
+        "countPlural=other": "{count} ideas are on the list."
+      }
+    }
+  ],
   "idea_added_private": "Your links don’t show it yet.",
   "idea_added_details": "Add price or shop",
+  "show_in": "Show in {link}",
+  "not_in_links": "Only you see this",
   "find_idea": "Find an idea",
   "sort_and_filter": "Sort and filter",
   "sort_by": "Sort by",
@@ -164,12 +201,13 @@
   "any_tag": "Any tag",
   "highest_price": "Highest price in {currency}",
   "highest_price_hint": "Leaves out ideas without a price.",
-  "any_price": "Any price",
   "up_to": "Up to {amount}",
   "up_to_label": "Up to",
-  "only_free": "Only what is still free",
+  "only_free": "Available",
   "showing": "Showing {count} of {total} ideas.",
   "nothing_matches": "No idea matches.",
+  "hidden_by_filters": "It’s there, but your filters hide it.",
+  "show_hidden": "Show it",
   "show_all": "Show all",
   "change_order": "Change the order",
   "order_intro": "Links show their ideas in this order. Drag an idea, or use its arrows.",
@@ -177,44 +215,7 @@
   "move_down": "Move {title} down",
   "moved": "{title} is now {position} of {total}.",
   "done": "Done",
-  "paste_links": "Paste links",
-  "paste_title": "Paste shop links",
-  "paste_intro": "A single link, a long list or a whole message with links in it. You check each one before it is added.",
-  "paste_field": "Links or text",
-  "paste_hint": "Words in front of a link become its name. {count} links fit at a time.",
-  "paste_missing": "Paste at least one link.",
   "paste_too_long": "That is too much text at once. Paste it in parts.",
-  "links_found": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} link found.",
-        "countPlural=other": "{count} links found."
-      }
-    }
-  ],
-  "links_surplus": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "The last one comes after the others.",
-        "countPlural=other": "The last {count} come after the others."
-      }
-    }
-  ],
-  "check_links": "Check them",
   "review_title": "Check what you pasted",
   "review_intro": "New ideas stay private until you select them for a link.",
   "review_progress": "{decided} of {total} decided",
@@ -348,10 +349,18 @@
   "copy_review_title": "Check the copy",
   "copy_review_intro": "Guests can read this once you select the idea for a link. Until then, only you see it on “{list}”.",
   "edit_idea_title": "Edit idea",
+  "remove_this": "Remove this idea",
+  "preview_idea": "What people with a link see",
+  "shown_in_title": "Where it is shown",
+  "shown_none": "Not shown",
+  "shown_part": "Only part of it is shown",
+  "shown_all": "Shown",
+  "show": "Show",
+  "show_whole": "Show all of it",
+  "hide": "Hide",
+  "edit_keeps_choice": "People with a link see your changes. If someone already chose this idea, they are told that it changed. New options and shop links stay private until you show them.",
   "edit": "Edit",
   "edit_idea": "Edit {title}",
-  "remove": "Remove",
-  "remove_idea": "Remove {title}",
   "remove_question": "Remove this idea?",
   "remove_consequence": "It disappears from every link. Anyone who already chose it will see that it was withdrawn.",
   "remove_yes": "Yes, remove it",
@@ -407,7 +416,6 @@
   "website_link": "Website {number}",
   "website_link_hint": "Copy it from the browser’s address bar.",
   "remove_website": "Remove website {number}",
-  "new_stay_private": "Anyone with a link sees your changes. New options and shop links stay private until you select them for that link.",
   "amount_unclear": "Write it like 12.50.",
   "most_wanted": "Most wanted",
   "most_wanted_hint": "Everyone who can see this idea sees this too.",
@@ -422,6 +430,8 @@
   "note": "Note for guests (optional)",
   "note_hint": "Everyone who can see this idea can read it.",
   "save": "Save",
+  "saved": "Saved",
+  "unsaved": "These are your unsaved changes.",
   "save_anyway": "Save mine anyway",
   "cancel": "Cancel",
   "edit_conflict": "This was changed somewhere else after you opened it.",
@@ -434,24 +444,12 @@
   "links": "Links",
   "create_link": "Create a link",
   "no_links": "Nobody else can see this list yet. Create a link to share it.",
+  "ideas_shown": "shows {count} of {total}",
+  "all_links": "Show all {count} links",
   "for_givers": "For gift givers",
-  "idea_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} idea",
-        "countPlural=other": "{count} ideas"
-      }
-    }
-  ],
   "change_link": "Change this link",
   "link_label": "Name of the link",
+  "family_and_friends": "Family and friends",
   "link_label_hint": "Such as “Class parents”. Only you see it.",
   "link_label_missing": "Give the link a name.",
   "theme": "Look",
@@ -477,7 +475,7 @@
   "givers_hint": "They can reserve ideas, and they see what is already covered.",
   "recipient_hint": "Shows the ideas and nothing else. It never tells whether something was chosen.",
   "selection_question": "What should it show?",
-  "selection_hint": "Ideas, options and shop links you add later stay private until you select them here.",
+  "selection_hint": "Whatever you add later stays private until you show it, too.",
   "selection_missing": "Select at least one idea.",
   "selected_count": "{count} of {total} selected",
   "select_all": "Select all",
@@ -487,12 +485,14 @@
   "preview_title": "This is what they will see",
   "preview_intro": "The preview never shows whether something was already chosen.",
   "preview_outdated": "The list was just changed somewhere else. This is the latest version, so please look again.",
+  "preview_empty": "Tick an idea to see it here.",
+  "not_created_yet": "The link doesn’t exist yet.",
   "back_to_choices": "Back",
   "link_address": "Link",
   "link_ready": "Your link is ready. Now send it to them.",
   "copy_link": "Copy link",
   "share": "Share",
-  "share_title": "A wishlist for you",
+  "share_title": "A list of gift ideas",
   "share_failed": "That didn’t work. Copy the link instead.",
   "qr_code": "QR code",
   "qr_hint": "Point a phone’s camera at it to open the link.",

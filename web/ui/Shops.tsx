@@ -1,12 +1,15 @@
 import type { ComponentProps, MouseEvent } from "react";
 import type { OfferView } from "../../shared/contracts.ts";
 import type { Kind } from "../../shared/kinds.ts";
-import { formatPrice } from "../../shared/money.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
 import { buttonStyle } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
+import { amountOf } from "./words.ts";
+
+/** A line under a link says that it leads away from here. */
+const LEAVING =
+  "font-semibold underline decoration-accent/40 decoration-2 underline-offset-4 hover:decoration-accent";
 
 /** Leaves for a shop in a new tab. The shop is not told where its visitor came from. */
 export function ShopLink({ children, ...props }: ComponentProps<"a">) {
@@ -41,13 +44,14 @@ export function Shops({ offers, kind, className = "", onVisit }: Props) {
             href={offer.url}
             // Longer than what is visible, because a bare address says little out of context.
             aria-label={`${nameOf(offer, kind)} ${m.new_tab()}`}
-            className={buttonStyle("quiet", "-ml-2 gap-1 text-left font-semibold wrap-anywhere")}
+            className={buttonStyle("quiet", `-ml-2 gap-1 text-left wrap-anywhere ${LEAVING}`)}
             onClick={(event) => onVisit?.(offer, event)}
           >
             {shopHost(offer.url)}
           </ShopLink>
-          {offer.price && (
-            <span className="text-muted">{formatPrice(offer.price, getLocale())}</span>
+          {/* With a single shop, its price is the price. */}
+          {offer.price && offers.length > 1 && (
+            <span className="text-muted">{amountOf(offer.price)}</span>
           )}
         </li>
       ))}

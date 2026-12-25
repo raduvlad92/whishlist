@@ -59,6 +59,17 @@ export function suggestLanguage(language: Language | null) {
   redraw();
 }
 
+/**
+ * The current language the way this browser's owner writes it, for dates and amounts. English is
+ * read all over Europe, so without a country it gets European dates.
+ */
+export function regionalLocale(): string {
+  const language = getLocale();
+  const isOurs = new RegExp(`^${language}(-[a-z0-9]{2,8})+$`, "i");
+  const fallback = language === "en" ? "en-GB" : language;
+  return navigator.languages.find((tag) => isOurs.test(tag)) ?? fallback;
+}
+
 /** In their own language, for people who cannot read the current one. */
 export const languageNames: Record<Language, string> = {
   en: "English",

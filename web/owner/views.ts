@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { View } from "../ui/Finder.tsx";
+import type { View } from "../ui/arrange.ts";
 
 /** What was searched for on each page. Lasts until a reload, so that editing an idea returns to it. */
 const views = new Map<string, View>();

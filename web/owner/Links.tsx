@@ -1,16 +1,19 @@
+import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { useState } from "react";
 import { Link } from "react-router";
-import type { api } from "../../convex/_generated/api.js";
+import { api } from "../../convex/_generated/api.js";
 import type { Language } from "../../shared/languages.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
-import { buttonStyle } from "../ui/Button.tsx";
+import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
-import { languageNames } from "../ui/language.ts";
+import { languageNames, regionalLocale } from "../ui/language.ts";
 import { formatDate, lastDayBefore } from "./dates.ts";
-import type { OwnList } from "./ListPage.tsx";
+import type { OwnList, OwnWish } from "./ListPage.tsx";
+import { explain } from "./refusals.ts";
 
 export type Role = "guest" | "recipient";
+export type OwnLink = FunctionReturnType<typeof api.owner.shares.forList>[number];
 
 /** Who a link is for, in the organiser's words. */
 export const audience = (role: Role, list: OwnList) =>
@@ -19,32 +22,85 @@ export const audience = (role: Role, list: OwnList) =>
 type Expiring = { expiresAt: number | null };
 export const hasEnded = ({ expiresAt }: Expiring) => expiresAt !== null && expiresAt <= Date.now();
 
-const lastDay = (expiresAt: number) => ({ date: formatDate(lastDayBefore(expiresAt), getLocale()) });
+const lastDay = (expiresAt: number) => ({
+  date: formatDate(lastDayBefore(expiresAt), regionalLocale()),
+});
 export const worksUntil = (expiresAt: number) => m.link_works_until(lastDay(expiresAt));
 export const endedOn = (expiresAt: number) => m.link_ended(lastDay(expiresAt));
 
 export const languageOf = (language: Language) =>
   m.link_language_is({ language: languageNames[language] });
 
-type Props = { list: OwnList; links: FunctionReturnType<typeof api.owner.shares.forList> };
+/** How much of an idea a link shows. Only what was selected, so something may have come later. */
+export function shownPart({ ideas }: OwnLink, wish: OwnWish): "none" | "part" | "all" {
+  const shown = ideas.find(({ wishId }) => wishId === wish.id);
+  if (!shown) return "none";
+  const offers = wish.options.reduce((sum, option) => sum + option.offers.length, 0);
+  return shown.options === wish.options.length && shown.offers === offers ? "all" : "part";
+}
+
+/** Puts ideas on a link or takes them off, one after the other. */
+export function useShowing() {
+  const show = useMutation(api.owner.shares.showWish);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  return {
+    busy,
+    problem,
+    change: async (link: OwnLink, wishes: OwnWish[], shown: boolean) => {
+      setBusy(true);
+      setProblem(null);
+      try {
+        for (const { id: wishId, revision } of wishes) {
+          await show({ shareId: link.id, wishId, revision, shown });
+        }
+      } catch (error) {
+        setProblem(explain(error));
+      }
+      setBusy(false);
+    },
+  };
+}
+
+/** On a phone, more links than this would push the ideas off the screen. */
+const FEW = 2;
+
+type Props = { list: OwnList; links: OwnLink[] };
 
 /** The links of a list. Says nothing about what happened through them. */
 export function Links({ list, links }: Props) {
-  if (links.length === 0 && list.wishes.length === 0) return null;
-  const canCreate = list.wishes.length > 0;
+  const [showsAll, setShowsAll] = useState(links.length <= FEW + 1);
+  const total = list.wishes.length;
+  if (links.length === 0 && total === 0) return null;
+  const create = (look: "primary" | "quiet", className: string) => (
+    <Link to="links/new" className={buttonStyle(look, className)}>
+      {look === "quiet" && <Icon name="plus" className="size-4" />}
+      {m.create_link()}
+    </Link>
+  );
   return (
     <section
       aria-labelledby="links"
       className="overflow-hidden rounded-md bg-surface shadow-sheet lg:sticky lg:top-6"
     >
-      <h2 id="links" className="px-5 pt-4 text-2xl font-extrabold">
-        {m.links()}
-      </h2>
-      {links.length === 0 && <p className="mt-1 px-5">{m.no_links()}</p>}
-      {links.length > 0 && (
-        <ul className="mt-2 divide-y divide-line border-y border-line">
-          {links.map(({ id, label, role, ideas, expiresAt }) => (
-            <li key={id} className="relative flex items-center gap-3 px-5 py-2 hover:bg-tint">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 pt-2 pb-1">
+        <h2 id="links" className="py-1.5 text-xl font-extrabold">
+          {m.links()}
+        </h2>
+        {links.length > 0 && total > 0 && create("quiet", "-mr-2")}
+      </div>
+      {links.length === 0 ? (
+        <div className="px-4 pb-4">
+          <p>{m.no_links()}</p>
+          {create("primary", "mt-3 w-full")}
+        </div>
+      ) : (
+        <ul className="divide-y divide-line border-t border-line">
+          {links.map(({ id, label, role, ideas, expiresAt }, index) => (
+            <li
+              key={id}
+              className={`relative flex items-center gap-3 px-4 py-2.5 hover:bg-tint ${showsAll || index < FEW ? "" : "max-lg:hidden"}`}
+            >
               <div className="min-w-0 flex-1">
                 <h3 className="text-lg leading-snug font-bold wrap-anywhere">
                   <Link to={`links/${id}`} className="after:absolute after:inset-0">
@@ -52,7 +108,7 @@ export function Links({ list, links }: Props) {
                   </Link>
                 </h3>
                 <p className="text-muted">
-                  {audience(role, list)} · {m.idea_count({ count: ideas })}
+                  {audience(role, list)} · {m.ideas_shown({ count: ideas.length, total })}
                 </p>
                 {expiresAt !== null && (
                   <p className="text-muted">
@@ -65,15 +121,14 @@ export function Links({ list, links }: Props) {
           ))}
         </ul>
       )}
-      {canCreate && (
-        <div className="px-5 pt-3 pb-4">
-          <Link
-            to="links/new"
-            className={buttonStyle(links.length === 0 ? "primary" : "secondary", "w-full")}
-          >
-            {m.create_link()}
-          </Link>
-        </div>
+      {!showsAll && (
+        <Button
+          look="quiet"
+          className="w-full border-t border-line lg:hidden"
+          onClick={() => setShowsAll(true)}
+        >
+          {m.all_links({ count: links.length })}
+        </Button>
       )}
     </section>
   );

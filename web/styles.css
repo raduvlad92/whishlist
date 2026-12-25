@@ -23,6 +23,8 @@
   /* Yours: a gift you chose. */
   --color-mine: #fde7ec;
   --color-danger: #a8321c;
+  /* Behind a price. */
+  --color-tag: #fbc4d0;
 
   /* Wrapping paper and what is printed on it. */
   --color-paper: #0f5b43;
@@ -55,7 +57,29 @@
   }
 }
 
-/* The colours above are the "calm" theme. See shared/themes.ts. */
+/*
+ * The colours above are the "calm" theme, see shared/themes.ts. It needs them again for a calm
+ * list that is shown on the page of another one.
+ */
+[data-theme="calm"] {
+  --color-canvas: #eef3ee;
+  --color-ink: #12291f;
+  --color-muted: #4a6156;
+  --color-line: #cbd9cf;
+  --color-edge: #73887d;
+  --color-accent: #0f5b43;
+  --color-accent-strong: #0a4231;
+  --color-tint: #dceae0;
+  --color-mine: #fde7ec;
+  --color-tag: #fbc4d0;
+  --color-paper: #0f5b43;
+  --color-print-a: #2f8463;
+  --color-print-b: #a7d3b7;
+  --color-print-c: #f6b8c6;
+  --color-ribbon: #f793ac;
+  --color-ribbon-fold: #d96a88;
+}
+
 [data-theme="warm"] {
   --color-canvas: #fbeff0;
   --color-ink: #34101f;
@@ -66,6 +90,7 @@
   --color-accent-strong: #7c0e33;
   --color-tint: #f9dfe5;
   --color-mine: #fff0c9;
+  --color-tag: #ffcf6b;
   --color-paper: #b81d4f;
   --color-print-a: #dd5a80;
   --color-print-b: #ffc9be;
@@ -75,19 +100,20 @@
 }
 
 [data-theme="bright"] {
-  --color-canvas: #f1f1fd;
+  --color-canvas: #fff8e0;
   --color-ink: #1a1650;
   --color-muted: #504c84;
-  --color-line: #d2d1f3;
+  --color-line: #ebdfb6;
   --color-edge: #7c79ab;
   --color-accent: #3d34c4;
   --color-accent-strong: #2c2596;
-  --color-tint: #e2e0fb;
-  --color-mine: #fff1c2;
+  --color-tint: #e7e5fc;
+  --color-mine: #eceafd;
+  --color-tag: #ffd23f;
   --color-paper: #ffd23f;
   --color-print-a: #4a40d4;
   --color-print-b: #ff7a5c;
-  --color-print-c: #ffffff;
+  --color-print-c: #ffe891;
   --color-ribbon: #4a40d4;
   --color-ribbon-fold: #2f27a3;
 }
@@ -117,6 +143,25 @@
     outline-offset: 2px;
   }
 
+  /* The arrow of the system looks different everywhere, and sits too close to the edge. */
+  select:not(.appearance-none) {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--color-accent) 50%),
+      linear-gradient(135deg, var(--color-accent) 50%, transparent 50%);
+    background-position:
+      right 1.25rem center,
+      right 0.875rem center;
+    background-size: 0.375rem 0.375rem;
+    background-repeat: no-repeat;
+  }
+  @media (forced-colors: active) {
+    select:not(.appearance-none) {
+      appearance: auto;
+    }
+  }
+
   /* Headings receive focus only so that screen readers continue from there. */
   h1:focus-visible,
   h2:focus-visible,
@@ -126,10 +171,18 @@
   }
 }
 
+/* Where the ribbons of a wrapped gift cross. */
+@layer components {
+  .cover {
+    --x: 3.75rem;
+    --y: 2.75rem;
+  }
+}
+
 /* A gift tag: two corners cut off, and a hole for the string. */
 @utility gift-tag {
   clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%, 0 20px);
-  mask: radial-gradient(circle 8px at 2.75rem 1.75rem, transparent 94%, black);
+  mask: radial-gradient(circle 8px at 2.75rem 1.25rem, transparent 94%, black);
 }
 
 /* The same shape lying on its side, small enough for a price. */

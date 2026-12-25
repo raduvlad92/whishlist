@@ -1,8 +1,9 @@
+import { type Idea, pricesOf } from "../../shared/browse.ts";
 import type { Kind, PublicKind, TermName } from "../../shared/kinds.ts";
-import type { OptionView } from "../../shared/contracts.ts";
 import { formatPrice, type Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
-import { getLocale } from "../paraglide/runtime.js";
+import type { IconName } from "./Icon.tsx";
+import { regionalLocale } from "./language.ts";
 
 /** The words that depend on the type of an idea. */
 
@@ -21,6 +22,14 @@ export function kindText(kind: Kind): string | null {
       return m.experience();
   }
 }
+
+export const kindIcon: Record<Kind, IconName> = {
+  exact: "check",
+  any_one: "several",
+  similar: "similar",
+  surprise: "dice",
+  experience: "ticket",
+};
 
 export function termText(name: TermName): string {
   switch (name) {
@@ -51,22 +60,24 @@ export function chooseText(kind: PublicKind): string {
   }
 }
 
+export const amountOf = (price: Price) => formatPrice(price, regionalLocale());
+
 /** With nothing specific to buy, an amount is what the organiser has in mind and not a price. */
 export function priceText(kind: Kind, price: Price): string {
-  const amount = formatPrice(price, getLocale());
+  const amount = amountOf(price);
   return kind === "surprise" ? m.budget({ amount }) : amount;
 }
 
 /** What an idea costs, at a glance. Null if that would leave something out. */
-export function priceSummary(kind: Kind, options: Pick<OptionView, "price">[]): string | null {
-  const prices = options.map(({ price }) => price).filter((price) => price !== null);
+export function priceSummary(kind: Kind, options: Idea["options"]): string | null {
+  const prices = options.flatMap(pricesOf);
   const [first] = prices;
-  if (!first || prices.length < options.length) return null;
+  if (!first || options.some((option) => pricesOf(option).length === 0)) return null;
   if (prices.some(({ currency }) => currency !== first.currency)) return null;
   const amounts = prices.map(({ amountMinor }) => amountMinor);
   const lowest = { ...first, amountMinor: Math.min(...amounts) };
   if (lowest.amountMinor === Math.max(...amounts)) return priceText(kind, lowest);
-  return m.price_from({ amount: formatPrice(lowest, getLocale()) });
+  return m.price_from({ amount: amountOf(lowest) });
 }
 
 /** How large a title can be on a phone. German knows words that fill a whole line. */

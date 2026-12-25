@@ -1,5 +1,14 @@
 import { expect, test } from "vitest";
-import { currenciesOf, type Filter, type Idea, matches, sorted } from "../../shared/browse.ts";
+import {
+  budgetsFor,
+  currenciesOf,
+  type Filter,
+  type Idea,
+  isAbove,
+  matches,
+  pricesOf,
+  sorted,
+} from "../../shared/browse.ts";
 import type { Currency } from "../../shared/money.ts";
 
 const price = (amount: number, currency: Currency = "EUR") => ({
@@ -69,6 +78,39 @@ test("filters by tag and by the lowest price in one currency", () => {
   expect(found({ upTo: price(1000) })).toEqual([puzzle, ball]);
   expect(found({ upTo: price(60, "RON") })).toEqual([lamp]);
   expect(found({ upTo: price(20), text: "ball" })).toEqual([ball]);
+});
+
+test("what a shop charges counts more than what the organiser guessed", () => {
+  const offer = (amount: number | null) => ({
+    url: "https://toys.example",
+    price: amount === null ? null : price(amount),
+  });
+  const cost = (offers: ReturnType<typeof offer>[]) =>
+    pricesOf({ ...option("Moon", price(12)), offers }).map(({ amountMinor }) => amountMinor / 100);
+  expect(cost([])).toEqual([12]);
+  expect(cost([offer(15)])).toEqual([15]);
+  expect(cost([offer(15), offer(null)])).toEqual([15, 12]);
+});
+
+test("tells apart the options of an idea that cost too much", () => {
+  const above = (upTo: Filter["upTo"]) => puzzle.options.map((one) => isAbove(one, upTo));
+  expect(above(price(20))).toEqual([false, true]);
+  expect(above(price(5))).toEqual([true, true]);
+  // Without a limit, or in another currency, there is nothing to compare.
+  expect(above(null)).toEqual([false, false]);
+  expect(above(price(1, "RON"))).toEqual([false, false]);
+});
+
+test("suggests round limits that each leave a different part of the list", () => {
+  const costing = (...amounts: number[]) =>
+    amounts.map((amount) => idea(`${amount}`, { options: [option("", price(amount))] }));
+  const limits = (ideas: Idea[]) =>
+    budgetsFor(ideas, "EUR").map(({ amountMinor }) => amountMinor / 100);
+  expect(limits(costing(4, 12, 19, 45, 180))).toEqual([5, 20, 50]);
+  expect(limits(costing(4, 12))).toEqual([5]);
+  expect(limits(costing(12, 14))).toEqual([]);
+  expect(limits([kite, lamp])).toEqual([]);
+  expect(budgetsFor(all, null)).toEqual([]);
 });
 
 test("sorting keeps the order of the list where nothing else decides", () => {
