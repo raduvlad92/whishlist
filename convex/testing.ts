@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { wishInput } from "../shared/wishes.ts";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery } from "./_generated/server";
-import { existing, insertShare, newOpaqueValue, setSelected } from "./lib/shares.ts";
+import { divide, insertShare, newOpaqueValue, selectWish } from "./lib/shares.ts";
 import { offer } from "./lib/validators.ts";
 import { insertWish, optionsOf } from "./lib/wishes.ts";
 import schema from "./schema.ts";
@@ -45,6 +45,7 @@ export const seedList = internalMutation({
         role: shareFields.role,
         label: shareFields.label,
         greeting: shareFields.greeting,
+        cap: shareFields.cap,
         publicId: shareFields.publicId,
         secretDigest: shareFields.secretDigest,
         /** Options to show with all their shops, by label. Other wishes stay off this link. */
@@ -135,8 +136,9 @@ export const removeOption = internalMutation({
       .unique();
     const optionIds = selection!.optionIds.filter((id) => id !== optionId);
     const { offerIds } = selection!;
-    const options = await optionsOf(ctx, wishId);
-    await setSelected(ctx, selection!, existing(options, { optionIds, offerIds }));
+    const { kind } = (await ctx.db.get("wishes", wishId))!;
+    const { shown } = divide(share!, kind, await optionsOf(ctx, wishId), { optionIds, offerIds });
+    await selectWish(ctx, share!._id, { wishId, ...shown });
   },
 });
 

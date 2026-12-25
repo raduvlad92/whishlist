@@ -92,7 +92,8 @@ export async function beginTaking(
 /** Records what the guest took on, with their permission to manage it. */
 export async function commit(
   ctx: MutationCtx,
-  { session, share, list, wish, selection, requestKey, payload, now }: Attempt,
+  { session, share, list, wish, requestKey, payload, now }: Attempt,
+  /** As the link shows it. */
   option: Doc<"options">,
   /** Only for a contribution. */
   pledged?: number,
@@ -103,7 +104,7 @@ export async function commit(
     price: option.price,
     kind: publicKind(wish.kind),
     terms: wish.terms,
-    offers: option.offers.filter(({ id }) => selection.offerIds.includes(id)),
+    offers: option.offers,
     listTitle: list.title,
   };
   const commitmentId = await ctx.db.insert("commitments", {

@@ -205,6 +205,9 @@ export const linkGreeting = optionalText(LIMITS.greetingLength);
 /** Null if the link works until it is turned off. */
 export const linkExpiry = (now: number) => z.int().min(now + 1).nullable();
 
+/** The highest price on a link, or null if everything may be on it. */
+export const linkCap = priceInput.nullable();
+
 /** Why an organiser's change was refused. Never says anything about reservations. */
 export type Refusal =
   | "not_found"

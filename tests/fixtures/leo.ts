@@ -1,4 +1,4 @@
-import type { Currency } from "../../shared/money.ts";
+import type { Currency, Price } from "../../shared/money.ts";
 import { randomSecret, sha256 } from "../../shared/crypto.ts";
 
 const euro = (amount: number) => ({ amountMinor: amount * 100, currency: "EUR" as Currency });
@@ -81,6 +81,12 @@ export const withTelescope = {
   },
 };
 
+/** Leo's list with the rule from the PRD that keeps Galaxy from the class: at most 15 euros. */
+export const withCap = {
+  wishes: leo.wishes,
+  shares: { ...leo.shares, class: { ...leo.shares.class, cap: euro(15) } },
+};
+
 /** An idea that is only a title. */
 export const simpleWish = (title: string) => ({
   kind: "exact" as const,
@@ -94,7 +100,7 @@ export const simpleWish = (title: string) => ({
 
 export type Link = { publicId: string; secret: string };
 
-type ShareSpec = (typeof leo.shares)["class" | "family" | "leo"];
+type ShareSpec = (typeof leo.shares)["class" | "family" | "leo"] & { cap?: Price };
 
 /** Gives each link its own identifiers and returns what a real recipient of the link would hold. */
 export async function issueLinks<Name extends string>(shares: Record<Name, ShareSpec>) {

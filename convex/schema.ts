@@ -127,6 +127,8 @@ export default defineSchema({
     label: v.string(),
     greeting: v.union(v.string(), v.null()),
     expiresAt: v.union(v.number(), v.null()),
+    /** The highest price it shows. Missing on links from before there were caps. */
+    cap: v.optional(v.union(price, v.null())),
     /** Null for whatever the browser prefers. Missing on links from before there were languages. */
     language: v.optional(v.union(language, v.null())),
     /** Chosen by the form that created the link, so submitting it twice still makes one link. */
@@ -145,10 +147,15 @@ export default defineSchema({
   shareSelections: defineTable({
     shareId: v.id("shares"),
     wishId: v.id("wishes"),
-    /** Options this link may show and reserve, already filtered by the link's rules. */
+    /** Options that this link shows and that guests can reserve through it. */
     optionIds: v.array(v.id("options")),
-    /** Shop links of those options that it may show. */
+    /** Shop links of those options that it shows. */
     offerIds: v.array(v.string()),
+    /**
+     * What the organiser approved as well, but what is no longer within the cap of this link. It
+     * comes back when its price does. Whatever never was within the cap was never approved.
+     */
+    held: v.optional(v.object({ optionIds: v.array(v.id("options")), offerIds: v.array(v.string()) })),
     /** Random value that changes when what this link shows for this wish changes. */
     view: v.string(),
   })

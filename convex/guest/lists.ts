@@ -6,6 +6,7 @@ import { LIMITS } from "../../shared/wishes.ts";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
 import { getGoal, progressOf } from "../lib/pledges.ts";
+import { onLink } from "../lib/shares.ts";
 import { getSlot } from "../lib/slots.ts";
 import { findPledge, findSession, heldGifts, openReceipt, openShare, wouldSpoil } from "./access.ts";
 
@@ -18,18 +19,15 @@ async function visibleWishes(ctx: QueryCtx, share: Doc<"shares">): Promise<Visib
     .withIndex("by_share_and_wish", (q) => q.eq("shareId", share._id))
     .take(LIMITS.wishesPerList);
   const visible: VisibleWish[] = [];
-  for (const { wishId, optionIds, offerIds, view } of selections) {
+  for (const selection of selections) {
+    const { wishId, optionIds, view } = selection;
     const wish = await ctx.db.get("wishes", wishId);
+    if (!wish) continue;
     const options = (await Promise.all(optionIds.map((id) => ctx.db.get("options", id))))
-      .filter((option) => option !== null)
+      .flatMap((option) => onLink(share, wish.kind, option, selection) ?? [])
       .sort((a, b) => a.order - b.order)
-      .map(({ _id, label, price, offers }) => ({
-        id: _id,
-        label,
-        price,
-        offers: offers.filter(({ id }) => offerIds.includes(id)),
-      }));
-    if (wish && options.length > 0) visible.push({ wish, view, options });
+      .map(({ _id, label, price, offers }) => ({ id: _id, label, price, offers }));
+    if (options.length > 0) visible.push({ wish, view, options });
   }
   return visible.sort((a, b) => a.wish.order - b.wish.order);
 }

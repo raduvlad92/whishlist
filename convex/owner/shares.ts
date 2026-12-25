@@ -7,8 +7,9 @@ import {
   type LinkKeys,
   type LinkVersion,
 } from "../../shared/linkCopy.ts";
+import type { Price } from "../../shared/money.ts";
 import type { Selection } from "../../shared/selection.ts";
-import { LIMITS, linkExpiry, linkGreeting, linkLabel } from "../../shared/wishes.ts";
+import { LIMITS, linkCap, linkExpiry, linkGreeting, linkLabel } from "../../shared/wishes.ts";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
@@ -22,14 +23,15 @@ import {
   type QueryCtx,
 } from "../_generated/server";
 import {
+  approvedBy,
   changeMarker,
-  existing,
+  divide,
   insertShare,
   selectOptions,
   type SelectedWish,
   selectWish,
 } from "../lib/shares.ts";
-import { language } from "../lib/validators.ts";
+import { language, price } from "../lib/validators.ts";
 import { optionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
 import { check, refuse } from "./input.ts";
@@ -57,13 +59,11 @@ export function activeShares(ctx: QueryCtx, listId: Id<"lists">): Promise<Doc<"s
     .take(LIMITS.linksPerList);
 }
 
-async function selectionOf(ctx: QueryCtx, share: Doc<"shares">) {
-  const rows = await ctx.db
+const selectionOf = (ctx: QueryCtx, share: Doc<"shares">) =>
+  ctx.db
     .query("shareSelections")
     .withIndex("by_share_and_wish", (q) => q.eq("shareId", share._id))
     .take(LIMITS.wishesPerList);
-  return rows.filter(({ optionIds }) => optionIds.length > 0);
-}
 
 export const forList = query({
   args: { listId: v.string() },
@@ -74,12 +74,19 @@ export const forList = query({
     const shares = (await activeShares(ctx, list._id)).reverse();
     return Promise.all(
       shares.map(async (share) => {
+        const rows = await selectionOf(ctx, share);
         // How much of each idea it shows. An option that was added later is not part of it yet.
-        const ideas = (await selectionOf(ctx, share)).map(({ wishId, optionIds, offerIds }) => {
-          return { wishId, options: optionIds.length, offers: offerIds.length };
-        });
-        const { _id: id, label, role, expiresAt } = share;
-        return { id, label, role, expiresAt, ideas };
+        const ideas = rows
+          .filter(({ optionIds }) => optionIds.length > 0)
+          .map(({ wishId, optionIds, offerIds }) => {
+            return { wishId, options: optionIds.length, offers: offerIds.length };
+          });
+        /** Ideas of which it showed more options until their prices changed. */
+        const held = rows
+          .filter((row) => row.held && row.held.optionIds.length > 0)
+          .map(({ wishId }) => wishId);
+        const { _id: id, label, role, expiresAt, cap = null } = share;
+        return { id, label, role, expiresAt, cap, ideas, held };
       }),
     );
   },
@@ -91,10 +98,12 @@ export const get = query({
     const share = await findOwnShare(ctx, shareId);
     if (!share) return null;
     const { _id: id, listId, label, role, state, version, greeting, expiresAt } = share;
-    const { language = null } = share;
-    const rows = await selectionOf(ctx, share);
-    const selection: Selection = rows.flatMap((row) => [...row.optionIds, ...row.offerIds]);
-    const details = { label, greeting, expiresAt, language };
+    const { language = null, cap = null } = share;
+    /** Everything that was approved. The cap may hold some of it back. */
+    const selection: Selection = (await selectionOf(ctx, share))
+      .map(approvedBy)
+      .flatMap(({ optionIds, offerIds }) => [...optionIds, ...offerIds]);
+    const details = { label, greeting, expiresAt, language, cap };
     return { id, listId, role, state, version, ...details, selection };
   },
 });
@@ -104,6 +113,8 @@ const approval = {
   greeting: v.union(v.string(), v.null()),
   expiresAt: v.union(v.number(), v.null()),
   language: v.union(language, v.null()),
+  /** The highest price of anything it shows. */
+  cap: v.union(price, v.null()),
   /** Versions of everything the organiser saw in the preview. */
   listRevision: v.number(),
   wishes: v.array(
@@ -120,6 +131,7 @@ type Details = {
   greeting: string | null;
   expiresAt: number | null;
   language: Language | null;
+  cap: Price | null;
 };
 
 /** What the organiser said about the link itself. */
@@ -128,6 +140,7 @@ const checkDetails = (input: Details): Details => ({
   greeting: check(linkGreeting, input.greeting),
   expiresAt: check(linkExpiry(Date.now()), input.expiresAt),
   language: input.language,
+  cap: check(linkCap, input.cap),
 });
 
 type Approval = {
@@ -139,6 +152,7 @@ type Approval = {
 async function checkApproval(
   ctx: MutationCtx,
   list: Doc<"lists">,
+  cap: Price | null,
   { listRevision, wishes }: Approval,
 ): Promise<SelectedWish[]> {
   const distinct = new Set(wishes.map(({ wishId }) => wishId));
@@ -151,12 +165,13 @@ async function checkApproval(
       const wish = id && (await ctx.db.get("wishes", id));
       const usable = wish?.listId === list._id && wish.state === "listed";
       if (!usable || wish.revision !== revision) throw refuse("conflict");
-      const approved = existing(await optionsOf(ctx, wish._id), { optionIds, offerIds });
-      const complete =
-        approved.optionIds.length === optionIds.length &&
-        approved.offerIds.length === offerIds.length;
-      if (optionIds.length === 0 || !complete) throw refuse("invalid");
-      return { wishId: wish._id, ...approved };
+      const options = await optionsOf(ctx, wish._id);
+      const { shown } = divide({ cap }, wish.kind, options, { optionIds, offerIds });
+      // Nothing beyond the cap was in the preview, so nothing beyond it can have been approved.
+      const isComplete =
+        shown.optionIds.length === optionIds.length && shown.offerIds.length === offerIds.length;
+      if (optionIds.length === 0 || !isComplete) throw refuse("invalid");
+      return { wishId: wish._id, ...shown };
     }),
   );
 }
@@ -198,7 +213,7 @@ export const insert = internalMutation({
     if (existing) return existing._id;
 
     const details = checkDetails(args);
-    const wishes = await checkApproval(ctx, list, args);
+    const wishes = await checkApproval(ctx, list, details.cap, args);
     if ((await activeShares(ctx, list._id)).length >= LIMITS.linksPerList) throw refuse("limit");
     const fields = { listId: list._id, draftKey, role, ...details, publicId };
     const shareId = await insertShare(ctx, { ...fields, secretDigest }, wishes);
@@ -215,12 +230,15 @@ export const update = mutation({
     const share = await requireActiveShare(ctx, shareId);
     const list = await requireEditableList(ctx, share.listId);
     const details = checkDetails(args);
-    const wishes = await checkApproval(ctx, list, args);
+    const wishes = await checkApproval(ctx, list, details.cap, args);
     await ctx.db.patch("shares", share._id, details);
     await selectOptions(ctx, share._id, wishes);
-    // Guests notice these two, so a page that is open has to load them again.
-    const { greeting, language = null } = share;
-    if (details.greeting !== greeting || details.language !== language) {
+    // Guests notice these, so a page that is open has to load them again. A cap can hide a price
+    // without hiding anything else.
+    const { greeting, language = null, cap = null } = share;
+    const isSameCap =
+      details.cap?.amountMinor === cap?.amountMinor && details.cap?.currency === cap?.currency;
+    if (details.greeting !== greeting || details.language !== language || !isSameCap) {
       await changeMarker(ctx, share._id);
     }
     return null;
@@ -228,8 +246,9 @@ export const update = mutation({
 });
 
 /**
- * Puts one idea on a link, with everything that belongs to it now, or takes it off. For organisers
- * who are looking at the idea already and don't want to go through the whole link again.
+ * Puts one idea on a link, with everything that belongs to it now and is within the cap, or takes
+ * it off. For organisers who are looking at the idea already and don't want to go through the whole
+ * link again.
  */
 export const showWish = mutation({
   args: {
@@ -246,11 +265,12 @@ export const showWish = mutation({
     if (wish?.listId !== share.listId || wish.state !== "listed") throw refuse("not_found");
     if (wish.revision !== revision) throw refuse("conflict");
     const options = shown ? await optionsOf(ctx, wish._id) : [];
-    await selectWish(ctx, share._id, {
-      wishId: wish._id,
+    const { shown: selected } = divide(share, wish.kind, options, {
       optionIds: options.map(({ _id }) => _id),
       offerIds: options.flatMap(({ offers }) => offers.map((offer) => offer.id)),
     });
+    if (shown && selected.optionIds.length === 0) throw refuse("invalid");
+    await selectWish(ctx, share._id, { wishId: wish._id, ...selected });
     return null;
   },
 });

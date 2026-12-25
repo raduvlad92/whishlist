@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { selectedWishes } from "../../shared/selection.ts";
+import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
-import { Missing, type OwnList } from "./ListPage.tsx";
+import { amountOf } from "../ui/words.ts";
+import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { audience, endedOn, hasEnded, languageOf, worksUntil } from "./Links.tsx";
 import { QrCode } from "./QrCode.tsx";
 import { explain } from "./refusals.ts";
@@ -42,9 +44,10 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
   const [saved, setSaved] = useState("");
   // After the page appeared, because screen readers only notice changes to a region they know.
   useEffect(() => setSaved(isChanged ? m.saved() : ""), [isChanged]);
-  const shown = selectedWishes(list.wishes, share.selection);
+  const { expiresAt, selection, cap } = share;
+  const shown = selectedWishes(list.wishes, selection, cap);
+  const held = heldBack(selectedWishes(list.wishes, selection, null), shown);
   const name = list.profileName;
-  const { expiresAt } = share;
   const ended = hasEnded(share);
   return (
     <Screen
@@ -91,17 +94,15 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
             </p>
           )}
           {shown.length === 0 && <p className="mt-2 text-muted">{m.link_shows_nothing()}</p>}
-          <ul className="mt-4 divide-y divide-line rounded-md bg-surface shadow-sheet empty:hidden">
-            {shown.map(({ id, title, options }) => {
-              const labels = options.map(({ label }) => label).filter(Boolean);
-              return (
-                <li key={id} className="px-5 py-2.5 wrap-anywhere">
-                  <span className="font-bold">{title}</span>
-                  {labels.length > 0 && <span className="text-muted"> · {labels.join(", ")}</span>}
-                </li>
-              );
-            })}
-          </ul>
+          {cap && <p className="mt-2">{m.link_cap_is({ amount: amountOf(cap) })}</p>}
+          <Contents ideas={contentsOf(shown)} />
+          {cap && held.length > 0 && (
+            <div className="mt-5">
+              <h3 className="text-lg font-extrabold">{m.held_title()}</h3>
+              <p className="text-muted">{m.held_body({ amount: amountOf(cap) })}</p>
+              <Contents ideas={held} />
+            </div>
+          )}
           <Link to="edit" className={buttonStyle("secondary", "mt-5")}>
             <Icon name="edit" />
             {m.change_link()}
@@ -115,6 +116,46 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
         </div>
       </div>
     </Screen>
+  );
+}
+
+/** An idea on a link, with the names of what belongs to it. */
+type Content = { id: string; title: string; parts: string[] };
+
+const contentsOf = (wishes: OwnWish[]): Content[] =>
+  wishes.map(({ id, title, options }) => ({
+    id,
+    title,
+    parts: options.map(({ label }) => label).filter(Boolean),
+  }));
+
+/** What was approved but costs too much by now: whole options, or some of the shops of one. */
+function heldBack(approved: OwnWish[], shown: OwnWish[]): Content[] {
+  return approved.flatMap(({ id, title, options }) => {
+    const visible = shown.find((wish) => wish.id === id)?.options ?? [];
+    const held = options.flatMap((option) => {
+      const same = visible.find((other) => other.id === option.id);
+      if (!same) return [option.label];
+      const isShown = (offerId: string) => same.offers.some((offer) => offer.id === offerId);
+      const shops = option.offers.filter((offer) => !isShown(offer.id));
+      return shops.map(({ url }) =>
+        option.label ? `${option.label} (${shopHost(url)})` : shopHost(url),
+      );
+    });
+    return held.length > 0 ? [{ id, title, parts: held.filter(Boolean) }] : [];
+  });
+}
+
+function Contents({ ideas }: { ideas: Content[] }) {
+  return (
+    <ul className="mt-4 divide-y divide-line rounded-md bg-surface shadow-sheet empty:hidden">
+      {ideas.map(({ id, title, parts }) => (
+        <li key={id} className="px-5 py-2.5 wrap-anywhere">
+          <span className="font-bold">{title}</span>
+          {parts.length > 0 && <span className="text-muted"> · {parts.join(", ")}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
 

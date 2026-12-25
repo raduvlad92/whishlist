@@ -1,4 +1,6 @@
 import type { WithoutSystemFields } from "convex/server";
+import { withinCap } from "../../shared/caps.ts";
+import type { Kind } from "../../shared/kinds.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 
@@ -42,17 +44,50 @@ export async function announceEdit(ctx: MutationCtx, listId: Id<"lists">): Promi
 export type Selected = Pick<Doc<"shareSelections">, "optionIds" | "offerIds">;
 export type SelectedWish = Selected & { wishId: Id<"wishes"> };
 
-/** The part of a selection that exists. A shop link counts only together with its option. */
-export function existing(
+/** Everything that the organiser approved for a wish, whether or not it is within the cap now. */
+export const approvedBy = ({ optionIds, offerIds, held }: Doc<"shareSelections">): Selected => ({
+  optionIds: [...optionIds, ...(held?.optionIds ?? [])],
+  offerIds: [...offerIds, ...(held?.offerIds ?? [])],
+});
+
+/**
+ * An option as a link shows it: with the shops that were approved, and nothing beyond its cap. Null
+ * if the link does not show it.
+ */
+export function onLink(
+  { cap = null }: Pick<Doc<"shares">, "cap">,
+  kind: Kind,
+  option: Doc<"options"> | null,
+  { optionIds, offerIds }: { optionIds: string[]; offerIds: string[] },
+): Doc<"options"> | null {
+  if (!option || !optionIds.includes(option._id)) return null;
+  const offers = option.offers.filter(({ id }) => offerIds.includes(id));
+  return withinCap(kind, { ...option, offers }, cap);
+}
+
+/**
+ * Divides what was approved for a wish into what the link shows and what its cap holds back. What
+ * no longer exists is in neither. A shop link counts only together with its option.
+ */
+export function divide(
+  share: Pick<Doc<"shares">, "cap">,
+  kind: Kind,
   options: Doc<"options">[],
-  selected: { optionIds: string[]; offerIds: string[] },
-): Selected {
-  const kept = options.filter(({ _id }) => selected.optionIds.includes(_id));
-  const offerIds = kept.flatMap(({ offers }) => offers.map(({ id }) => id));
-  return {
-    optionIds: kept.map(({ _id }) => _id),
-    offerIds: offerIds.filter((id) => selected.offerIds.includes(id)),
-  };
+  approved: { optionIds: string[]; offerIds: string[] },
+): { shown: Selected; held: Selected } {
+  const shown: Selected = { optionIds: [], offerIds: [] };
+  const held: Selected = { optionIds: [], offerIds: [] };
+  for (const option of options) {
+    if (!approved.optionIds.includes(option._id)) continue;
+    const visible = onLink(share, kind, option, approved);
+    (visible ? shown : held).optionIds.push(option._id);
+    for (const { id } of option.offers) {
+      if (!approved.offerIds.includes(id)) continue;
+      const isVisible = visible?.offers.some((offer) => offer.id === id) ?? false;
+      (isVisible ? shown : held).offerIds.push(id);
+    }
+  }
+  return { shown, held };
 }
 
 type NewShare = Omit<WithoutSystemFields<Doc<"shares">>, "state" | "version">;
@@ -68,7 +103,7 @@ export async function insertShare(
   return shareId;
 }
 
-/** Makes a link show exactly these wishes and options. */
+/** Makes a link show exactly these wishes and options, which are all within its cap. */
 export async function selectOptions(
   ctx: MutationCtx,
   shareId: Id<"shares">,
@@ -78,60 +113,76 @@ export async function selectOptions(
     .query("shareSelections")
     .withIndex("by_share_and_wish", (q) => q.eq("shareId", shareId))
     .collect();
+  const gone = old.filter((selection) => !wishes.some(({ wishId }) => wishId === selection.wishId));
   // A new link needs its first marker, whatever it shows.
   let changed = old.length === 0;
-  for (const selection of old) {
-    const wish = wishes.find(({ wishId }) => wishId === selection.wishId);
-    if (wish && isSame(wish, selection)) continue;
-    changed = true;
-    if (!wish) await ctx.db.delete("shareSelections", selection._id);
-    else await ctx.db.patch("shareSelections", selection._id, { ...wish, view: newOpaqueValue() });
-  }
-  for (const wish of wishes) {
-    if (old.some(({ wishId }) => wishId === wish.wishId)) continue;
-    changed = true;
-    await addSelection(ctx, shareId, wish);
+  for (const wish of [...gone.map(({ wishId }) => ({ wishId, ...nothing })), ...wishes]) {
+    const selection = old.find(({ wishId }) => wishId === wish.wishId);
+    if (await place(ctx, shareId, selection, wish)) changed = true;
   }
   if (changed) await changeMarker(ctx, shareId);
 }
-
-async function addSelection(
-  ctx: MutationCtx,
-  shareId: Id<"shares">,
-  wish: SelectedWish,
-): Promise<void> {
-  await ctx.db.insert("shareSelections", { shareId, ...wish, view: newOpaqueValue() });
-  await ctx.db.patch("wishes", wish.wishId, { wasShared: true });
-}
-
-const isSame = (a: Selected, b: Selected) =>
-  haveSameItems(a.optionIds, b.optionIds) && haveSameItems(a.offerIds, b.offerIds);
-const haveSameItems = (a: string[], b: string[]) =>
-  a.length === b.length && a.every((item) => b.includes(item));
 
 /** Makes a link show exactly this much of one wish, and nothing of it if no option is selected. */
 export async function selectWish(
   ctx: MutationCtx,
   shareId: Id<"shares">,
-  { wishId, ...selected }: SelectedWish,
+  wish: SelectedWish,
 ): Promise<void> {
   const old = await ctx.db
     .query("shareSelections")
-    .withIndex("by_share_and_wish", (q) => q.eq("shareId", shareId).eq("wishId", wishId))
+    .withIndex("by_share_and_wish", (q) => q.eq("shareId", shareId).eq("wishId", wish.wishId))
     .unique();
-  if (old ? isSame(old, selected) : selected.optionIds.length === 0) return;
-  if (old && selected.optionIds.length > 0) return setSelected(ctx, old, selected);
-  if (old) await ctx.db.delete("shareSelections", old._id);
-  else await addSelection(ctx, shareId, { wishId, ...selected });
-  await changeMarker(ctx, shareId);
+  if (await place(ctx, shareId, old, wish)) await changeMarker(ctx, shareId);
 }
 
-/** Changes what a link shows for one wish. It invalidates what guests have loaded. */
-export async function setSelected(
+const nothing: Selected = { optionIds: [], offerIds: [] };
+const shows = ({ optionIds }: Selected) => optionIds.length > 0;
+const isSame = (a: Selected, b: Selected) =>
+  haveSameItems(a.optionIds, b.optionIds) && haveSameItems(a.offerIds, b.offerIds);
+const haveSameItems = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((item) => b.includes(item));
+
+/**
+ * Replaces what the organiser approved for one wish on a link, including whatever the cap held
+ * back. Answers whether anyone with the link can see a difference.
+ */
+async function place(
+  ctx: MutationCtx,
+  shareId: Id<"shares">,
+  old: Doc<"shareSelections"> | null | undefined,
+  { wishId, ...selected }: SelectedWish,
+): Promise<boolean> {
+  if (!shows(selected)) {
+    if (old) await ctx.db.delete("shareSelections", old._id);
+    return old ? shows(old) : false;
+  }
+  const isNews = !old || !isSame(old, selected);
+  const view = isNews ? newOpaqueValue() : old.view;
+  if (old) await ctx.db.patch("shareSelections", old._id, { ...selected, held: undefined, view });
+  else {
+    await ctx.db.insert("shareSelections", { shareId, wishId, ...selected, view });
+    await ctx.db.patch("wishes", wishId, { wasShared: true });
+  }
+  return isNews;
+}
+
+/**
+ * Works out again what a link shows of a wish that was edited. It invalidates what guests have
+ * loaded, unless the link showed nothing of it before and still doesn't.
+ */
+export async function refreshSelection(
   ctx: MutationCtx,
   selection: Doc<"shareSelections">,
-  selected: Selected,
+  { kind }: Doc<"wishes">,
+  options: Doc<"options">[],
 ): Promise<void> {
-  await ctx.db.patch("shareSelections", selection._id, { ...selected, view: newOpaqueValue() });
-  await changeMarker(ctx, selection.shareId);
+  const share = (await ctx.db.get("shares", selection.shareId))!;
+  const { shown, held } = divide(share, kind, options, approvedBy(selection));
+  await ctx.db.patch("shareSelections", selection._id, {
+    ...shown,
+    held: shows(held) || held.offerIds.length > 0 ? held : undefined,
+    view: newOpaqueValue(),
+  });
+  if (shows(selection) || shows(shown)) await changeMarker(ctx, share._id);
 }

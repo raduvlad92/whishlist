@@ -3,11 +3,13 @@ import type { FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../convex/_generated/api.js";
+import { optionExcess, withinCap } from "../../shared/caps.ts";
 import type { Language } from "../../shared/languages.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { languageNames, regionalLocale } from "../ui/language.ts";
+import { amountOf } from "../ui/words.ts";
 import { formatDate, lastDayBefore } from "./dates.ts";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
 import { explain } from "./refusals.ts";
@@ -31,13 +33,37 @@ export const endedOn = (expiresAt: number) => m.link_ended(lastDay(expiresAt));
 export const languageOf = (language: Language) =>
   m.link_language_is({ language: languageNames[language] });
 
-/** How much of an idea a link shows. Only what was selected, so something may have come later. */
-export function shownPart({ ideas }: OwnLink, wish: OwnWish): "none" | "part" | "all" {
-  const shown = ideas.find(({ wishId }) => wishId === wish.id);
-  if (!shown) return "none";
-  const offers = wish.options.reduce((sum, option) => sum + option.offers.length, 0);
-  return shown.options === wish.options.length && shown.offers === offers ? "all" : "part";
+const count = (options: OwnWish["options"]) => ({
+  options: options.length,
+  offers: options.reduce((sum, { offers }) => sum + offers.length, 0),
+});
+const isAtLeast = (a: ReturnType<typeof count>, b: ReturnType<typeof count>) =>
+  a.options >= b.options && a.offers >= b.offers;
+
+/**
+ * How much of an idea a link shows. Only what was selected, so something may have come later. "all"
+ * means everything within the link's highest price, and "unfit" that nothing is.
+ */
+export function shownPart(
+  { ideas, cap }: OwnLink,
+  { id, kind, options }: OwnWish,
+): "none" | "part" | "all" | "unfit" {
+  const possible = count(options.flatMap((option) => withinCap(kind, option, cap) ?? []));
+  const shown = ideas.find(({ wishId }) => wishId === id);
+  if (!shown) return possible.options > 0 ? "none" : "unfit";
+  return isAtLeast(shown, possible) ? "all" : "part";
 }
+
+/** Ideas that were only jotted down have no price, so a link with a highest price can't take them. */
+export const lacksPrice = ({ cap }: OwnLink, { kind, options }: OwnWish) =>
+  options.every((option) => optionExcess(kind, option, cap) === "unpriced");
+
+/** Whether the highest price of a link leaves out some of an idea. */
+export const isLimited = ({ cap }: OwnLink, { kind, options }: OwnWish) =>
+  !isAtLeast(
+    count(options.flatMap((option) => withinCap(kind, option, cap) ?? [])),
+    count(options),
+  );
 
 /** Puts ideas on a link or takes them off. Nobody has to wait before pressing the next button. */
 export function useShowing() {
@@ -95,7 +121,7 @@ export function Links({ list, links }: Props) {
         </div>
       ) : (
         <ul className="divide-y divide-line border-t border-line">
-          {links.map(({ id, label, role, ideas, expiresAt }, index) => (
+          {links.map(({ id, label, role, ideas, expiresAt, cap }, index) => (
             <li
               key={id}
               className={`relative flex items-center gap-3 px-4 py-2.5 hover:bg-tint ${showsAll || index < FEW ? "" : "max-lg:hidden"}`}
@@ -108,6 +134,7 @@ export function Links({ list, links }: Props) {
                 </h3>
                 <p className="text-muted">
                   {audience(role, list)} · {m.ideas_shown({ count: ideas.length, total })}
+                  {cap && ` · ${m.link_cap_short({ amount: amountOf(cap) })}`}
                 </p>
                 {expiresAt !== null && (
                   <p className="text-muted">
