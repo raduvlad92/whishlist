@@ -8,12 +8,14 @@ import { isOpen } from "../../shared/lists.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { arrange, Finder, wholeList } from "../ui/Finder.tsx";
-import { MostWanted } from "../ui/MostWanted.tsx";
+import { Chips, PriceTag } from "../ui/Chips.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
 import { Terms } from "../ui/Terms.tsx";
-import { priceText } from "../ui/words.ts";
+import { priceSummary, priceText } from "../ui/words.ts";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
+import { QuickAdd } from "./QuickAdd.tsx";
 import { explain, refusalOf } from "./refusals.ts";
 import { Notice } from "./Screen.tsx";
 import { useView } from "./views.ts";
@@ -24,10 +26,12 @@ type Props = {
   /** A closed list can still be read, but offers nothing to change. */
   list: OwnList;
   batches: FunctionReturnType<typeof api.owner.imports.unfinished>;
+  /** Whether there are links, which never show new ideas by themselves. */
+  isShared: boolean;
 };
 
 /** The ideas on a list, with everything that can be done with them. */
-export function Ideas({ list, batches }: Props) {
+export function Ideas({ list, batches, isShared }: Props) {
   const [announcement, setAnnouncement] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const [view, change] = useView(list.id, wholeList);
@@ -40,34 +44,35 @@ export function Ideas({ list, batches }: Props) {
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
-          {m.ideas()}
-        </h2>
-        {canChange && (
-          <div className="flex flex-wrap gap-2">
-            <Link to="paste" className={buttonStyle("secondary")}>
+      <h2 ref={heading} tabIndex={-1} className="text-2xl font-extrabold">
+        {m.ideas()}
+      </h2>
+      {canChange && (
+        <>
+          <QuickAdd list={list} isShared={isShared} onAdded={() => change(wholeList)} />
+          <div className="mt-2 -ml-2 flex flex-wrap">
+            <Link to="wishes/new" className={buttonStyle("quiet")}>
+              {m.add_with_details()}
+            </Link>
+            <Link to="paste" className={buttonStyle("quiet")}>
               {m.paste_links()}
             </Link>
-            <Link to="wishes/new" className={buttonStyle()}>
-              {m.add_idea()}
-            </Link>
+            {wishes.length > 1 && (
+              <Link to="order" className={buttonStyle("quiet")}>
+                {m.change_order()}
+              </Link>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
       {canChange &&
         batches.map(({ id, waiting }) => (
-          <Link key={id} to={`paste/${id}`} className={buttonStyle("quiet", "mt-2 -ml-2")}>
+          <Link key={id} to={`paste/${id}`} className={buttonStyle("secondary", "mt-2")}>
             {m.unfinished_paste({ count: waiting })}
           </Link>
         ))}
-      {canChange && wishes.length > 1 && (
-        <Link to="order" className={buttonStyle("quiet", "mt-2 -ml-2")}>
-          {m.change_order()}
-        </Link>
-      )}
       {wishes.length === 0 && (
-        <p className="mt-4 text-muted">{canChange ? m.no_ideas() : m.no_ideas_left()}</p>
+        <p className="mt-4 text-lg text-muted">{canChange ? m.no_ideas() : m.no_ideas_left()}</p>
       )}
       <Finder
         view={view}
@@ -78,9 +83,9 @@ export function Ideas({ list, batches }: Props) {
         onChange={change}
         onShowAll={() => change({ ...wholeList, sort: view.sort, currency: view.currency })}
       />
-      <ul className="mt-4 grid gap-3">
+      <ul className="mt-5 divide-y divide-line rounded-md bg-surface shadow-sheet empty:hidden">
         {ideas.map((wish) => (
-          <li key={wish.id} hidden={!shown.has(wish)}>
+          <li key={wish.id} hidden={!shown.has(wish)} className="p-4 sm:p-5">
             <Wish
               wish={wish}
               canChange={canChange}
@@ -117,27 +122,37 @@ function Wish({ wish, canChange, onRemoved }: WishProps) {
     }
   }
 
+  const hasSeveral = wish.options.length > 1;
   const options = wish.options.flatMap(({ id, label, price, offers }) => {
-    const text = [label, price && priceText(wish.kind, price)].filter(Boolean).join(" · ");
+    // The price of a single option stands beside the title.
+    const amount = hasSeveral && price && priceText(wish.kind, price);
+    const text = [label, amount].filter(Boolean).join(" · ");
     if (!text && offers.length === 0) return [];
     return [
-      <li key={id}>
-        {text}
+      <li key={id} className="flex flex-wrap items-center gap-x-4">
+        {text && <span className="wrap-anywhere">{text}</span>}
         <Shops kind={wish.kind} offers={offers} />
       </li>,
     ];
   });
+  const price = priceSummary(wish.kind, wish.options);
   return (
-    <article aria-labelledby={headingId} className="rounded-2xl border border-line bg-surface p-5">
-      <h3 id={headingId} className="font-display text-lg font-semibold text-balance">
-        {wish.title}
-      </h3>
-      {wish.mostWanted && <MostWanted />}
+    <article aria-labelledby={headingId}>
+      <Chips kind={wish.kind} mostWanted={wish.mostWanted} />
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <h3
+          id={headingId}
+          className="min-w-0 flex-1 basis-40 text-xl font-extrabold wrap-anywhere"
+        >
+          {wish.title}
+        </h3>
+        {price && <PriceTag>{price}</PriceTag>}
+      </div>
       {wish.note && <p className="mt-1 whitespace-pre-line text-muted">{wish.note}</p>}
-      <Terms {...wish} />
+      <Terms terms={wish.terms} />
       {options.length > 0 && <ul className="mt-1">{options}</ul>}
       {wish.tags.length > 0 && (
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-1 text-muted">
           {m.tagged()} {wish.tags.join(", ")}
         </p>
       )}
@@ -153,12 +168,13 @@ function Wish({ wish, canChange, onRemoved }: WishProps) {
           onNo={close}
         />
       ) : (
-        <div className="mt-2 -mb-2 -ml-2 flex flex-wrap gap-2">
+        <div className="mt-1 -mb-2 -ml-2 flex flex-wrap gap-2">
           <Link
             to={`wishes/${wish.id}`}
             aria-label={m.edit_idea({ title: wish.title })}
             className={buttonStyle("quiet")}
           >
+            <Icon name="edit" />
             {m.edit()}
           </Link>
           <Button
@@ -167,6 +183,7 @@ function Wish({ wish, canChange, onRemoved }: WishProps) {
             aria-label={m.remove_idea({ title: wish.title })}
             onClick={ask}
           >
+            <Icon name="remove" />
             {m.remove()}
           </Button>
         </div>

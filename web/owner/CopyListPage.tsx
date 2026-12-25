@@ -40,8 +40,8 @@ function CopyListForm({ list }: { list: OwnList }) {
   });
 
   return (
-    <Screen title={m.copy_list()} intro={m.copy_list_intro()}>
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
+    <Screen title={m.copy_list()} intro={m.copy_list_intro()} back={{ to: `/lists/${list.id}`, label: list.title }}>
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
         <Field label={m.list_title()} error={showErrors ? titleProblem : undefined}>
           {(control) => (
             <input
@@ -65,8 +65,8 @@ function CopyListForm({ list }: { list: OwnList }) {
         </Field>
         {list.wishes.length > 0 && (
           <fieldset>
-            <legend className="font-semibold">{m.copy_list_ideas()}</legend>
-            <p className="text-sm text-muted">{m.copy_list_ideas_hint()}</p>
+            <legend className="font-bold">{m.copy_list_ideas()}</legend>
+            <p className="text-muted">{m.copy_list_ideas_hint()}</p>
             <div className="-ml-2 flex flex-wrap">
               <Button look="quiet" onClick={() => setLeft([])}>
                 {m.select_all()}
@@ -75,13 +75,14 @@ function CopyListForm({ list }: { list: OwnList }) {
                 {m.select_none()}
               </Button>
             </div>
-            <div className="grid gap-2">
+            <div className="mt-1 divide-y divide-line overflow-hidden rounded-md bg-surface shadow-sheet">
               {list.wishes.map((wish) => {
                 const labels = wish.options.map(({ label }) => label).filter(Boolean);
                 return (
                   <Choice
                     key={wish.id}
                     type="checkbox"
+                    isFlat
                     title={wish.title}
                     hint={labels.join(", ") || undefined}
                     checked={!left.includes(wish.id)}

@@ -39,7 +39,7 @@ function PasteForm({ list }: { list: OwnList }) {
   });
 
   return (
-    <Screen title={m.paste_title()} intro={m.paste_intro()}>
+    <Screen title={m.paste_title()} intro={m.paste_intro()} back={{ to: `/lists/${list.id}`, label: list.title }}>
       <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
         <Field
           label={m.paste_field()}
@@ -64,7 +64,7 @@ function PasteForm({ list }: { list: OwnList }) {
           </p>
         )}
         {problem && <Notice>{problem}</Notice>}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={saving}>
             {saving ? m.saving() : m.check_links()}
           </Button>

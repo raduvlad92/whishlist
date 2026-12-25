@@ -52,8 +52,8 @@ function ListForm({ list }: { list: OwnList }) {
   };
 
   return (
-    <Screen title={m.edit_list()}>
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
+    <Screen title={m.edit_list()} back={{ to: `/lists/${list.id}`, label: list.title }}>
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
         <Field label={m.list_title()} error={showErrors ? errors.title : undefined}>
           {(control) => (
             <input

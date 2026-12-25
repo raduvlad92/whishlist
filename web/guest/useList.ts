@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ListView, Receipt } from "../../shared/contracts.ts";
 import { suggestLanguage } from "../ui/language.ts";
+import { rememberList } from "./lastList.ts";
 import { exchange, getList, getVersion, type Result, reveal } from "./api.ts";
 
 const POLL_MS = 10_000;
@@ -18,10 +19,11 @@ export function useList(publicId: string) {
 
   const show = useCallback((list: ListView) => {
     marker.current = list.marker;
+    rememberList(publicId);
     suggestLanguage(list.language);
     setState({ status: "ready", list });
     setStale(false);
-  }, []);
+  }, [publicId]);
 
   const open = useCallback(async () => {
     setState({ status: "loading" });

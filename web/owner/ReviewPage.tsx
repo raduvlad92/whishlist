@@ -65,13 +65,13 @@ function Review({ list, batch }: { list: OwnList; batch: Batch }) {
     });
 
   return (
-    <Screen title={m.review_title()} intro={m.review_intro()}>
+    <Screen title={m.review_title()} intro={m.review_intro()} back={{ to: `/lists/${list.id}`, label: list.title }}>
       <div className="mt-6">
-        <h2 ref={progress} tabIndex={-1} className="text-xl font-semibold">
+        <h2 ref={progress} tabIndex={-1} className="text-xl font-extrabold">
           {finished ? m.review_done() : m.review_progress({ decided, total: rows.length })}
         </h2>
         {waiting > 0 && <p className="mt-1 text-muted">{m.links_waiting({ count: waiting })}</p>}
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-3">
           {ready.length > 0 && (
             <Button disabled={busy} onClick={() => void addReady()}>
               {m.add_ready({ count: ready.length })}

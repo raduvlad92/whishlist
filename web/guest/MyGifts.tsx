@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import type { Receipt } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
 import { getReceipts } from "./api.ts";
-import { Button } from "../ui/Button.tsx";
+import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { Gift } from "./Gift.tsx";
+import { Invitation } from "./Invitation.tsx";
+import { lastList } from "./lastList.ts";
 import { Message, Page } from "../ui/Page.tsx";
 
 type State = { status: "loading" | "failed" } | { status: "ready"; receipts: Receipt[] };
@@ -12,6 +15,7 @@ type State = { status: "loading" | "failed" } | { status: "ready"; receipts: Rec
 export function MyGifts() {
   const [state, setState] = useState<State>({ status: "loading" });
   const [announcement, setAnnouncement] = useState("");
+  const [list] = useState(lastList);
   const load = useCallback(async () => {
     const result = await getReceipts();
     setState(result.ok ? { status: "ready", ...result.data } : { status: "failed" });
@@ -30,6 +34,12 @@ export function MyGifts() {
 
   return (
     <Page title={m.my_gifts()} announcement={announcement}>
+      {list && (
+        <a href={`/g/${list}`} className={buttonStyle("quiet", "mb-3 -ml-2")}>
+          <Icon name="back" className="size-4" />
+          {m.back_to_list()}
+        </a>
+      )}
       {state.status === "loading" && <p className="text-muted">{m.loading_gifts()}</p>}
       {state.status === "failed" && (
         <Message title={m.failed_gifts_title()} body={m.failed_body()}>
@@ -55,6 +65,7 @@ export function MyGifts() {
                 />
               ))}
             </div>
+            <Invitation />
           </>
         ))}
     </Page>

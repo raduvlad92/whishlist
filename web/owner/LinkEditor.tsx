@@ -14,10 +14,10 @@ import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Cover } from "../ui/Cover.tsx";
 import { Field } from "../ui/Field.tsx";
-import { Greeting } from "../ui/Greeting.tsx";
 import { languageNames } from "../ui/language.ts";
 import { Options, PriceSource } from "../ui/Options.tsx";
-import { Terms } from "../ui/Terms.tsx";
+import { More } from "../ui/More.tsx";
+import { Themed } from "../ui/Themed.tsx";
 import { chooseText, kindText, priceText } from "../ui/words.ts";
 import { endOf, lastDayBefore, today } from "./dates.ts";
 import { Choice } from "./FormParts.tsx";
@@ -113,9 +113,18 @@ function Choices({
   const everything = list.wishes.flatMap(({ options }) => options.flatMap(withShops));
   const problem = showErrors ? errors.selection : undefined;
 
+  const page = `/lists/${list.id}`;
+  const canClear = shown.length === list.wishes.length;
   return (
-    <Screen title={share ? m.change_link() : m.create_link()}>
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
+    <Screen
+      title={share ? m.change_link() : m.create_link()}
+      back={
+        share
+          ? { to: `${page}/links/${share.id}`, label: share.label }
+          : { to: page, label: list.title }
+      }
+    >
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-7">
         <Field
           label={m.link_label()}
           hint={m.link_label_hint()}
@@ -133,8 +142,8 @@ function Choices({
         </Field>
         {!share && (
           <fieldset>
-            <legend className="font-semibold">{m.audience_question()}</legend>
-            <div className="mt-1 grid gap-2 sm:grid-cols-2">
+            <legend className="font-bold">{m.audience_question()}</legend>
+            <div className="mt-1.5 grid gap-3 sm:grid-cols-2">
               <Choice
                 type="radio"
                 name="role"
@@ -154,6 +163,37 @@ function Choices({
             </div>
           </fieldset>
         )}
+        <fieldset aria-describedby={problem && "selection-error"}>
+          <legend className="font-bold">{m.selection_question()}</legend>
+          <p className="text-muted">{m.selection_hint()}</p>
+          <div className="mt-2 divide-y divide-line overflow-hidden rounded-md bg-surface shadow-sheet">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 bg-tint px-3 py-1.5">
+              <p className="font-bold">
+                {m.selected_count({ count: shown.length, total: list.wishes.length })}
+              </p>
+              <Button
+                look="quiet"
+                onClick={() => onChange({ selection: canClear ? [] : everything })}
+              >
+                {canClear ? m.select_none() : m.select_all()}
+              </Button>
+            </div>
+            {list.wishes.map((wish) => (
+              <WishChoice
+                key={wish.id}
+                wish={wish}
+                selection={selection}
+                invalid={problem !== undefined}
+                onSelect={select}
+              />
+            ))}
+          </div>
+          {problem && (
+            <p id="selection-error" className="mt-1 font-medium text-danger">
+              {problem}
+            </p>
+          )}
+        </fieldset>
         <Field label={m.greeting()} hint={m.greeting_hint()}>
           {(control) => (
             <textarea
@@ -165,73 +205,52 @@ function Choices({
             />
           )}
         </Field>
-        <Field
-          label={m.link_expiry()}
-          hint={m.link_expiry_hint()}
-          error={showErrors ? errors.expiresAt : undefined}
+        <More
+          title={m.link_more()}
+          startsOpen={fields.expiresAt !== null || fields.language !== null}
+          hasProblem={showErrors && errors.expiresAt !== undefined}
         >
-          {(control) => (
-            <input
-              {...control}
-              type="date"
-              min={today()}
-              value={fields.expiresAt === null ? "" : lastDayBefore(fields.expiresAt)}
-              onChange={({ target: { value } }) =>
-                onChange({ expiresAt: value ? endOf(value) : null })
-              }
-            />
-          )}
-        </Field>
-        <Field label={m.link_language()} hint={m.link_language_hint()}>
-          {(control) => (
-            <select
-              {...control}
-              value={fields.language ?? ""}
-              onChange={({ target: { value } }) =>
-                onChange({ language: (value as Language) || null })
-              }
-            >
-              <option value="">{m.link_language_auto()}</option>
-              {LANGUAGES.map((language) => (
-                <option key={language} value={language} lang={language}>
-                  {languageNames[language]}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <fieldset aria-describedby={problem && "selection-error"}>
-          <legend className="font-semibold">{m.selection_question()}</legend>
-          <p className="text-sm text-muted">{m.selection_hint()}</p>
-          <Button
-            look="quiet"
-            className="-ml-2"
-            onClick={() => onChange({ selection: everything })}
+          <Field
+            label={m.link_expiry()}
+            hint={m.link_expiry_hint()}
+            error={showErrors ? errors.expiresAt : undefined}
           >
-            {m.select_all()}
-          </Button>
-          <ul className="grid gap-3">
-            {list.wishes.map((wish) => (
-              <li key={wish.id}>
-                <WishChoice
-                  wish={wish}
-                  selection={selection}
-                  invalid={problem !== undefined}
-                  onSelect={select}
-                />
-              </li>
-            ))}
-          </ul>
-          {problem && (
-            <p id="selection-error" className="mt-1 text-sm font-medium text-danger">
-              {problem}
-            </p>
-          )}
-        </fieldset>
-        <div className="flex flex-wrap gap-2">
+            {(control) => (
+              <input
+                {...control}
+                type="date"
+                min={today()}
+                value={fields.expiresAt === null ? "" : lastDayBefore(fields.expiresAt)}
+                onChange={({ target: { value } }) =>
+                  onChange({ expiresAt: value ? endOf(value) : null })
+                }
+              />
+            )}
+          </Field>
+          <Field label={m.link_language()} hint={m.link_language_hint()}>
+            {(control) => (
+              <select
+                {...control}
+                value={fields.language ?? ""}
+                onChange={({ target: { value } }) =>
+                  onChange({ language: (value as Language) || null })
+                }
+              >
+                <option value="">{m.link_language_auto()}</option>
+                {LANGUAGES.map((language) => (
+                  <option key={language} value={language} lang={language}>
+                    {languageNames[language]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        </More>
+        {/* Always in reach, because a list can be long. */}
+        <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-3 border-t-2 border-line bg-canvas px-4 py-3 sm:mx-0 sm:px-0">
           <Button type="submit">{m.preview()}</Button>
           <Link
-            to={share ? `/lists/${list.id}/links/${share.id}` : `/lists/${list.id}`}
+            to={share ? `${page}/links/${share.id}` : page}
             className={buttonStyle("secondary")}
           >
             {m.cancel()}
@@ -254,16 +273,17 @@ const withShops = ({ id, offers }: OwnWish["options"][number]) => [id, ...offers
 
 /** One idea to tick, or one box for each of its options if there are several. */
 function WishChoice({ wish, selection, invalid, onSelect }: WishChoiceProps) {
+  const alone = wish.options.length === 1;
   const boxes = wish.options.map((option) => {
     const { id, label, price, offers } = option;
     const selected = selection.includes(id);
     const amount = price && priceText(wish.kind, price);
-    const alone = wish.options.length === 1;
     const details = [kindText(wish.kind), label, amount].filter(Boolean).join(" · ");
     return (
       <div key={id}>
         <Choice
           type="checkbox"
+          isFlat
           title={alone ? wish.title : label}
           hint={(alone ? details : amount) || undefined}
           checked={selected}
@@ -271,30 +291,31 @@ function WishChoice({ wish, selection, invalid, onSelect }: WishChoiceProps) {
           onChange={() => onSelect(withShops(option), !selected)}
         />
         {selected && offers.length > 0 && (
-          <fieldset className="mt-2 pl-4">
-            <legend className="text-sm text-muted">{wish.kind === "experience" ? m.websites_to_show() : m.shops_to_show()}</legend>
-            <div className="mt-1 grid gap-2">
-              {offers.map((offer) => (
-                <Choice
-                  key={offer.id}
-                  type="checkbox"
-                  title={shopHost(offer.url)}
-                  hint={(offer.price && formatPrice(offer.price, getLocale())) || undefined}
-                  checked={selection.includes(offer.id)}
-                  onChange={() => onSelect([offer.id], !selection.includes(offer.id))}
-                />
-              ))}
-            </div>
+          <fieldset className="pb-2 pl-8">
+            <legend className="px-3 text-muted">
+              {wish.kind === "experience" ? m.websites_to_show() : m.shops_to_show()}
+            </legend>
+            {offers.map((offer) => (
+              <Choice
+                key={offer.id}
+                type="checkbox"
+                isFlat
+                title={shopHost(offer.url)}
+                hint={(offer.price && formatPrice(offer.price, getLocale())) || undefined}
+                checked={selection.includes(offer.id)}
+                onChange={() => onSelect([offer.id], !selection.includes(offer.id))}
+              />
+            ))}
           </fieldset>
         )}
       </div>
     );
   });
-  if (boxes.length === 1) return boxes[0];
+  if (alone) return boxes[0];
   return (
-    <fieldset className="rounded-2xl border border-line p-4">
-      <legend className="float-left mb-2 font-medium">{wish.title}</legend>
-      <div className="clear-both grid gap-2 sm:grid-cols-2">{boxes}</div>
+    <fieldset>
+      <legend className="float-left px-3 pt-3 font-extrabold">{wish.title}</legend>
+      <div className="clear-both pl-3">{boxes}</div>
     </fieldset>
   );
 }
@@ -317,43 +338,47 @@ function Preview({ list, share, fields, shown, draftKey }: StepProps & { draftKe
     const shareId = share
       ? (await update({ shareId: share.id, ...approval }), share.id)
       : await publish({ listId: list.id, draftKey, role: fields.role, ...approval });
-    void navigate(`/lists/${list.id}/links/${shareId}`, { replace: true });
+    const state = share ? null : { isNew: true };
+    void navigate(`/lists/${list.id}/links/${shareId}`, { replace: true, state });
   });
 
   return (
     <Screen key="preview" title={m.preview_title()} intro={m.preview_intro()}>
-      <div
-        data-theme={list.theme}
-        className="mt-6 rounded-3xl border-2 border-dashed border-muted bg-canvas p-4 text-ink sm:p-6"
+      <Themed
+        theme={list.theme}
+        className="mt-6 overflow-hidden rounded-md bg-canvas text-ink shadow-sheet ring-8 ring-line"
       >
-        <Cover theme={list.theme} />
-        <h2 className="mt-6 text-3xl font-bold text-balance">{list.title}</h2>
-        <Greeting>{fields.greeting.trim()}</Greeting>
-        <PriceSource wishes={shown} />
-        <div className="mt-6 grid gap-4">
-          {shown.map(({ id, title, note, mostWanted, terms, options, ...wish }) => {
-            const kind = publicKind(wish.kind);
-            // Always as if nothing had been chosen, because the real state would spoil it.
-            const action = () => <Button disabled>{chooseText(kind)}</Button>;
-            return (
-              <Card key={id} title={title} note={note} mostWanted={mostWanted} level={3}>
-                <Terms kind={kind} terms={terms} />
-                <Options
-                  kind={kind}
-                  options={options}
-                  action={fields.role === "guest" ? action : undefined}
-                />
-              </Card>
-            );
-          })}
+        <Cover title={list.title} greeting={fields.greeting.trim()} level={2} />
+        <div className="p-4 sm:p-6">
+          <PriceSource wishes={shown} />
+          <div className="mt-4 grid gap-4">
+            {shown.map((wish) => {
+              const kind = publicKind(wish.kind);
+              // Always as if nothing had been chosen, because the real state would spoil it.
+              const action = (_: unknown, look: "primary" | "soft") => (
+                <Button look={look} disabled>
+                  {chooseText(kind)}
+                </Button>
+              );
+              return (
+                <Card key={wish.id} idea={{ ...wish, kind }}>
+                  <Options
+                    kind={kind}
+                    options={wish.options}
+                    action={fields.role === "guest" ? action : undefined}
+                  />
+                </Card>
+              );
+            })}
+          </div>
         </div>
-      </div>
-      {fields.expiresAt !== null && <p className="mt-4">{worksUntil(fields.expiresAt)}</p>}
-      {fields.language && <p className="mt-4">{languageOf(fields.language)}</p>}
+      </Themed>
+      {fields.expiresAt !== null && <p className="mt-6">{worksUntil(fields.expiresAt)}</p>}
+      {fields.language && <p className="mt-2">{languageOf(fields.language)}</p>}
       <form onSubmit={submit}>
         {problem && <Notice>{problem}</Notice>}
         {conflict && <Notice>{m.preview_outdated()}</Notice>}
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div className="sticky bottom-0 -mx-4 mt-6 flex flex-wrap gap-3 border-t-2 border-line bg-canvas px-4 py-3 sm:mx-0 sm:px-0">
           <Button type="submit" disabled={saving}>
             {saving ? m.saving() : share ? m.save() : m.create_link()}
           </Button>

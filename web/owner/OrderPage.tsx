@@ -5,6 +5,7 @@ import { api } from "../../convex/_generated/api.js";
 import { moveBefore } from "../../shared/order.ts";
 import { m } from "../paraglide/messages.js";
 import { buttonStyle } from "../ui/Button.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
@@ -64,7 +65,7 @@ function Order({ list }: { list: OwnList }) {
         aria-label={(step < 0 ? m.move_up : m.move_down)({ title: wish.title })}
         // Not disabled, because that would drop the focus of whoever got it there.
         aria-disabled={isLast}
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-accent hover:bg-canvas aria-disabled:cursor-not-allowed aria-disabled:opacity-30"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-accent hover:bg-tint aria-disabled:cursor-not-allowed aria-disabled:opacity-30"
         onClick={(event: MouseEvent<HTMLElement>) => {
           if (isLast) return;
           pressed.current = event.currentTarget;
@@ -72,15 +73,13 @@ function Order({ list }: { list: OwnList }) {
           void place(wish.id, before ?? null);
         }}
       >
-        <svg viewBox="0 0 24 24" aria-hidden className="size-6 fill-none stroke-current stroke-2">
-          <path d={step < 0 ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
-        </svg>
+        <Icon name={step < 0 ? "up" : "down"} className="size-6" />
       </button>
     );
   };
 
   return (
-    <Screen title={m.change_order()} intro={m.order_intro()}>
+    <Screen title={m.change_order()} intro={m.order_intro()} back={{ to: `/lists/${list.id}`, label: list.title }}>
       <p role="status" className="sr-only">
         {status}
       </p>
@@ -91,8 +90,8 @@ function Order({ list }: { list: OwnList }) {
             key={wish.id}
             ref={row(wish.id)}
             style={{ order: ids.indexOf(wish.id) }}
-            className={`flex items-center rounded-xl border bg-surface pr-1 ${
-              dragged === wish.id ? "border-accent ring-1 ring-accent" : "border-line"
+            className={`flex items-center rounded-md bg-surface pr-1 shadow-sheet ${
+              dragged === wish.id ? "ring-2 ring-accent" : ""
             }`}
           >
             {/* Only for pointers. The arrows do the same for everyone. */}
@@ -107,7 +106,7 @@ function Order({ list }: { list: OwnList }) {
                 )}
               </svg>
             </span>
-            <span className="min-w-0 flex-1 py-2 font-medium wrap-anywhere">{wish.title}</span>
+            <span className="min-w-0 flex-1 py-2 font-bold wrap-anywhere">{wish.title}</span>
             {arrow(wish, index, -1)}
             {arrow(wish, index, 1)}
           </li>

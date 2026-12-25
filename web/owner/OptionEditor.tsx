@@ -7,6 +7,7 @@ import { m } from "../paraglide/messages.js";
 import { AmountField } from "../ui/AmountField.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import {
   emptyOffer,
   emptyOption,
@@ -55,7 +56,7 @@ export function OptionEditor({ fields, errors, onChange }: Props) {
             key={row.key}
             role="group"
             aria-label={name}
-            className="rounded-2xl border border-line bg-surface p-4"
+            className="rounded-md bg-surface p-4 shadow-sheet"
           >
             {editor(row, name)}
             {rows.length > 2 && (
@@ -77,6 +78,7 @@ export function OptionEditor({ fields, errors, onChange }: Props) {
           className="justify-self-start"
           onClick={() => onChange({ options: [...rows, emptyOption()] })}
         >
+          <Icon name="plus" />
           {m.add_option()}
         </Button>
       )}
@@ -157,6 +159,7 @@ function OptionFields(props: OptionFieldsProps) {
           className="mt-2 -ml-2"
           onClick={() => onChange({ offers: [...row.offers, emptyOffer()] })}
         >
+          <Icon name="plus" className="size-4" />
           {kind === "experience" ? m.add_website() : m.add_shop()}
         </Button>
       )}
@@ -180,7 +183,7 @@ function OfferFields(props: OfferFieldsProps) {
   const { kind, row, number, currency, errors, onChange, onRemove } = props;
   const isWebsite = kind === "experience";
   return (
-    <div className="mt-4 border-l-2 border-line pl-4">
+    <div className="mt-4 border-l-4 border-line pl-4">
       <div className={columns}>
         <Field
           label={isWebsite ? m.website_link({ number }) : m.shop_link({ number })}

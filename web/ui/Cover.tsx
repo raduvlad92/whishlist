@@ -1,77 +1,52 @@
-import type { ReactNode } from "react";
-import type { Theme } from "../../shared/themes.ts";
+import type { ReactNode, Ref } from "react";
+import { Bow } from "./Bow.tsx";
+import { Paper } from "./Paper.tsx";
+import { titleSize } from "./words.ts";
 
-const WIDTH = 600;
-const HEIGHT = 120;
+type Props = {
+  title: string;
+  /** What the organiser says to everyone who opens the link. */
+  greeting?: string | null;
+  level?: 1 | 2;
+  headingRef?: Ref<HTMLHeadingElement>;
+  className?: string;
+  children?: ReactNode;
+};
 
-/** A picture for the top of a list, drawn in the colours of the theme around it. */
-export function Cover({ theme, className = "h-24 sm:h-32" }: { theme: Theme; className?: string }) {
-  const Motif = motifs[theme];
+/** A wrapped gift, seen from close up. Its tag says what the list is about. */
+export function Cover({ title, greeting, level = 1, headingRef, className = "", children }: Props) {
+  const Heading = `h${level}` as const;
   return (
-    <svg
-      aria-hidden
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      preserveAspectRatio="xMidYMid slice"
-      className={`w-full rounded-2xl bg-line ${className}`}
-    >
-      <Motif />
-    </svg>
+    <div className={`relative isolate overflow-hidden [--x:4.25rem] [--y:4.75rem] ${className}`}>
+      <div aria-hidden className="absolute inset-0 -z-10">
+        <Paper />
+        <div className="absolute inset-y-0 left-(--x) w-8 -translate-x-1/2 border-x-3 border-ribbon-fold bg-ribbon" />
+        <div className="absolute inset-x-0 top-(--y) h-8 -translate-y-1/2 border-y-3 border-ribbon-fold bg-ribbon" />
+        <Bow className="absolute top-(--y) left-(--x) w-34 -translate-x-1/2 -translate-y-1/2" />
+      </div>
+      <div className="relative max-w-md pt-[calc(var(--y)+2.75rem)] pr-6 pb-6 pl-[calc(var(--x)-2.75rem)]">
+        <div className="gift-tag bg-surface px-6 pt-12 pb-5">
+          <Heading
+            ref={headingRef}
+            tabIndex={headingRef ? -1 : undefined}
+            className={`font-extrabold wrap-anywhere hyphens-auto ${titleSize(title)}`}
+          >
+            {title}
+          </Heading>
+          {greeting && (
+            <p className="mt-2 text-lg wrap-anywhere whitespace-pre-line text-muted">{greeting}</p>
+          )}
+          {children}
+        </div>
+        {/* From the knot through the hole. */}
+        <svg
+          aria-hidden
+          viewBox="0 0 24 62"
+          className="absolute top-[calc(var(--y)+0.75rem)] left-(--x) h-15.5 w-6 -translate-x-1/2 fill-none stroke-ink stroke-2"
+        >
+          <path d="M9 0C2 20 4 45 11 62M15 0C24 19 22 43 11 62" />
+        </svg>
+      </div>
+    </div>
   );
-}
-
-const motifs: Record<Theme, () => ReactNode> = { calm: Hills, warm: Bunting, bright: Confetti };
-
-function Hills() {
-  return (
-    <>
-      <circle cx="400" cy="44" r="20" className="fill-mine" />
-      <path d="M0 78Q110 30 240 70T470 62T600 74V120H0Z" className="fill-accent opacity-25" />
-      <path d="M0 96Q130 58 290 90T600 84V120H0Z" className="fill-accent opacity-50" />
-      <path d="M0 112Q180 84 340 106T600 104V120H0Z" className="fill-accent" />
-    </>
-  );
-}
-
-function Bunting() {
-  const SPAN = 300;
-  const sag = (x: number) => 18 + 34 * (1 - ((x % SPAN) / (SPAN / 2) - 1) ** 2);
-  const flags = Array.from({ length: 15 }, (_, i) => 20 + i * 40);
-  const fills = ["fill-accent", "fill-mine", "fill-surface"];
-  return (
-    <>
-      <path d="M0 18Q150 86 300 18Q450 86 600 18" className="fill-none stroke-accent stroke-2" />
-      {flags.map((x, i) => (
-        <path
-          key={x}
-          d={`M${x - 14} ${sag(x - 14)}L${x + 14} ${sag(x + 14)}L${x} ${sag(x) + 36}Z`}
-          className={fills[i % fills.length]}
-        />
-      ))}
-    </>
-  );
-}
-
-function Confetti() {
-  // The R2 sequence: looks random, but no two pieces end up on top of each other.
-  const pieces = Array.from({ length: 48 }, (_, i) => ({
-    x: ((i * 0.7548777) % 1) * WIDTH,
-    y: ((i * 0.5698403) % 1) * HEIGHT,
-    turn: (i * 67) % 180,
-  }));
-  const fills = ["fill-accent", "fill-mine", "fill-surface"];
-  return pieces.map(({ x, y, turn }, i) => {
-    const className = fills[i % fills.length];
-    return i % 5 === 0 ? (
-      <circle key={i} cx={x} cy={y} r="5" className={className} />
-    ) : (
-      <rect
-        key={i}
-        width="14"
-        height="6"
-        rx="2"
-        transform={`translate(${x} ${y}) rotate(${turn})`}
-        className={className}
-      />
-    );
-  });
 }

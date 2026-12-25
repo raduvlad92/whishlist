@@ -35,11 +35,11 @@ export function Ask({ question, consequence, children }: AskProps) {
   useLayoutEffect(() => text.current?.focus(), []);
   return (
     <div role="group" aria-label={question} className="mt-4">
-      <p ref={text} tabIndex={-1} className="font-medium">
+      <p ref={text} tabIndex={-1} className="text-lg font-bold">
         {question}
       </p>
       {consequence && <p className="mt-1 text-muted">{consequence}</p>}
-      <div className="mt-3 flex flex-wrap gap-2">{children}</div>
+      <div className="mt-3 flex flex-wrap gap-3">{children}</div>
     </div>
   );
 }

@@ -45,10 +45,12 @@ test("contrast is measured the way WCAG does", () => {
 });
 
 test.each(THEMES)("everything can be read in the %s theme", (theme) => {
-  const backgrounds = ["canvas", "surface", "mine"];
+  const backgrounds = ["canvas", "surface", "mine", "tint"];
   const texts = ["ink", "muted", "accent", "accent-strong", "danger"];
   expect(tooClose(theme, texts, backgrounds, 4.5)).toEqual([]);
   expect(tooClose(theme, ["on-accent"], ["accent", "accent-strong"], 4.5)).toEqual([]);
   // Edges of fields and buttons, and the ring around whatever has the focus.
-  expect(tooClose(theme, ["muted", "accent", "danger"], backgrounds, 3)).toEqual([]);
+  expect(tooClose(theme, ["edge", "accent", "danger"], backgrounds, 3)).toEqual([]);
+  // The ribbon has to stand out from the paper, because it carries a meaning.
+  expect(tooClose(theme, ["ribbon"], ["paper"], 3)).toEqual([]);
 });

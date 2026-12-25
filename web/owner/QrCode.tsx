@@ -32,7 +32,7 @@ export function QrCode({ url }: { url: string }) {
   }
 
   return (
-    <div className="mt-4 max-w-80 rounded-2xl border border-line bg-white p-4">
+    <div className="mt-4 max-w-80 rounded-md border-2 border-line bg-white p-4">
       <svg
         role="img"
         aria-label={m.qr_code()}
@@ -42,7 +42,7 @@ export function QrCode({ url }: { url: string }) {
       >
         <path d={dark.map(({ x, y }) => `M${x} ${y}h1v1h-1z`).join("")} />
       </svg>
-      <p className="text-sm text-muted">{m.qr_hint()}</p>
+      <p className="text-muted">{m.qr_hint()}</p>
       <Button look="quiet" className="-ml-2" onClick={() => void save()}>
         {m.save_picture()}
       </Button>

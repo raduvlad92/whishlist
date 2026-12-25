@@ -5,7 +5,6 @@ import { reserve } from "./api.ts";
 import { Button } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
-import { Terms } from "../ui/Terms.tsx";
 import { chooseText } from "../ui/words.ts";
 import { BeforeYouGo } from "./BeforeYouGo.tsx";
 import { announcement, Commitment } from "./Commitment.tsx";
@@ -66,8 +65,7 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
     option.offers.filter(({ id }) => id === leavingFor).map((offer) => ({ option, offer })),
   );
   return (
-    <Card title={wish.title} note={wish.note} mostWanted={wish.mostWanted} answers={answers}>
-      <Terms {...wish} />
+    <Card idea={wish} look={lookOf(wish, uncertain)} answers={answers}>
       {wish.status === "mine" && (
         <Commitment
           receipt={wish.receipt}
@@ -83,11 +81,9 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
         />
       )}
       {wish.status === "covered" && !uncertain && (
-        <p className="wrapped mt-4 rounded-xl border border-line p-4 font-medium">
-          <span className="rounded bg-surface px-1">{m.covered()}</span>
-        </p>
+        <p className="text-muted">{m.covered()}</p>
       )}
-      {problem && wish.status !== "mine" && <p className="mt-2 text-muted">{problem}</p>}
+      {problem && wish.status !== "mine" && <p className="mt-2 font-medium">{problem}</p>}
       {uncertain && (
         <Uncertain message={words.uncertain}>
           <Button onClick={() => void retry()}>{m.check_again()}</Button>
@@ -112,8 +108,9 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
           <Options
             kind={wish.kind}
             options={wish.options}
-            action={(option) => (
+            action={(option, look) => (
               <Button
+                look={look}
                 aria-label={m.choose_option({
                   action: chooseText(wish.kind),
                   option: nameOf(option),
@@ -134,6 +131,12 @@ export function WishCard({ publicId, wish, disabled, onReceipt, onOutdated, anno
         ))}
     </Card>
   );
+}
+
+/** As long as they may have it themselves, nobody else has it for sure. */
+function lookOf({ status }: GuestWish, isUncertain: boolean) {
+  if (status === "available" || (status === "covered" && isUncertain)) return "open";
+  return status;
 }
 
 function refusal(code: string): string {

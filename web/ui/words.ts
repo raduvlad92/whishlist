@@ -1,4 +1,5 @@
 import type { Kind, PublicKind, TermName } from "../../shared/kinds.ts";
+import type { OptionView } from "../../shared/contracts.ts";
 import { formatPrice, type Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
@@ -54,4 +55,23 @@ export function chooseText(kind: PublicKind): string {
 export function priceText(kind: Kind, price: Price): string {
   const amount = formatPrice(price, getLocale());
   return kind === "surprise" ? m.budget({ amount }) : amount;
+}
+
+/** What an idea costs, at a glance. Null if that would leave something out. */
+export function priceSummary(kind: Kind, options: Pick<OptionView, "price">[]): string | null {
+  const prices = options.map(({ price }) => price).filter((price) => price !== null);
+  const [first] = prices;
+  if (!first || prices.length < options.length) return null;
+  if (prices.some(({ currency }) => currency !== first.currency)) return null;
+  const amounts = prices.map(({ amountMinor }) => amountMinor);
+  const lowest = { ...first, amountMinor: Math.min(...amounts) };
+  if (lowest.amountMinor === Math.max(...amounts)) return priceText(kind, lowest);
+  return m.price_from({ amount: formatPrice(lowest, getLocale()) });
+}
+
+/** How large a title can be on a phone. German knows words that fill a whole line. */
+export function titleSize(title: string): string {
+  const longestWord = Math.max(...title.split(/\s+/).map((word) => word.length));
+  if (longestWord > 16 || title.length > 60) return "text-2xl";
+  return longestWord > 11 || title.length > 28 ? "text-3xl" : "text-4xl";
 }

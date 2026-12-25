@@ -5,6 +5,7 @@ import type { Language } from "../../shared/languages.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { buttonStyle } from "../ui/Button.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { languageNames } from "../ui/language.ts";
 import { formatDate, lastDayBefore } from "./dates.ts";
 import type { OwnList } from "./ListPage.tsx";
@@ -30,41 +31,50 @@ type Props = { list: OwnList; links: FunctionReturnType<typeof api.owner.shares.
 /** The links of a list. Says nothing about what happened through them. */
 export function Links({ list, links }: Props) {
   if (links.length === 0 && list.wishes.length === 0) return null;
+  const canCreate = list.wishes.length > 0;
   return (
-    <section aria-labelledby="links" className="mt-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="links" className="text-2xl font-semibold">
-          {m.links()}
-        </h2>
-        {list.wishes.length > 0 && (
-          <Link to="links/new" className={buttonStyle("secondary")}>
+    <section
+      aria-labelledby="links"
+      className="overflow-hidden rounded-md bg-surface shadow-sheet lg:sticky lg:top-6"
+    >
+      <h2 id="links" className="px-5 pt-4 text-2xl font-extrabold">
+        {m.links()}
+      </h2>
+      {links.length === 0 && <p className="mt-1 px-5">{m.no_links()}</p>}
+      {links.length > 0 && (
+        <ul className="mt-2 divide-y divide-line border-y border-line">
+          {links.map(({ id, label, role, ideas, expiresAt }) => (
+            <li key={id} className="relative flex items-center gap-3 px-5 py-2 hover:bg-tint">
+              <div className="min-w-0 flex-1">
+                <h3 className="text-lg leading-snug font-bold wrap-anywhere">
+                  <Link to={`links/${id}`} className="after:absolute after:inset-0">
+                    {label}
+                  </Link>
+                </h3>
+                <p className="text-muted">
+                  {audience(role, list)} · {m.idea_count({ count: ideas })}
+                </p>
+                {expiresAt !== null && (
+                  <p className="text-muted">
+                    {hasEnded({ expiresAt }) ? endedOn(expiresAt) : worksUntil(expiresAt)}
+                  </p>
+                )}
+              </div>
+              <Icon name="next" className="size-5 text-accent" />
+            </li>
+          ))}
+        </ul>
+      )}
+      {canCreate && (
+        <div className="px-5 pt-3 pb-4">
+          <Link
+            to="links/new"
+            className={buttonStyle(links.length === 0 ? "primary" : "secondary", "w-full")}
+          >
             {m.create_link()}
           </Link>
-        )}
-      </div>
-      {links.length === 0 && <p className="mt-2 text-muted">{m.no_links()}</p>}
-      <ul className="mt-4 grid gap-3">
-        {links.map(({ id, label, role, ideas, expiresAt }) => (
-          <li
-            key={id}
-            className="relative rounded-2xl border border-line bg-surface p-4 hover:border-accent"
-          >
-            <h3 className="font-display text-lg font-semibold">
-              <Link to={`links/${id}`} className="after:absolute after:inset-0">
-                {label}
-              </Link>
-            </h3>
-            <p className="text-muted">
-              {audience(role, list)} · {m.idea_count({ count: ideas })}
-            </p>
-            {expiresAt !== null && (
-              <p className="text-muted">
-                {hasEnded({ expiresAt }) ? endedOn(expiresAt) : worksUntil(expiresAt)}
-              </p>
-            )}
-          </li>
-        ))}
-      </ul>
+        </div>
+      )}
     </section>
   );
 }

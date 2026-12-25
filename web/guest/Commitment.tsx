@@ -4,6 +4,7 @@ import type { ChangeRequest, OfferView, Receipt } from "../../shared/contracts.t
 import { m } from "../paraglide/messages.js";
 import { changeReceipt } from "./api.ts";
 import { Button } from "../ui/Button.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
 import { priceText } from "../ui/words.ts";
@@ -61,9 +62,14 @@ export function Commitment({
   const details = [receipt.optionLabel, amount].filter(Boolean).join(" · ");
   const busy = disabled || pending !== null;
   return (
-    <div className="mt-4 rounded-xl bg-mine p-4">
-      <p className="font-semibold">{bought ? words.done : m.reserved_title()}</p>
-      {details && <p className="mt-1">{details}</p>}
+    <div className="mt-2">
+      {details && <p className="font-medium">{details}</p>}
+      <p className="mt-3 flex items-center gap-2 text-lg font-extrabold">
+        <span className="grid size-6 place-items-center rounded-full bg-accent text-on-accent">
+          <Icon name="check" className="size-4" />
+        </span>
+        {bought ? words.done : m.reserved_title()}
+      </p>
       <p className="mt-1">{nextStep(receipt)}</p>
       {!bought && <Shops kind={receipt.kind} offers={offers} />}
       {problem && <p className="mt-3 font-medium">{problem}</p>}
@@ -83,7 +89,7 @@ export function Commitment({
           onNo={close}
         />
       ) : (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           {bought ? (
             <Button look="secondary" disabled={busy} onClick={() => change("undo")}>
               {words.undo}
@@ -95,7 +101,7 @@ export function Commitment({
               </Button>
               <Button
                 ref={opener}
-                look="secondary"
+                look="quiet"
                 disabled={busy}
                 onClick={ask}
               >
@@ -105,7 +111,7 @@ export function Commitment({
           )}
         </div>
       )}
-      {!receipt.readOnly && <p className="mt-3 text-sm text-muted">{m.same_browser()}</p>}
+      {!receipt.readOnly && <p className="mt-4 text-sm text-muted">{m.same_browser()}</p>}
     </div>
   );
 }

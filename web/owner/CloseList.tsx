@@ -48,7 +48,7 @@ export function CloseList({ list, look }: { list: OwnList; look: "secondary" | "
           </Button>
         </Ask>
       ) : (
-        <Button ref={opener} look={look} className={look === "quiet" ? "-ml-2" : ""} onClick={ask}>
+        <Button ref={opener} look={look} onClick={ask}>
           {m.close_list()}
         </Button>
       )}

@@ -1,10 +1,11 @@
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { type Kind, TERMS } from "../../shared/kinds.ts";
 import { m } from "../paraglide/messages.js";
 import { Field } from "../ui/Field.tsx";
+import { More } from "../ui/More.tsx";
 import { Choice, CurrencyField, FormFooter } from "./FormParts.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { OptionEditor } from "./OptionEditor.tsx";
@@ -67,8 +68,9 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
     <Screen
       title={copied ? m.copy_review_title() : wish ? m.edit_idea_title() : m.add_idea()}
       intro={copied && m.copy_review_intro({ list: list.title })}
+      back={{ to: `/lists/${list.id}`, label: list.title }}
     >
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
         <Field label={m.idea_title()} error={showErrors ? errors.title : undefined}>
           {(control) => (
             <input
@@ -95,8 +97,7 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
           />
         ))}
         <OptionEditor fields={fields} errors={showErrors ? errors : null} onChange={change} />
-        {locked && <p className="text-sm text-muted">{m.new_stay_private()}</p>}
-        <CurrencyField value={fields.currency} onChange={(currency) => change({ currency })} />
+        {locked && <p className="text-muted">{m.new_stay_private()}</p>}
         <Field label={m.note()} hint={m.note_hint()}>
           {(control) => (
             <textarea
@@ -115,12 +116,19 @@ function WishEditor({ list, wish }: { list: OwnList; wish: OwnWish | null }) {
           checked={fields.mostWanted}
           onChange={() => change({ mostWanted: !fields.mostWanted })}
         />
-        <TagsField
-          value={fields.tags}
-          known={list.wishes.flatMap(({ tags }) => tags)}
-          error={showErrors ? errors.tags : undefined}
-          onChange={(tags) => change({ tags })}
-        />
+        <More
+          title={m.more_settings()}
+          startsOpen={fields.tags !== "" || fields.currency !== list.currency}
+          hasProblem={showErrors && errors.tags !== undefined}
+        >
+          <TagsField
+            value={fields.tags}
+            known={list.wishes.flatMap(({ tags }) => tags)}
+            error={showErrors ? errors.tags : undefined}
+            onChange={(tags) => change({ tags })}
+          />
+          <CurrencyField value={fields.currency} onChange={(currency) => change({ currency })} />
+        </More>
         <FormFooter
           {...status}
           onReload={reload}
@@ -139,23 +147,31 @@ function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind)
     { kind: "surprise", name: m.surprise(), hint: m.surprise_hint() },
     { kind: "experience", name: m.experience(), hint: m.experience_hint() },
   ] as const;
+  const hintId = useId();
   return (
-    <fieldset disabled={props.locked}>
-      <legend className="font-semibold">{m.kind_question()}</legend>
-      {props.locked && <p className="text-sm text-muted">{m.kind_locked()}</p>}
-      <div className="mt-1 grid gap-2 sm:grid-cols-2">
-        {kinds.map(({ kind, name, hint }) => (
-          <Choice
+    <fieldset disabled={props.locked} aria-describedby={hintId}>
+      <legend className="font-bold">{m.kind_question()}</legend>
+      <div className="mt-1.5 flex flex-wrap gap-2">
+        {kinds.map(({ kind, name }) => (
+          <label
             key={kind}
-            type="radio"
-            name="kind"
-            title={name}
-            hint={hint}
-            checked={props.value === kind}
-            onChange={() => props.onChange(kind)}
-          />
+            className="flex min-h-11 cursor-pointer items-center rounded-md border-2 border-edge bg-surface px-3.5 font-bold hover:border-accent has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-not-allowed has-[:disabled:not(:checked)]:opacity-50"
+          >
+            <input
+              type="radio"
+              name="kind"
+              className="sr-only"
+              checked={props.value === kind}
+              onChange={() => props.onChange(kind)}
+            />
+            {name}
+          </label>
         ))}
       </div>
+      {/* Only about the chosen one. All five at once were more to read than the rest of the form. */}
+      <p id={hintId} aria-live="polite" className="mt-2 text-muted">
+        {props.locked ? m.kind_locked() : kinds.find(({ kind }) => kind === props.value)!.hint}
+      </p>
     </fieldset>
   );
 }

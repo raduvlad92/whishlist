@@ -68,7 +68,7 @@ export function JoinForm({ row, list, onDone }: Props) {
         )}
       </Field>
       <fieldset aria-describedby={alternativeProblem && `${row.id}-error`}>
-        <legend className="font-semibold">{m.join_how()}</legend>
+        <legend className="font-bold">{m.join_how()}</legend>
         <div className="mt-1 grid gap-2 sm:grid-cols-2">
           {row.url && (
             <Choice
@@ -91,7 +91,7 @@ export function JoinForm({ row, list, onDone }: Props) {
           />
         </div>
         {alternativeProblem && (
-          <p id={`${row.id}-error`} className="mt-1 text-sm font-medium text-danger">
+          <p id={`${row.id}-error`} className="mt-1 font-medium text-danger">
             {alternativeProblem}
           </p>
         )}

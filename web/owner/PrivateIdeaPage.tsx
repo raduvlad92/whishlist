@@ -65,8 +65,12 @@ function Editor({ idea, ideas, people }: Props) {
   const shown = showErrors ? errors : {};
 
   return (
-    <Screen title={idea ? m.edit_idea_title() : m.add_private_idea()} intro={m.private_intro()}>
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
+    <Screen
+      title={idea ? m.edit_idea_title() : m.add_private_idea()}
+      intro={m.private_intro()}
+      back={{ to: "/private", label: m.private_ideas() }}
+    >
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
         <PersonField
           value={fields.profileName}
           people={people}

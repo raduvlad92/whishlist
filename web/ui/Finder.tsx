@@ -1,12 +1,25 @@
-import { type ReactNode, useRef } from "react";
-import { currenciesOf, type Idea, matches, type Sort, sorted } from "../../shared/browse.ts";
-import { type Currency, parseAmount } from "../../shared/money.ts";
+import { type ReactNode, useRef, useState } from "react";
+import {
+  budgetsFor,
+  currenciesOf,
+  type Idea,
+  matches,
+  type Sort,
+  sorted,
+} from "../../shared/browse.ts";
+import {
+  amountText,
+  type Currency,
+  parseAmount,
+  type Price,
+} from "../../shared/money.ts";
 import { tagKey, uniqueTags } from "../../shared/tags.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { AmountField } from "./AmountField.tsx";
 import { Button } from "./Button.tsx";
-import { Field } from "./Field.tsx";
+import { Field, inputStyle } from "./Field.tsx";
+import { Icon } from "./Icon.tsx";
 
 /** With this many ideas or fewer, looking is faster than searching. */
 const FEW = 5;
@@ -40,6 +53,8 @@ export function arrange<T extends Idea>(ideas: T[], view: View) {
     shown,
     currencies,
     currency,
+    budgets: isUseful ? budgetsFor(ideas, currency) : [],
+    upTo,
     tags,
     tag,
     isFiltered: isUseful && Boolean(filter.text || tag || upTo),
@@ -53,6 +68,8 @@ type Props = {
   count: number;
   isFiltered: boolean;
   sorts: Sort[];
+  /** For people who are about to spend something. */
+  hasBudgets?: boolean;
   onChange: (view: View) => void;
   /** Ends every filter. The order stays. */
   onShowAll: () => void;
@@ -67,38 +84,46 @@ const sortNames: Record<Sort, () => string> = {
   price: m.sort_price,
 };
 
-export function Finder({ view, arranged, count, isFiltered, sorts, ...props }: Props) {
+export function Finder({ view, arranged, count, isFiltered, sorts, hasBudgets = false, ...props }: Props) {
   const search = useRef<HTMLInputElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const { ideas, currencies, currency, tags, tag } = arranged;
   if (!arranged.isUseful) return null;
   const change = (changed: Partial<View>) => props.onChange({ ...view, ...changed });
   const isUnclear = view.upTo.trim() !== "" && parseAmount(view.upTo) === null;
   return (
-    <div role="search" className="mt-6">
-      <Field label={m.find_idea()}>
-        {(control) => (
-          <input
-            {...control}
-            ref={search}
-            type="search"
-            value={view.text}
-            autoComplete="off"
-            onChange={(event) => change({ text: event.target.value })}
-          />
-        )}
-      </Field>
-      <details className="group">
-        <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 font-semibold text-accent underline underline-offset-4 [&::-webkit-details-marker]:hidden">
+    <div role="search" className="mt-4 grid gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <label className="relative min-w-0 flex-1 basis-44">
+        <span className="sr-only">{m.find_idea()}</span>
+        <Icon
+          name="search"
+          className="pointer-events-none absolute top-1/2 left-3 size-6 -translate-y-1/2 text-muted"
+        />
+        <input
+          ref={search}
+          type="search"
+          placeholder={m.find_idea()}
+          value={view.text}
+          autoComplete="off"
+          className={`${inputStyle} pl-11`}
+          onChange={(event) => change({ text: event.target.value })}
+        />
+      </label>
+        <Button look="quiet" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
+          <Icon name="sliders" />
           {m.sort_and_filter()}
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden
-            className="size-5 fill-none stroke-current stroke-2 group-open:rotate-180"
-          >
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </summary>
-        <div className="mt-1 mb-3 grid items-end gap-4 sm:grid-cols-2">
+        </Button>
+      </div>
+      {hasBudgets && (
+        <Budgets
+          budgets={arranged.budgets}
+          chosen={arranged.upTo}
+          onChoose={(budget) => change({ upTo: budget ? amountText(budget, getLocale()) : "" })}
+        />
+      )}
+      {isOpen && (
+        <div className="grid items-end gap-4 rounded-md bg-surface p-4 shadow-sheet sm:grid-cols-2">
           <Field label={m.sort_by()}>
             {(control) => (
               <select
@@ -160,11 +185,11 @@ export function Finder({ view, arranged, count, isFiltered, sorts, ...props }: P
           )}
           {props.children}
         </div>
-      </details>
+      )}
       {/* Always there, because screen readers only notice changes to a region they already know. */}
       <div aria-live="polite" className="flex flex-wrap items-center gap-x-2">
         {isFiltered && (
-          <p>
+          <p className="font-medium">
             {count > 0 ? m.showing({ count, total: ideas.length }) : m.nothing_matches()}
           </p>
         )}
@@ -184,3 +209,42 @@ export function Finder({ view, arranged, count, isFiltered, sorts, ...props }: P
     </div>
   );
 }
+
+type BudgetsProps = {
+  budgets: Price[];
+  chosen: Price | null;
+  onChoose: (budget: Price | null) => void;
+};
+
+/** The question most guests start with, answered with one tap. */
+function Budgets({ budgets, chosen, onChoose }: BudgetsProps) {
+  if (budgets.length === 0) return null;
+  const isChosen = (budget: Price | null) => budget?.amountMinor === chosen?.amountMinor;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p aria-hidden className="mr-1 font-bold">
+        {m.up_to_label()}
+      </p>
+      {[...budgets, null].map((budget) => (
+        <button
+          key={budget?.amountMinor ?? "any"}
+          type="button"
+          aria-label={budget ? m.up_to({ amount: wholePrice(budget) }) : undefined}
+          aria-pressed={isChosen(budget)}
+          className="min-h-11 rounded-md border-2 border-line bg-surface px-3 font-bold hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
+          onClick={() => onChoose(budget)}
+        >
+          {budget ? wholePrice(budget) : m.any_price()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Without the cents, which are always zero here. */
+const wholePrice = (price: Price) =>
+  new Intl.NumberFormat(getLocale(), {
+    style: "currency",
+    currency: price.currency,
+    maximumFractionDigits: 0,
+  }).format(price.amountMinor / 100);

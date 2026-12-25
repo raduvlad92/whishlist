@@ -56,13 +56,13 @@ export function PastedRow({ row, batchId, list }: Props) {
   return (
     <article
       aria-labelledby={headingId}
-      className={`rounded-2xl border border-line p-4 ${isDecided ? "" : "bg-surface"}`}
+      className={`rounded-md p-4 ${isDecided ? "border border-line" : "bg-surface shadow-sheet"}`}
     >
       <h3
         id={headingId}
         ref={heading}
         tabIndex={-1}
-        className="font-display text-lg font-semibold wrap-anywhere"
+        className="text-lg font-extrabold wrap-anywhere"
       >
         <span className="text-muted">{row.position}.</span> {name}
       </h3>
@@ -84,7 +84,7 @@ export function PastedRow({ row, batchId, list }: Props) {
         <>
           <div className="flex flex-wrap items-center gap-x-2">
             {link && (
-              <ShopLink href={link} className={buttonStyle("quiet", "-ml-2 wrap-anywhere")}>
+              <ShopLink href={link} className={buttonStyle("quiet", "-ml-2 gap-1 text-left font-semibold wrap-anywhere")}>
                 {m.view_shop({ shop: shopHost(link) })}
               </ShopLink>
             )}

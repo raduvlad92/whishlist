@@ -29,22 +29,25 @@ type ChoiceProps = {
   title: string;
   hint?: string | undefined;
   checked: boolean;
+  isFlat?: boolean;
   invalid?: boolean;
   onChange: () => void;
 };
 
-/** A radio button or checkbox whose whole box can be pressed. */
-export function Choice({ title, hint, invalid = false, ...input }: ChoiceProps) {
+/** A radio button or checkbox whose whole box can be pressed. Flat ones share a box with others. */
+export function Choice({ title, hint, isFlat = false, invalid = false, ...input }: ChoiceProps) {
   return (
-    <label className="flex gap-3 rounded-xl border border-muted bg-surface p-3 has-checked:border-accent has-checked:ring-1 has-checked:ring-accent">
+    <label
+      className={`flex cursor-pointer gap-3 p-3 ${isFlat ? "hover:bg-tint" : "rounded-md border-2 border-edge bg-surface hover:border-accent has-checked:border-accent has-checked:bg-tint"}`}
+    >
       <input
         {...input}
         aria-invalid={invalid || undefined}
         className="mt-0.5 size-5 shrink-0 accent-accent"
       />
       <span className="min-w-0 wrap-anywhere">
-        <span className="block font-semibold">{title}</span>
-        {hint && <span className="block text-sm text-muted">{hint}</span>}
+        <span className="block font-bold">{title}</span>
+        {hint && <span className="block text-muted">{hint}</span>}
       </span>
     </label>
   );
@@ -72,7 +75,7 @@ export function FormFooter({ saving, problem, conflict, onReload, back }: Footer
           </Button>
         </Notice>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={saving}>
           {saving ? m.saving() : conflict ? m.save_anyway() : m.save()}
         </Button>

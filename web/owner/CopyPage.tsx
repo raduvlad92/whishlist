@@ -67,8 +67,12 @@ function CopyForm({ idea, lists }: Props) {
   });
 
   return (
-    <Screen title={m.copy_to_list()} intro={m.copy_intro()}>
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-5">
+    <Screen
+      title={m.copy_to_list()}
+      intro={m.copy_intro()}
+      back={{ to: "/private", label: m.private_ideas() }}
+    >
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
         <Field
           label={m.copy_which_list()}
           error={showErrors && !listId ? m.copy_list_missing() : undefined}
@@ -92,7 +96,7 @@ function CopyForm({ idea, lists }: Props) {
         </Field>
         {offered.length > 0 && (
           <fieldset>
-            <legend className="font-semibold">{m.copy_what()}</legend>
+            <legend className="font-bold">{m.copy_what()}</legend>
             <div className="mt-1 grid gap-2">
               {offered.map(({ key, name, value }) => (
                 <Choice

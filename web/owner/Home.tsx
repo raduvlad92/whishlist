@@ -1,12 +1,15 @@
 import { useConvexAuth, useMutation } from "convex/react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { DEFAULT_THEME } from "../../shared/themes.ts";
 import { firstWishes } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
+import { Cover } from "../ui/Cover.tsx";
 import { Field } from "../ui/Field.tsx";
+import { Icon } from "../ui/Icon.tsx";
+import { Parcel } from "../ui/Parcel.tsx";
 import { likelyCurrency } from "./currency.ts";
 import {
   discardDraft,
@@ -18,7 +21,7 @@ import {
   takeResume,
   writeDraft,
 } from "./draft.ts";
-import { Notice, Screen } from "./Screen.tsx";
+import { column, Notice, Screen, useScreenHeading } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 
 const ideasOf = ({ ideas }: Draft) =>
@@ -27,8 +30,71 @@ const ideasOf = ({ ideas }: Draft) =>
     .map((idea) => idea.trim())
     .filter(Boolean);
 
-/** Starting a list. Works without an account, and keeps what was typed in this browser. */
+/** The start page for everyone, which is where organisers start another list, too. */
 export function Home() {
+  const { isAuthenticated } = useConvexAuth();
+  return isAuthenticated ? (
+    <Screen title={m.start_list()} back={{ to: "/lists", label: m.my_lists() }}>
+      <div className="mt-6">
+        <DraftForm />
+      </div>
+    </Screen>
+  ) : (
+    <Welcome />
+  );
+}
+
+function Welcome() {
+  const heading = useScreenHeading(m.home_title());
+  return (
+    <main>
+      <div className="mx-auto mt-3 max-w-5xl items-stretch gap-10 lg:grid lg:grid-cols-[4fr_5fr] lg:px-6">
+        <Cover
+          headingRef={heading}
+          title={m.home_title()}
+          greeting={m.home_body()}
+          className="lg:rounded-md"
+        />
+        <div className="px-4 pt-6 sm:px-6 lg:px-0 lg:pt-0">
+          <DraftForm />
+        </div>
+      </div>
+      <section aria-labelledby="how" className={`${column} mt-12 pb-8`}>
+        <h2 id="how" className="text-2xl font-extrabold">
+          {m.how_title()}
+        </h2>
+        <ol className="mt-5 grid gap-6 sm:grid-cols-3 sm:gap-8">
+          <Step title={m.how_ideas()} text={m.how_ideas_body()}>
+            <span className="block size-14 rounded-sm border-2 border-dashed border-edge" />
+          </Step>
+          <Step title={m.how_link()} text={m.how_link_body()}>
+            <span className="grid size-14 place-items-center rounded-sm bg-tint text-accent">
+              <Icon name="share" className="size-7" />
+            </span>
+          </Step>
+          <Step title={m.how_once()} text={m.how_once_body()}>
+            <Parcel />
+          </Step>
+        </ol>
+      </section>
+    </main>
+  );
+}
+
+function Step(props: { title: string; text: string; children: ReactNode }) {
+  return (
+    <li className="flex gap-4 sm:block">
+      {props.children}
+      <div className="sm:mt-3">
+        <h3 className="text-xl font-extrabold">{props.title}</h3>
+        <p className="mt-1 text-muted">{props.text}</p>
+      </div>
+    </li>
+  );
+}
+
+/** Starting a list. Works without an account, and keeps what was typed in this browser. */
+function DraftForm() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const navigate = useNavigate();
   const ensure = useMutation(api.owner.account.ensure);
@@ -86,12 +152,12 @@ export function Home() {
   }, [atRisk]);
 
   return (
-    <Screen title={m.home_title()} intro={m.home_body()}>
+    <>
       <form
         ref={form}
         onSubmit={submit}
         noValidate
-        className="mt-8 grid gap-5 rounded-2xl border border-line bg-surface p-5"
+        className="grid gap-6 rounded-md bg-surface p-5 shadow-sheet sm:p-6"
       >
         <Field
           label={m.profile_name()}
@@ -150,6 +216,6 @@ export function Home() {
         </Button>
       </form>
       {problem && <Notice>{problem}</Notice>}
-    </Screen>
+    </>
   );
 }

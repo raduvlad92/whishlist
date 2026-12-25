@@ -5,6 +5,8 @@ import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { LanguagePicker } from "../ui/LanguagePicker.tsx";
+import { PaperEdge } from "../ui/Page.tsx";
+import { Parcel } from "../ui/Parcel.tsx";
 import { SignInForm, useSignOut } from "./auth.tsx";
 import { forgetBrowser, recogniseBrowser } from "./browser.ts";
 import { Archive } from "./Archive.tsx";
@@ -22,7 +24,7 @@ import { PrivateIdeaPage } from "./PrivateIdeaPage.tsx";
 import { PrivateIdeas } from "./PrivateIdeas.tsx";
 import { ReviewPage } from "./ReviewPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
-import { Loading, Screen } from "./Screen.tsx";
+import { column, Loading, Screen } from "./Screen.tsx";
 import { forgetAllViews } from "./views.ts";
 import { WishPage } from "./WishPage.tsx";
 
@@ -59,10 +61,8 @@ export function App() {
           element={<Screen title={m.not_found_title()} intro={m.not_found_body()} />}
         />
       </Routes>
-      <footer className="mx-auto max-w-2xl px-4 pb-8">
-        <div className="-ml-2">
-          <LanguagePicker />
-        </div>
+      <footer className={`${column} pt-4 pb-10`}>
+        <LanguagePicker />
       </footer>
     </>
   );
@@ -82,11 +82,14 @@ function Header() {
     }
   }, [isAuthenticated, ensure, register]);
   return (
-    <header className="mx-auto flex max-w-2xl items-center justify-between px-4 pt-4">
+    <>
+      <PaperEdge className="h-7" />
+      <header className={`${column} flex items-center justify-between pt-3`}>
       <Link
         to={isAuthenticated ? "/lists" : "/"}
-        className="inline-flex min-h-11 items-center font-display text-lg font-bold"
+        className="inline-flex min-h-11 items-center gap-2.5 text-xl font-extrabold"
       >
+        <Parcel className="size-8" />
         {m.app_name()}
       </Link>
       {isAuthenticated && (
@@ -101,7 +104,8 @@ function Header() {
           {m.sign_out()}
         </Button>
       )}
-    </header>
+      </header>
+    </>
   );
 }
 

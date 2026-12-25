@@ -1,16 +1,17 @@
 import { useLayoutEffect, useState } from "react";
-import type { ListView } from "../../shared/contracts.ts";
+import type { GuestWish } from "../../shared/contracts.ts";
 import { DEFAULT_THEME } from "../../shared/themes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Cover } from "../ui/Cover.tsx";
-import { Greeting } from "../ui/Greeting.tsx";
-import { Options, PriceSource } from "../ui/Options.tsx";
+import { Options } from "../ui/Options.tsx";
 import { Message, Page } from "../ui/Page.tsx";
-import { Terms } from "../ui/Terms.tsx";
+import { Parcel } from "../ui/Parcel.tsx";
+import { ThemeContext } from "../ui/Themed.tsx";
 import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
+import { Invitation } from "./Invitation.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
 
@@ -18,73 +19,52 @@ export function App({ publicId }: { publicId: string }) {
   const { state, stale, open, openOwnList, check, refresh, applyReceipt, applyUnlisted } =
     useList(publicId);
   const [announcement, setAnnouncement] = useState("");
-  const theme = state.status === "ready" ? state.list.theme : DEFAULT_THEME;
+  const list = state.status === "ready" ? state.list : null;
+  const theme = list?.theme ?? DEFAULT_THEME;
   // On the whole page, whose background reaches beyond everything that React draws.
   useLayoutEffect(() => void (document.documentElement.dataset.theme = theme), [theme]);
 
-  return (
-    <Page title={m.share_title()} announcement={announcement}>
-      {state.status === "loading" && <p className="text-muted">{m.loading()}</p>}
-      {state.status === "unavailable" && (
-        <Message title={m.unavailable_title()} body={m.unavailable_body()}>
-          <ChoseEarlier />
-        </Message>
-      )}
-      {state.status === "incomplete" && (
-        <Message title={m.incomplete_title()} body={m.incomplete_body()}>
-          <ChoseEarlier />
-        </Message>
-      )}
-      {state.status === "own_list" && (
-        <Message title={m.own_list_title()} body={m.own_list_body()}>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <a href="/lists" className={buttonStyle()}>
-              {m.back_to_my_lists()}
-            </a>
-            <Button look="secondary" onClick={() => void openOwnList()}>
-              {m.show_anyway()}
-            </Button>
-          </div>
-        </Message>
-      )}
-      {state.status === "failed" && (
-        <Message title={m.failed_title()} body={m.failed_body()}>
-          <Button className="mt-4" onClick={() => void open()}>
-            {m.try_again()}
-          </Button>
-        </Message>
-      )}
-      {state.status === "ready" && (
-        <>
-          <Cover theme={theme} />
-          <h1 className="mt-6 text-3xl font-bold text-balance">{state.list.title}</h1>
-          <Greeting>{state.list.greeting}</Greeting>
-          {state.list.role === "guest" &&
-            (state.list.unlistedGifts.length > 0 ||
-              state.list.wishes.some(({ status }) => status === "mine")) && <MyGiftsLink />}
+  if (list) {
+    const wishes = list.role === "guest" ? list.wishes : [];
+    const unlisted = list.role === "guest" ? list.unlistedGifts : [];
+    const hasGifts = unlisted.length > 0 || wishes.some(({ status }) => status === "mine");
+    return (
+      <ThemeContext value={theme}>
+        <Page
+          title={m.share_title()}
+          announcement={announcement}
+          cover={
+            <Cover
+              title={list.title}
+              greeting={list.greeting}
+              className="lg:min-h-full lg:[--x:8rem] lg:[--y:22dvh]"
+            >
+              {wishes.length > 0 && <Status wishes={wishes} />}
+              {hasGifts && <MyGiftsLink />}
+            </Cover>
+          }
+        >
           {stale && (
-            <div className="mt-6 rounded-xl border border-line p-4">
-              <p>{m.stale()}</p>
+            <div className="mb-6 rounded-md bg-surface p-4 shadow-sheet">
+              <p className="font-medium">{m.stale()}</p>
               <Button className="mt-3" onClick={() => void check()}>
                 {m.check_again()}
               </Button>
             </div>
           )}
-          <Summary list={state.list} />
-          <PriceSource wishes={openWishes(state.list)} />
-          {state.list.role === "guest" &&
-            state.list.unlistedGifts.map((receipt) => (
-              <div key={receipt.id} className="mt-4">
-                <Gift
-                  receipt={receipt}
-                  disabled={stale}
-                  onChanged={applyUnlisted}
-                  onOutdated={refresh}
-                  announce={setAnnouncement}
-                />
-              </div>
+          <Ideas
+            list={list}
+            gifts={unlisted.map((receipt) => (
+              <Gift
+                key={receipt.id}
+                receipt={receipt}
+                disabled={stale}
+                onChanged={applyUnlisted}
+                onOutdated={refresh}
+                announce={setAnnouncement}
+              />
             ))}
-          <Ideas list={state.list}>
+          >
             {(wish) =>
               "status" in wish ? (
                 <WishCard
@@ -99,16 +79,79 @@ export function App({ publicId }: { publicId: string }) {
                   announce={setAnnouncement}
                 />
               ) : (
-                <Card title={wish.title} note={wish.note} mostWanted={wish.mostWanted}>
-                  <Terms {...wish} />
+                <Card idea={wish}>
                   <Options kind={wish.kind} options={wish.options} />
                 </Card>
               )
             }
           </Ideas>
-        </>
+          {hasGifts && <Invitation />}
+        </Page>
+      </ThemeContext>
+    );
+  }
+
+  return (
+    <Page title={m.share_title()} announcement={announcement}>
+      {state.status === "loading" && <p className="text-lg text-muted">{m.loading()}</p>}
+      {state.status === "unavailable" && (
+        <Message title={m.unavailable_title()} body={m.unavailable_body()}>
+          <ChoseEarlier />
+        </Message>
+      )}
+      {state.status === "incomplete" && (
+        <Message title={m.incomplete_title()} body={m.incomplete_body()}>
+          <ChoseEarlier />
+        </Message>
+      )}
+      {state.status === "own_list" && (
+        <Message title={m.own_list_title()} body={m.own_list_body()}>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <a href="/lists" className={buttonStyle()}>
+              {m.back_to_my_lists()}
+            </a>
+            <Button look="secondary" onClick={() => void openOwnList()}>
+              {m.show_anyway()}
+            </Button>
+          </div>
+        </Message>
+      )}
+      {state.status === "failed" && (
+        <Message title={m.failed_title()} body={m.failed_body()}>
+          <Button className="mt-5" onClick={() => void open()}>
+            {m.try_again()}
+          </Button>
+        </Message>
       )}
     </Page>
+  );
+}
+
+/** With more ideas than this, a row of parcels is no longer something to take in at a glance. */
+const COUNTABLE = 14;
+const ORDER = { mine: 0, covered: 1, available: 2 };
+
+/** How far the list has come: a wrapped parcel for everything that somebody has. */
+function Status({ wishes }: { wishes: GuestWish[] }) {
+  const free = wishes.filter(({ status }) => status === "available").length;
+  const inOrder = [...wishes].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
+  return (
+    <div className="mt-5 border-t-2 border-dashed border-line pt-4">
+      {wishes.length <= COUNTABLE && (
+        <div aria-hidden className="mb-2 flex flex-wrap gap-1.5">
+          {inOrder.map(({ id, status }) =>
+            status === "available" ? (
+              <span key={id} className="size-7 rounded-sm border-2 border-dashed border-edge" />
+            ) : (
+              <Parcel key={id} className="size-7" />
+            ),
+          )}
+        </div>
+      )}
+      <p className="text-lg font-bold">
+        {free === 0 ? m.all_covered() : m.still_free({ free, total: wishes.length })}
+      </p>
+    </div>
   );
 }
 
@@ -124,22 +167,8 @@ function ChoseEarlier() {
 
 function MyGiftsLink() {
   return (
-    <a
-      href="/my-gifts"
-      className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"
-    >
+    <a href="/my-gifts" className={buttonStyle("quiet", "-ml-2")}>
       {m.my_gifts()}
     </a>
   );
-}
-
-/** Ideas whose options are on the page. */
-const openWishes = (list: ListView) =>
-  list.role === "guest" ? list.wishes.filter(({ status }) => status === "available") : list.wishes;
-
-function Summary({ list }: { list: ListView }) {
-  if (list.wishes.length === 0) return <p className="mt-6">{m.nothing_to_show()}</p>;
-  const allCovered =
-    list.role === "guest" && list.wishes.every((wish) => wish.status === "covered");
-  return allCovered ? <p className="mt-6 font-medium">{m.all_covered()}</p> : null;
 }

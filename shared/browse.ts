@@ -99,3 +99,20 @@ export function currenciesOf(ideas: Idea[]): Currency[] {
   }
   return [...counts].sort(([, a], [, b]) => b - a).map(([currency]) => currency);
 }
+
+/** Round amounts, in whole units of a currency, that people might want to spend. */
+const ROUND = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500, 1_000, 2_000, 5_000];
+
+/** Up to three limits that each leave a different part of these ideas. */
+export function budgetsFor(ideas: Idea[], currency: Currency | null): Price[] {
+  if (!currency) return [];
+  const amounts = ideas.map((idea) => cheapest(idea, currency)).filter(Number.isFinite);
+  const within = (limit: number) => amounts.filter((amount) => amount <= limit).length;
+  const useful = ROUND.map((units) => units * 100).filter((limit, index) => {
+    const before = index === 0 ? 0 : within(ROUND[index - 1]! * 100);
+    return within(limit) > before && within(limit) < amounts.length;
+  });
+  const last = useful.length - 1;
+  const chosen = last < 3 ? useful : [useful[0]!, useful[Math.round(last / 2)]!, useful[last]!];
+  return chosen.map((amountMinor) => ({ amountMinor, currency }));
+}
