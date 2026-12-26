@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { m } from "../paraglide/messages.js";
 import { Field } from "../ui/Field.tsx";
+import { explainRoom } from "./refusals.ts";
 
 type Props = {
   value: string;
@@ -16,8 +17,9 @@ const NEW = "new";
 export function PersonField({ value, people, error, onChange }: Props) {
   const known = people.indexOf(value);
   const [isNew, setIsNew] = useState(people.length === 0);
+  const hint = explainRoom("profiles", people.length) ?? m.profile_name_hint();
   const nickname = (label: string) => (
-    <Field label={label} hint={m.profile_name_hint()} error={error}>
+    <Field label={label} hint={hint} error={error}>
       {(control) => (
         <input
           {...control}

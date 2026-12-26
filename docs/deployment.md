@@ -40,6 +40,7 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | `APP_ENV` | Convex | `production` refuses the test sign-in and the test data functions |
 | `CLERK_JWT_ISSUER_DOMAIN` | Convex | The Clerk application whose sign-ins count |
 | `SUPPORT_OPERATORS` | Convex | JSON array of the Clerk user IDs that may open `/support`. Not set means nobody |
+| `PAUSED` | Convex | What is switched off, see [below](#switching-things-off). Not set means nothing |
 | `SERVICE_KEYS` | Convex | JSON object of key ID to secret. Proves that a request comes from the Worker |
 | `LINK_KEYS` | Convex | JSON array of `{id, secret}`. Encrypts the copy of each link that organisers can fetch again |
 | `CONVEX_URL`, `CONVEX_SITE_URL` | Worker | Addresses of the Convex deployment |
@@ -55,6 +56,7 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 
 | `attention` | What happened | What to do |
 | --- | --- | --- |
+| `paused` | Everything is switched off | Switch it on again once the work is done, see [Switching things off](#switching-things-off) |
 | `allocation` | We contradict ourselves about who has an idea. Nobody can choose it for now, and whoever has it keeps it | Find it in the table `wishSlots` by its `fault`, and compare it with `commitments`. Correct the wrong one by hand, after asking the organiser if two people have it. Never empty all of them. Then check again, as below. This is always a bug, so find out how it came about |
 | `exposure` | An idea is on a link of another list. It can't be chosen for now | Revoke that link first (`shares`, `state`). Then as above |
 | `open_report` | A guest reported a link, and nobody has decided about it yet | See [Reports](#reports) |
@@ -64,6 +66,23 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | `sign_in_left` | An account was deleted two weeks ago, and its email address is still at Clerk | See the next section |
 
 The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume` or `jobs/consistency:start`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
+
+## Switching things off
+
+```sh
+npx convex env set --prod PAUSED "links accounts"   # replaces what was switched off before
+npx convex env remove --prod PAUSED                  # everything works again
+```
+
+It works at once and needs no deployment. The support page shows what is switched off. A word that is not in this table has no effect.
+
+| Word | What stops | When |
+| --- | --- | --- |
+| `everything` | The whole app, for guests and organisers. They see that we are working on it | While restoring a backup, or when going on would do harm |
+| `links` | Creating links. Those that exist go on working | When links are being misused, or before reaching a limit of Convex |
+| `accounts` | Joining with a new account. Everyone else goes on | When there are as many people as we can look after, or as the budget allows |
+
+To try it on this machine, set it before starting the app: `PAUSED=links npm run dev`.
 
 ## Reports
 
@@ -88,11 +107,12 @@ When organisers delete their account, their own browser deletes the sign-in at C
 
 There are no scheduled backups yet. They come before the pilot, and this has to be rehearsed then. A backup brings back accounts that were deleted since, so they have to be deleted again before anyone can use the app:
 
-1. Save the current data with `npx convex export --prod`. Its `deletionLedger` knows every deletion up to now. The one in the backup does not.
-2. Keep organisers and guests out until the last step is done. There is no switch for that yet, see M3 ticket 12.
+1. Keep organisers and guests out: `npx convex env set --prod PAUSED everything`. The support page still works.
+2. Save the current data with `npx convex export --prod`. Its `deletionLedger` knows every deletion up to now. The one in the backup does not.
 3. Restore the backup.
-4. Replace its `deletionLedger` with the one from step 1.
+4. Replace its `deletionLedger` with the one from step 2.
 5. Run `npx convex run --prod jobs/deletion:reapply`. It answers how many accounts it is deleting again.
-6. Links that were stopped after the backup was made work again. The `auditEvents` from step 1 name them. Stop them on the support page.
+6. Links that were stopped after the backup was made work again. The `auditEvents` from step 2 name them. Stop them on the support page.
+7. Let everyone in again: `npx convex env remove --prod PAUSED`.
 
 Never keep a backup for more than 90 days. The ledger forgets a deletion after that.

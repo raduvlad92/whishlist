@@ -1,7 +1,7 @@
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api.js";
 import type { LinkAnswer } from "../../shared/edits.ts";
-import type { Refusal } from "../../shared/wishes.ts";
+import type { Limit, Refusal } from "../../shared/wishes.ts";
 import type { Link } from "../fixtures/leo.ts";
 import { setup } from "./setup.ts";
 
@@ -11,6 +11,7 @@ export type ListFields = FunctionArgs<typeof api.owner.lists.create>["list"];
 type WishFields = FunctionArgs<typeof api.owner.wishes.update>["wish"];
 
 export const refused = (code: Refusal) => ({ data: { code } });
+export const refusedMore = (limit: Limit) => ({ data: { code: "limit", limit } });
 /** An option with nothing filled in. */
 export const plain = { id: null, label: "", price: null, offers: [] };
 /** A link with nothing filled in that is optional. */

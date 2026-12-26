@@ -31,10 +31,11 @@ import {
   type SelectedWish,
   selectWish,
 } from "../lib/shares.ts";
+import { isPaused } from "../lib/pauses.ts";
 import { language, price } from "../lib/validators.ts";
 import { optionsOf, selectionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
-import { check, refuse } from "./input.ts";
+import { check, refuse, refuseMore } from "./input.ts";
 
 /** A link of the signed-in owner, whatever its state. */
 async function findOwnShare(ctx: QueryCtx, shareId: string): Promise<Doc<"shares"> | null> {
@@ -178,8 +179,8 @@ async function checkApproval(
   { listRevision, wishes }: Approval,
 ): Promise<SelectedWish[]> {
   const distinct = new Set(wishes.map(({ wishId }) => wishId));
-  if (wishes.length === 0 || distinct.size < wishes.length) throw refuse("invalid");
-  if (wishes.length > LIMITS.wishesPerList) throw refuse("limit");
+  const isPossible = wishes.length > 0 && wishes.length <= LIMITS.wishesPerList;
+  if (!isPossible || distinct.size < wishes.length) throw refuse("invalid");
   if (list.revision !== listRevision) throw refuse("conflict");
   return Promise.all(
     wishes.map(async ({ wishId, revision, optionIds, offerIds }) => {
@@ -233,10 +234,13 @@ export const insert = internalMutation({
       .withIndex("by_list_and_draft_key", (q) => q.eq("listId", list._id).eq("draftKey", draftKey))
       .unique();
     if (existing) return existing._id;
+    if (isPaused("links")) throw refuse("links_paused");
 
     const details = checkDetails(args);
     const wishes = await checkApproval(ctx, list, details.cap, args);
-    if ((await activeShares(ctx, list._id)).length >= LIMITS.linksPerList) throw refuse("limit");
+    if ((await activeShares(ctx, list._id)).length >= LIMITS.linksPerList) {
+      throw refuseMore("linksPerList");
+    }
     const fields = { listId: list._id, draftKey, role, ...details, publicId };
     const shareId = await insertShare(ctx, { ...fields, secretDigest }, wishes);
     await ctx.db.insert("shareSecrets", { shareId, copy });

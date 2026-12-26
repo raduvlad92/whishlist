@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { api } from "../../convex/_generated/api.js";
 import { LIMITS } from "../../shared/wishes.ts";
-import { editable, party, plainLink, refused, simpleWish, withOwners } from "./owners.ts";
+import { editable, party, plainLink, refused, refusedMore, simpleWish, withOwners } from "./owners.ts";
 import { withoutList } from "./setup.ts";
 
 const { lists, wishes, shares, imports } = api.owner;
@@ -188,10 +188,10 @@ test("a copy takes only the selected ideas, and is made once", async () => {
 test("closed lists make room for new ones, up to a limit for all together", async () => {
   const { t, owner, copy, closeList, listId } = await withLifecycle();
   for (let i = 1; i < LIMITS.lists; i++) await copy([], `copy-${i}`);
-  await expect(copy([], "too many")).rejects.toMatchObject(refused("limit"));
+  await expect(copy([], "too many")).rejects.toMatchObject(refusedMore("lists"));
   await closeList();
   await copy([], "one more");
-  await expect(copy([], "too many")).rejects.toMatchObject(refused("limit"));
+  await expect(copy([], "too many")).rejects.toMatchObject(refusedMore("lists"));
 
   await t.run(async (ctx) => {
     const id = ctx.db.normalizeId("lists", listId)!;
@@ -202,7 +202,7 @@ test("closed lists make room for new ones, up to a limit for all together", asyn
       await ctx.db.insert("lists", { ...row, draftKey: `old-${i}` });
     }
   });
-  await expect(copy([], "too many")).rejects.toMatchObject(refused("limit"));
+  await expect(copy([], "too many")).rejects.toMatchObject(refusedMore("allLists"));
   const create = { draftKey: "new", list: party, wishes: [] };
-  await expect(owner.mutation(lists.create, create)).rejects.toMatchObject(refused("limit"));
+  await expect(owner.mutation(lists.create, create)).rejects.toMatchObject(refusedMore("allLists"));
 });

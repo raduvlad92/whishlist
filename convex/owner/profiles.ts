@@ -1,7 +1,7 @@
 import { LIMITS } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { refuse } from "./input.ts";
+import { refuseMore } from "./input.ts";
 
 export function profilesOf(ctx: QueryCtx, account: Doc<"accounts">): Promise<Doc<"profiles">[]> {
   return ctx.db
@@ -31,7 +31,7 @@ export async function tidyProfiles(
   before: Id<"profiles"> | null = null,
 ): Promise<void> {
   if (before) await dropIfUnused(ctx, before);
-  if ((await profilesOf(ctx, account)).length > LIMITS.profiles) throw refuse("limit");
+  if ((await profilesOf(ctx, account)).length > LIMITS.profiles) throw refuseMore("profiles");
 }
 
 async function dropIfUnused(ctx: MutationCtx, profileId: Id<"profiles">): Promise<void> {

@@ -16,7 +16,7 @@ import { currency, theme } from "../lib/validators.ts";
 import { insertWish, listedWishes, optionsOf, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
 import { giveUpBatches } from "./imports.ts";
-import { check, refuse } from "./input.ts";
+import { check, refuse, refuseMore } from "./input.ts";
 import { profileFor, tidyProfiles } from "./profiles.ts";
 import { activeShares, turnOffAll } from "./shares.ts";
 
@@ -147,8 +147,8 @@ async function insertList(
   wishes: WishInput[],
 ): Promise<Id<"lists">> {
   const lists = await listsIn(ctx, account, ["draft", "active", "closed", "archived"]);
-  if (lists.length >= LIMITS.allLists) throw refuse("limit");
-  if (lists.filter(isOpen).length >= LIMITS.lists) throw refuse("limit");
+  if (lists.length >= LIMITS.allLists) throw refuseMore("allLists");
+  if (lists.filter(isOpen).length >= LIMITS.lists) throw refuseMore("lists");
   const listId = await ctx.db.insert("lists", {
     accountId: account._id,
     profileId: await profileFor(ctx, account, profileName),

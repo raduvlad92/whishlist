@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import type { Idea, Sort } from "../../shared/browse.ts";
 import { formatPrice } from "../../shared/money.ts";
+import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { regionalLocale } from "../ui/language.ts";
 import { arrange, type View, wholeList } from "../ui/arrange.ts";
@@ -16,7 +17,7 @@ import { Shops } from "../ui/Shops.tsx";
 import { formatDate, formatDay } from "./dates.ts";
 import { Finder } from "./Finder.tsx";
 import { named, type PrivateIdea } from "./privateIdea.ts";
-import { explain, refusalOf } from "./refusals.ts";
+import { explain, explainRoom, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 import { Sections } from "./Sections.tsx";
 import { useView } from "./views.ts";
@@ -60,6 +61,7 @@ export function MissingPrivateIdea() {
 export function PrivateIdeas() {
   const saved = useQuery(api.owner.privateIdeas.mine);
   if (!saved) return <Loading />;
+  const room = explainRoom("privateIdeas", saved.ideas.length);
   return (
     <Screen
       title={m.private_ideas()}
@@ -72,14 +74,17 @@ export function PrivateIdeas() {
               {heading}
               <p className="mt-1 max-w-xl text-lg text-muted">{m.private_intro()}</p>
             </div>
-            <Link to="/private/new" className={buttonStyle()}>
-              <Icon name="plus" />
-              {m.add_private_idea()}
-            </Link>
+            {saved.ideas.length < LIMITS.privateIdeas && (
+              <Link to="/private/new" className={buttonStyle()}>
+                <Icon name="plus" />
+                {m.add_private_idea()}
+              </Link>
+            )}
           </div>
         </>
       )}
     >
+      {room && <p className="mt-3 text-muted">{room}</p>}
       {saved.ideas.length > 0 ? (
         <Saved ideas={saved.ideas} people={saved.people} />
       ) : (

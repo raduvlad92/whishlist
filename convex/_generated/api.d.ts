@@ -28,6 +28,7 @@ import type * as jobs_deletion from "../jobs/deletion.js";
 import type * as jobs_retention from "../jobs/retention.js";
 import type * as lib_faults from "../lib/faults.js";
 import type * as lib_jobRuns from "../lib/jobRuns.js";
+import type * as lib_pauses from "../lib/pauses.js";
 import type * as lib_pledges from "../lib/pledges.js";
 import type * as lib_removals from "../lib/removals.js";
 import type * as lib_shares from "../lib/shares.js";
@@ -75,6 +76,7 @@ declare const fullApi: ApiFromModules<{
   "jobs/retention": typeof jobs_retention;
   "lib/faults": typeof lib_faults;
   "lib/jobRuns": typeof lib_jobRuns;
+  "lib/pauses": typeof lib_pauses;
   "lib/pledges": typeof lib_pledges;
   "lib/removals": typeof lib_removals;
   "lib/shares": typeof lib_shares;

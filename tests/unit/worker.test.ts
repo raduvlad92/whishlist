@@ -90,3 +90,12 @@ test("a refusal is not a failure", async () => {
   expect((await request("/api/guest/lists/some-public-id")).status).toBe(404);
   expect(failures()).toEqual([]);
 });
+
+test("a guest hears that everything is switched off, and nothing is logged", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const { request } = setup(() => Response.json({ error: { code: "paused" } }, { status: 503 }));
+  const response = await request("/api/guest/lists/some-public-id");
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ error: { code: "paused" } });
+  expect(log).not.toHaveBeenCalled();
+});

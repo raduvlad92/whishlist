@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Attention } from "../shared/health.ts";
 import { KEPT_AFTER_CLOSING } from "../shared/lists.ts";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
+import { isPaused } from "./lib/pauses.ts";
 
 /** What somebody has to look into. See shared/health.ts. */
 
@@ -27,6 +28,8 @@ export async function findAttention(ctx: QueryCtx, now: number): Promise<Attenti
 const checks: Record<Attention, (ctx: QueryCtx, now: number) => Promise<boolean>> = {
   allocation: (ctx) => hasFault(ctx, "allocation"),
   exposure: (ctx) => hasFault(ctx, "exposure"),
+
+  paused: async () => isPaused("everything"),
 
   open_report: async (ctx) => {
     const report = await ctx.db

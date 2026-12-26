@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api.js";
 import { LIMITS } from "../../shared/wishes.ts";
 import { copyable } from "../../web/owner/privateIdea.ts";
 import { fieldsFrom, readFields } from "../../web/owner/wishForm.ts";
-import { party, plainLink, refused, simpleWish, withOwners } from "./owners.ts";
+import { party, plainLink, refused, refusedMore, simpleWish, withOwners } from "./owners.ts";
 import { DAY } from "./setup.ts";
 
 type Fields = FunctionArgs<typeof api.owner.privateIdeas.add>["idea"];
@@ -159,14 +159,14 @@ test("a misspelt name can be corrected even when no more people fit", async () =
   const add = (profileName: string) =>
     owner.mutation(api.owner.privateIdeas.add, { idea: { ...ring, profileName } });
   while ((await people()).length < LIMITS.profiles) await add(`Friend ${(await people()).length}`);
-  await expect(add("One more")).rejects.toMatchObject(refused("limit"));
+  await expect(add("One more")).rejects.toMatchObject(refusedMore("profiles"));
   await edit({ profileName: "Hanna" });
   expect(await people()).toHaveLength(LIMITS.profiles);
   expect(await people()).toContain("Hanna");
 
   // Not if the person it was for is still needed.
   await add("Hanna");
-  await expect(edit({ profileName: "One more" })).rejects.toMatchObject(refused("limit"));
+  await expect(edit({ profileName: "One more" })).rejects.toMatchObject(refusedMore("profiles"));
   expect(await people()).not.toContain("One more");
 });
 
@@ -177,7 +177,7 @@ test("private ideas have a limit of their own", async () => {
     for (let i = 1; i < LIMITS.privateIdeas; i++) await ctx.db.insert("privateIdeas", row);
   });
   const adding = owner.mutation(api.owner.privateIdeas.add, { idea: ring });
-  await expect(adding).rejects.toMatchObject(refused("limit"));
+  await expect(adding).rejects.toMatchObject(refusedMore("privateIdeas"));
   expect(await saved()).toMatchObject({ title: ring.title });
 });
 

@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { optionExcess, withinCap } from "../../shared/caps.ts";
 import type { Language } from "../../shared/languages.ts";
+import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
@@ -12,7 +13,7 @@ import { languageNames, regionalLocale } from "../ui/language.ts";
 import { amountOf } from "../ui/words.ts";
 import { formatDate, lastDayBefore } from "./dates.ts";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
-import { explain } from "./refusals.ts";
+import { explain, explainRoom } from "./refusals.ts";
 
 export type Role = "guest" | "recipient";
 export type OwnLink = FunctionReturnType<typeof api.owner.shares.forList>[number];
@@ -107,6 +108,7 @@ type Props = { list: OwnList; links: OwnLink[] };
 export function Links({ list, links }: Props) {
   const [showsAll, setShowsAll] = useState(links.length <= FEW + 1);
   const total = list.wishes.length;
+  const room = explainRoom("linksPerList", links.length);
   if (links.length === 0 && total === 0) return null;
   const create = (look: "primary" | "quiet", className: string) => (
     <Link to="links/new" className={buttonStyle(look, className)}>
@@ -123,8 +125,12 @@ export function Links({ list, links }: Props) {
         <h2 id="links" className="py-1.5 text-xl font-extrabold">
           {m.links()}
         </h2>
-        {links.length > 0 && total > 0 && create("quiet", "-mr-2")}
+        {links.length > 0 &&
+          links.length < LIMITS.linksPerList &&
+          total > 0 &&
+          create("quiet", "-mr-2")}
       </div>
+      {room && <p className="px-4 pb-3 text-muted">{room}</p>}
       {links.length === 0 ? (
         <div className="px-4 pb-4">
           <p>{m.no_links()}</p>

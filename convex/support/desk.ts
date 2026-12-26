@@ -1,10 +1,12 @@
 import { type Infer, v } from "convex/values";
 import type { Attention } from "../../shared/health.ts";
+import type { Pause } from "../../shared/pauses.ts";
 import type { ReportReason } from "../../shared/reports.ts";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { findAttention } from "../health.ts";
+import { allPauses } from "../lib/pauses.ts";
 import type { auditAction } from "../lib/validators.ts";
 import { refuse } from "../owner/input.ts";
 import { actAsOperator, findOperator } from "./access.ts";
@@ -25,6 +27,8 @@ type Report = {
 type Failure = { requestId: string; route: string; at: number };
 
 type Desk = {
+  /** What is switched off. */
+  pauses: Pause[];
   attention: Attention[];
   /** Links with open reports. The public ID is in the address, and opens nothing by itself. */
   reported: { publicId: string; reports: Report[] }[];
@@ -55,6 +59,7 @@ export const overview = query({
     const failures = await ctx.db.query("failures").order("desc").take(LATEST);
     const events = await ctx.db.query("auditEvents").order("desc").take(LATEST);
     return {
+      pauses: allPauses(),
       attention: await findAttention(ctx, Date.now()),
       reported: await reportedLinks(ctx),
       suspended: suspended.map(({ publicId }) => publicId),

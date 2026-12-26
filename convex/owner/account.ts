@@ -3,12 +3,14 @@ import { digest as digestInput } from "../../shared/contracts.ts";
 import { isOpen } from "../../shared/lists.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
+import { isPaused } from "../lib/pauses.ts";
 import { findRemoval } from "../lib/removals.ts";
 import { check, refuse } from "./input.ts";
 
 async function findAccount(ctx: QueryCtx) {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new Error("Not signed in");
+  if (isPaused("everything")) throw refuse("paused");
   const { tokenIdentifier } = identity;
   const account = await ctx.db
     .query("accounts")
@@ -47,6 +49,7 @@ export const ensure = mutation({
     if (account) return account._id;
     // Another tab may not know yet. It must not bring back an empty account.
     if ((await findRemoval(ctx, tokenIdentifier))?.receipt) throw refuse("account_deleted");
+    if (isPaused("accounts")) throw refuse("full");
     return ctx.db.insert("accounts", { tokenIdentifier });
   },
 });

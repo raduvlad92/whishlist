@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { containsWords } from "../../shared/browse.ts";
 import { byRelevance, isOpen } from "../../shared/lists.ts";
+import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
@@ -12,6 +13,7 @@ import { Icon } from "../ui/Icon.tsx";
 import { today } from "./dates.ts";
 import { DraftForm } from "./Home.tsx";
 import { ListCards } from "./ListCards.tsx";
+import { explainRoom } from "./refusals.ts";
 import { Loading, Screen } from "./Screen.tsx";
 import { Sections } from "./Sections.tsx";
 
@@ -32,6 +34,8 @@ export function Lists() {
     : lists;
   const open = byRelevance(found.filter(isOpen), today());
   const closed = found.filter((list) => !isOpen(list));
+  const openCount = lists.filter(isOpen).length;
+  const room = explainRoom("lists", openCount);
   return (
     <Screen
       title={m.my_lists()}
@@ -41,7 +45,7 @@ export function Lists() {
           <Sections />
           <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             {heading}
-            {lists.length > 0 && (
+            {lists.length > 0 && openCount < LIMITS.lists && (
               <Link to="/lists/new" className={buttonStyle()}>
                 <Icon name="plus" />
                 {m.start_list()}
@@ -51,6 +55,7 @@ export function Lists() {
         </>
       )}
     >
+      {room && <p className="mt-3 text-muted">{room}</p>}
       {/* Without any list, the only thing to do is to start one, so that is what is here. */}
       {lists.length === 0 && (
         <section aria-labelledby="start" className="mt-5 max-w-2xl">

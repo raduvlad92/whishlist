@@ -9,13 +9,14 @@ import { Gift } from "./Gift.tsx";
 import { Invitation } from "./Invitation.tsx";
 import { lastList } from "./lastList.ts";
 import { OpenGift } from "./OpenGift.tsx";
+import { Paused } from "./Paused.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
 
 /** What a private link has after the #. */
 const secretInAddress = () => location.hash.slice(1);
 
-type State = { status: "loading" | "failed" } | { status: "ready"; receipts: Receipt[] };
+type State = { status: "loading" | "failed" | "paused" } | { status: "ready"; receipts: Receipt[] };
 
 /** Everything this browser can manage, even from links that no longer work. */
 export function MyGifts() {
@@ -33,7 +34,8 @@ export function MyGifts() {
   const [list] = useState(lastList);
   const load = useCallback(async () => {
     const result = await getReceipts();
-    setState(result.ok ? { status: "ready", ...result.data } : { status: "failed" });
+    if (result.ok) setState({ status: "ready", ...result.data });
+    else setState({ status: result.code === "paused" ? "paused" : "failed" });
   }, []);
   useEffect(() => {
     if (!secret) void load();
@@ -80,7 +82,9 @@ export function MyGifts() {
   }
   return (
     <ThemeContext value={theme}>
-      {state.status === "failed" ? (
+      {state.status === "paused" ? (
+        <Paused {...page} onRetry={load} />
+      ) : state.status === "failed" ? (
         <MessagePage {...page} heading={m.failed_gifts_title()} body={m.failed_body()}>
           <Button className="mt-4 mb-1" onClick={() => void load()}>
             {m.try_again()}

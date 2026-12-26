@@ -33,6 +33,7 @@ type Env = {
   readonly APP_ENV: "local" | "test" | "production";
   readonly CLERK_JWT_ISSUER_DOMAIN: string | undefined;
   readonly LINK_KEYS: string;
+  readonly PAUSED: string | undefined;
   readonly SERVICE_KEYS: string;
   readonly SUPPORT_OPERATORS: string | undefined;
   readonly TEST_AUTH_JWKS: string | undefined;

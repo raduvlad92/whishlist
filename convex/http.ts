@@ -21,6 +21,7 @@ import { verifyServiceToken } from "../shared/serviceToken.ts";
 import { internal } from "./_generated/api";
 import { type ActionCtx, env, httpAction } from "./_generated/server";
 import type { ChangeResult, TakeResult } from "./guest/attempts.ts";
+import { isPaused } from "./lib/pauses.ts";
 
 /**
  * Guest traffic enters here, and only from our Worker. The functions behind these routes are
@@ -45,6 +46,7 @@ function serviceRoute<Schema extends z.ZodType>(
     const token = request.headers.get("Authorization")?.replace(/^Bearer /, "") ?? "";
     const keys = JSON.parse(env.SERVICE_KEYS) as Record<string, string>;
     if (!(await verifyServiceToken(keys, token, path, body))) return failed(401, "unauthorised");
+    if (isPaused("everything") && path !== servicePaths.health) return failed(503, "paused");
     const input = schema.safeParse(JSON.parse(body));
     return input.success ? handle(ctx, input.data) : failed(400, "invalid");
   };

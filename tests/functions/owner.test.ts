@@ -7,7 +7,7 @@ import {
   type OwnWish,
   party,
   plain,
-  refused,
+  refused, refusedMore,
   simpleWish,
   withOwners,
 } from "./owners.ts";
@@ -96,9 +96,9 @@ test("an account cannot grow past the pilot limits", async () => {
       wishes: [],
     });
   for (let i = 0; i < LIMITS.profiles; i++) await create(`Child ${i}`);
-  await expect(create("One more")).rejects.toMatchObject(refused("limit"));
+  await expect(create("One more")).rejects.toMatchObject(refusedMore("profiles"));
   for (let i = LIMITS.profiles; i < LIMITS.lists; i++) await create("Child 0");
-  await expect(create("Child 0")).rejects.toMatchObject(refused("limit"));
+  await expect(create("Child 0")).rejects.toMatchObject(refusedMore("lists"));
 });
 
 test("an edit based on an older version is refused and changes nothing", async () => {
