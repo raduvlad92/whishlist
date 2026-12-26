@@ -2,12 +2,14 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
   auditAction,
+  comebackSums,
   currency,
   fault,
   happening,
   kind,
   language,
   offer,
+  outcomeSums,
   picture,
   price,
   publicKind,
@@ -461,7 +463,9 @@ export default defineSchema({
     /** By the names in shared/figures.ts. */
     counts: v.record(v.string(), v.number()),
     /** About the lists that were first shared on this day. Missing until that was a week ago. */
-    outcome: v.optional(v.object({ shared: v.number(), chosen: v.number() })),
+    outcome: v.optional(outcomeSums),
+    /** About organisers whose first list proved useful on this day. Missing until 30 days later. */
+    comeback: v.optional(comebackSums),
   }).index("by_day", ["day"]),
 
   /** Things to count that no other table shows. Deleted after a week. */

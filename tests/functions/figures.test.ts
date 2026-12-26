@@ -5,7 +5,7 @@ import { randomSecret } from "../../shared/crypto.ts";
 import { FIGURES } from "../../shared/figures.ts";
 import { SERVICE_TOKEN_HEADER, signServiceToken } from "../../shared/serviceToken.ts";
 import { type Link, withTelescope } from "../fixtures/leo.ts";
-import { party, plainLink, withOwners } from "./owners.ts";
+import { party, plainLink, simpleWish, withOwners } from "./owners.ts";
 import { DAY } from "./setup.ts";
 
 beforeEach(() => vi.setSystemTime("2027-03-10T12:00:00Z"));
@@ -341,6 +341,105 @@ test("lists of operators, and lists that only the recipient can see, are not jud
   expect((await figures())!.outcome).toEqual({ shared: 0, chosen: 0 });
 });
 
+type Act = (context: Awaited<ReturnType<typeof withFigures>>) => Promise<unknown>;
+
+const addIdea: Act = ({ owner, listId }) =>
+  owner.mutation(api.owner.wishes.add, { listId, wish: simpleWish("Kite") });
+const startList: Act = ({ owner }) =>
+  owner.mutation(api.owner.lists.create, { draftKey: "next", list: party, wishes: [] });
+const keepForLater: Act = ({ owner }) =>
+  owner.mutation(api.owner.privateIdeas.add, {
+    idea: {
+      profileName: "Anna",
+      title: "Ring",
+      details: "",
+      price: null,
+      url: "",
+      note: null,
+      date: null,
+      tags: [],
+    },
+  });
+
+test.each([
+  ["added an idea on the next day", "2027-03-11T00:00:01Z", addIdea, 1],
+  ["started a list on the last day", "2027-04-09T23:59:59Z", startList, 1],
+  ["only kept an idea for later", "2027-03-20T12:00:00Z", keepForLater, 0],
+  ["only added an idea on the same day", "2027-03-10T23:59:59Z", addIdea, 0],
+  ["only came back when the 30 days were over", "2027-04-10T00:00:01Z", startList, 0],
+  ["did nothing", "2027-03-20T12:00:00Z", async () => undefined, 0],
+] satisfies [string, string, Act, number][])(
+  "30 days after a list proved useful, it is known whether its organiser came back: %s",
+  async (_, moment, act, returned) => {
+    const context = await withFigures();
+    await context.take(context.links.class);
+    const actNow = async () => {
+      vi.setSystemTime(moment);
+      await act(context);
+    };
+    const isBeforeNight = moment < "2027-03-11T04";
+    if (isBeforeNight) await actNow();
+    await everyNight(context, 0, 0);
+    if (!isBeforeNight) await actNow();
+    await everyNight(context, 29, 29);
+    expect((await context.figures())!.comeback).toEqual({ organisers: 0, returned: 0 });
+    await everyNight(context, 30, 30);
+    expect((await context.figures())!.comeback).toEqual({ organisers: 1, returned });
+  },
+);
+
+test("each organiser is judged once, by the first of their lists that proved useful", async () => {
+  const context = await withFigures();
+  const { days, take, links, exchange } = context;
+  await everyNight(context, 0, 0);
+  vi.setSystemTime("2027-03-12T12:00:00Z");
+  await take(links.class);
+  await everyNight(context, 2, 4);
+  vi.setSystemTime("2027-03-15T12:00:00Z");
+  await context.pledge((await exchange(links.family))!, 25);
+  await addIdea(context);
+  await everyNight(context, 5, 5);
+  await everyNight(context, 30, 35);
+  const judged = (await days()).filter(({ comeback }) => comeback?.organisers);
+  expect(judged.map(({ day, comeback }) => [day, comeback])).toEqual([
+    ["2027-03-12", { organisers: 1, returned: 1 }],
+  ]);
+});
+
+test.each([
+  [
+    "what somebody chose was given up again",
+    async ({ take, change, links }) => {
+      const { session, receipt } = await take(links.class);
+      await change(session, receipt, "release");
+    },
+  ],
+  [
+    "the organiser is an operator",
+    async ({ take, links }) => {
+      await take(links.class);
+      vi.stubEnv("SUPPORT_OPERATORS", '["vera", "owner"]');
+    },
+  ],
+] satisfies [string, Act][])("an organiser is not judged if %s", async (_, act) => {
+  const context = await withFigures();
+  await act(context);
+  await everyNight(context, 0, 0);
+  await everyNight(context, 30, 30);
+  expect((await context.figures())!.comeback).toEqual({ organisers: 0, returned: 0 });
+});
+
+test("a list that was only of use after more than a week says nothing about its organiser", async () => {
+  const context = await withFigures();
+  await everyNight(context, 0, 7);
+  vi.setSystemTime("2027-03-18T12:00:00Z");
+  await context.take(context.links.class);
+  await everyNight(context, 8, 8);
+  await everyNight(context, 38, 38);
+  const row = (await context.days()).find(({ day }) => day === "2027-03-18");
+  expect(row).toMatchObject({ counts: { gifts: 1 }, comeback: { organisers: 0, returned: 0 } });
+});
+
 test("the support page adds up a week and four weeks", async () => {
   const { t, figures, stranger } = await withFigures();
   expect(await figures()).toBeNull();
@@ -360,6 +459,7 @@ test("the support page adds up a week and four weeks", async () => {
     week: { ...none, gifts: 7, visits: 14 },
     month: { ...none, gifts: 28, visits: 14 },
     outcome: { shared: 23, chosen: 12 },
+    comeback: { organisers: 0, returned: 0 },
   });
   expect(await stranger.query(api.support.desk.overview, {})).toBeNull();
 });

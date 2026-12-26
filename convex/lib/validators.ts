@@ -42,6 +42,10 @@ export const happening = v.union(
   v.literal("linksOff"),
 );
 
+/** See `Outcome` and `Comeback` in shared/figures.ts. */
+export const outcomeSums = v.object({ shared: v.number(), chosen: v.number() });
+export const comebackSums = v.object({ organisers: v.number(), returned: v.number() });
+
 export const theme = v.union(v.literal("calm"), v.literal("warm"), v.literal("bright"));
 
 export const price = v.object({ amountMinor: v.number(), currency });

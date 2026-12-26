@@ -1,9 +1,10 @@
 import type { PaginationOptions, PaginationResult } from "convex/server";
 import { type Infer, v } from "convex/values";
-import { type Figure, FIGURES, type Outcome } from "../../shared/figures.ts";
+import { type Comeback, type Figure, FIGURES, type Outcome } from "../../shared/figures.ts";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
+  type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
@@ -13,6 +14,7 @@ import { changeIn } from "../guest/attempts.ts";
 import { happened } from "../lib/happened.ts";
 import { jobFinished, jobStarted } from "../lib/jobRuns.ts";
 import { isOperator, isOperators } from "../lib/operators.ts";
+import { comebackSums, outcomeSums } from "../lib/validators.ts";
 
 /**
  * Counts how the app was used on each day that is over. It mostly counts what is stored anyway, so
@@ -26,6 +28,8 @@ const DAY = 24 * 60 * 60 * 1000;
 const CATCH_UP = 6;
 /** Long enough to find a gift on a list that was just shared. */
 const OBSERVED = 7 * DAY;
+/** Long enough for an organiser to need the app again. */
+const FOLLOWED = 30 * DAY;
 
 /** Days are in UTC, such as "2027-03-14". */
 const dayOf = (moment: number) => new Date(moment).toISOString().slice(0, 10);
@@ -48,48 +52,73 @@ export const count = internalAction({
     for (const day of todo.uncounted) {
       const counts = Object.fromEntries(FIGURES.map((figure) => [figure, 0]));
       for (const source of Object.keys(sources) as Source[]) {
-        let cursor: string | null = null;
-        do {
-          const page: Page = await ctx.runQuery(internal.jobs.figures.read, {
-            source,
-            day,
-            cursor,
-          });
-          for (const figure of page.found) counts[figure]!++;
-          cursor = page.next;
-        } while (cursor !== null);
+        const rows = everything((cursor) =>
+          ctx.runQuery(internal.jobs.figures.read, { source, day, cursor }),
+        );
+        for await (const figure of rows) counts[figure]!++;
       }
       await ctx.runMutation(internal.jobs.figures.keep, { day, counts });
     }
     for (const day of todo.unobserved) {
       const outcome: Outcome = { shared: 0, chosen: 0 };
-      let cursor: string | null = null;
-      do {
-        const page: Shared = await ctx.runQuery(internal.jobs.figures.firstShared, { day, cursor });
-        for (const list of page.lists) {
-          outcome.shared++;
-          if (await ctx.runQuery(internal.jobs.figures.wasChosenFrom, list)) outcome.chosen++;
-        }
-        cursor = page.next;
-      } while (cursor !== null);
-      await ctx.runMutation(internal.jobs.figures.observe, { day, outcome });
+      const lists = everything((cursor) =>
+        ctx.runQuery(internal.jobs.figures.firstShared, { day, cursor }),
+      );
+      for await (const listId of lists) {
+        const { usefulOn } = await ctx.runQuery(internal.jobs.figures.useOf, { listId, day });
+        outcome.shared++;
+        if (usefulOn) outcome.chosen++;
+      }
+      await ctx.runMutation(internal.jobs.figures.observe, { day, found: { outcome } });
+    }
+    for (const day of todo.unfollowed) {
+      const comeback: Comeback = { organisers: 0, returned: 0 };
+      const rows = everything((cursor) =>
+        ctx.runQuery(internal.jobs.figures.chosenFrom, { day, cursor }),
+      );
+      const organisers = new Set<Id<"accounts">>();
+      for await (const accountId of rows) organisers.add(accountId);
+      for (const accountId of organisers) {
+        const returned = await cameBack(ctx, accountId, day);
+        if (returned === null) continue;
+        comeback.organisers++;
+        if (returned) comeback.returned++;
+      }
+      await ctx.runMutation(internal.jobs.figures.observe, { day, found: { comeback } });
     }
     await ctx.runMutation(internal.jobs.figures.finish, {});
   },
 });
 
-/** Days that are over and not counted, and days whose new lists have been out for a week. */
+type Page<Item> = { found: Item[]; next: string | null };
+
+async function* everything<Item>(read: (cursor: string | null) => Promise<Page<Item>>) {
+  let cursor: string | null = null;
+  do {
+    const page: Page<Item> = await read(cursor);
+    yield* page.found;
+    cursor = page.next;
+  } while (cursor !== null);
+}
+
+type Todo = Record<"uncounted" | "unobserved" | "unfollowed", string[]>;
+
+/**
+ * Days that are over and not counted, days whose new lists have been out for a week, and days long
+ * enough ago to know which organisers came back.
+ */
 export const todo = internalQuery({
   args: { now: v.number() },
-  handler: async (ctx, { now }): Promise<{ uncounted: string[]; unobserved: string[] }> => {
+  handler: async (ctx, { now }): Promise<Todo> => {
     const rows = await ctx.db.query("dailyFigures").withIndex("by_day").order("desc").take(40);
     const latest = rows[0]?.day ?? "";
     const past = Array.from({ length: CATCH_UP }, (_, i) => dayOf(now - (CATCH_UP - i) * DAY));
+    const over = (key: "outcome" | "comeback", wait: number) =>
+      rows.filter((row) => !row[key] && startOf(row.day) + DAY + wait <= now).map(({ day }) => day);
     return {
       uncounted: past.filter((day) => day > latest),
-      unobserved: rows
-        .filter(({ day, outcome }) => !outcome && startOf(day) + DAY + OBSERVED <= now)
-        .map(({ day }) => day),
+      unobserved: over("outcome", OBSERVED),
+      unfollowed: over("comeback", FOLLOWED),
     };
   },
 });
@@ -229,14 +258,12 @@ const pages = {
 
 const mails = { link: "linksMailed", reminder: "reminders" } as const;
 
-type Page = { found: Figure[]; next: string | null };
-
 const PAGE = 200;
 
 /** What one kind of row has to say about a day. */
 export const read = internalQuery({
   args: { source, day: v.string(), cursor: v.union(v.string(), v.null()) },
-  handler: async (ctx, { source, day, cursor }): Promise<Page> => {
+  handler: async (ctx, { source, day, cursor }): Promise<Page<Figure>> => {
     const range = { from: startOf(day), to: startOf(day) + DAY };
     const rows = await sources[source](ctx, range, { cursor, numItems: PAGE });
     const found = rows.page.filter((figure) => figure !== null);
@@ -258,12 +285,10 @@ const findDay = (ctx: QueryCtx, day: string) =>
     .withIndex("by_day", (q) => q.eq("day", day))
     .unique();
 
-type Shared = { lists: { listId: Id<"lists">; since: number }[]; next: string | null };
-
 /** Lists that got their first link for guests on a day. */
 export const firstShared = internalQuery({
   args: { day: v.string(), cursor: v.union(v.string(), v.null()) },
-  handler: async (ctx, { day, cursor }): Promise<Shared> => {
+  handler: async (ctx, { day, cursor }): Promise<Page<Id<"lists">>> => {
     const from = startOf(day);
     const shares = await ctx.db
       .query("shares")
@@ -271,33 +296,57 @@ export const firstShared = internalQuery({
         q.gte("_creationTime", from).lt("_creationTime", from + DAY),
       )
       .paginate({ cursor, numItems: PAGE / 4 });
-    const lists: Shared["lists"] = [];
+    const found: Id<"lists">[] = [];
     for (const { listId, role, _creationTime: since } of shares.page) {
       if (role !== "guest" || (await isOperators(ctx, listId))) continue;
-      const earlier = await ctx.db
-        .query("shares")
-        .withIndex("by_list_and_state", (q) => q.eq("listId", listId))
-        .filter((q) => q.and(q.eq(q.field("role"), "guest"), q.lt(q.field("_creationTime"), since)))
-        .first();
-      if (!earlier) lists.push({ listId, since });
+      if ((await firstLink(ctx, listId)) === since) found.push(listId);
     }
-    return { lists, next: shares.isDone ? null : shares.continueCursor };
+    return { found, next: shares.isDone ? null : shares.continueCursor };
   },
 });
 
-/**
- * Whether a guest chose something from a list, or chipped in, within a week. Not if they let go of
- * it again. That is only known by now, so one who did so weeks later is not counted either.
- */
-export const wasChosenFrom = internalQuery({
-  args: { listId: v.id("lists"), since: v.number() },
-  handler: async (ctx, { listId, since }): Promise<boolean> => {
+/** When a list got its first link for guests. */
+async function firstLink(ctx: QueryCtx, listId: Id<"lists">): Promise<number | undefined> {
+  const shares = await ctx.db
+    .query("shares")
+    .withIndex("by_list_and_state", (q) => q.eq("listId", listId))
+    .collect();
+  const made = shares.filter(({ role }) => role === "guest").map((share) => share._creationTime);
+  return made.sort((a, b) => a - b)[0];
+}
+
+/** Whether something happened on one of the 30 days after a day. */
+const isSoonAfter = (moment: number, day: string) => {
+  const after = moment - startOf(day) - DAY;
+  return after >= 0 && after < FOLLOWED;
+};
+
+type Use = {
+  /**
+   * The day when a guest first chose something from it, or chipped in, if that was within a week of
+   * its first link. Not if they let go of it again. That is only known by now, so one who did so
+   * weeks later is not counted either.
+   */
+  usefulOn: string | null;
+  /** Its organiser added an idea on one of the 30 days after the day in question. */
+  hasGrown: boolean;
+};
+
+/** What became of a list. */
+export const useOf = internalQuery({
+  args: { listId: v.id("lists"), day: v.string() },
+  handler: async (ctx, { listId, day }): Promise<Use> => {
+    const since = await firstLink(ctx, listId);
     const wishes = ctx.db
       .query("wishes")
       .withIndex("by_list_and_order", (q) => q.eq("listId", listId));
-    for await (const { _id: wishId } of wishes) {
+    const chosen: string[] = [];
+    let hasGrown = false;
+    for await (const { _id: wishId, _creationTime: addedAt } of wishes) {
+      hasGrown ||= isSoonAfter(addedAt, day);
+      if (since === undefined) continue;
       for (const state of ["reserved", "bought", "cancelled"] as const) {
-        const chosen = await ctx.db
+        const first = await ctx.db
           .query("commitments")
           .withIndex("by_wish_and_state", (q) =>
             q
@@ -306,18 +355,76 @@ export const wasChosenFrom = internalQuery({
               .lt("_creationTime", since + OBSERVED),
           )
           .first();
-        if (chosen) return true;
+        if (first) chosen.push(dayOf(first._creationTime));
       }
     }
-    return false;
+    return { usefulOn: chosen.sort()[0] ?? null, hasGrown };
+  },
+});
+
+/** The organisers of whatever guests chose on a day. The same one can be on several pages. */
+export const chosenFrom = internalQuery({
+  args: { day: v.string(), cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { day, cursor }): Promise<Page<Id<"accounts">>> => {
+    const from = startOf(day);
+    const commitments = await ctx.db
+      .query("commitments")
+      .withIndex("by_creation_time", (q) =>
+        q.gte("_creationTime", from).lt("_creationTime", from + DAY),
+      )
+      .paginate({ cursor, numItems: PAGE / 4 });
+    const found = new Set<Id<"accounts">>();
+    for (const { wishId, state } of commitments.page) {
+      const listId = state === "released" ? undefined : await listOfWish(ctx, wishId);
+      const list = listId && (await ctx.db.get("lists", listId));
+      const account = list && (await ctx.db.get("accounts", list.accountId));
+      if (account && !isOperator(account)) found.add(account._id);
+    }
+    return { found: [...found], next: commitments.isDone ? null : commitments.continueCursor };
+  },
+});
+
+/**
+ * Whether an organiser added another idea or started another list on one of the 30 days after a
+ * list of theirs first proved useful. Null if that was on another day, or never. Asks list by list,
+ * because one query can't read everything of somebody who has many.
+ */
+async function cameBack(
+  ctx: ActionCtx,
+  accountId: Id<"accounts">,
+  day: string,
+): Promise<boolean | null> {
+  const lists = await ctx.runQuery(internal.jobs.figures.listsOf, { accountId });
+  let isUseful = false;
+  let returned = false;
+  for (const { listId, startedAt } of lists) {
+    const list = await ctx.runQuery(internal.jobs.figures.useOf, { listId, day });
+    if (list.usefulOn && list.usefulOn < day) return null;
+    isUseful ||= list.usefulOn === day;
+    returned ||= list.hasGrown || isSoonAfter(startedAt, day);
+  }
+  return isUseful ? returned : null;
+}
+
+export const listsOf = internalQuery({
+  args: { accountId: v.id("accounts") },
+  handler: async (ctx, { accountId }): Promise<{ listId: Id<"lists">; startedAt: number }[]> => {
+    const lists = await ctx.db
+      .query("lists")
+      .withIndex("by_account_and_state", (q) => q.eq("accountId", accountId))
+      .collect();
+    return lists.map(({ _id: listId, _creationTime: startedAt }) => ({ listId, startedAt }));
   },
 });
 
 export const observe = internalMutation({
-  args: { day: v.string(), outcome: v.object({ shared: v.number(), chosen: v.number() }) },
-  handler: async (ctx, { day, outcome }): Promise<void> => {
+  args: {
+    day: v.string(),
+    found: v.union(v.object({ outcome: outcomeSums }), v.object({ comeback: comebackSums })),
+  },
+  handler: async (ctx, { day, found }): Promise<void> => {
     const row = await findDay(ctx, day);
-    if (row) await ctx.db.patch("dailyFigures", row._id, { outcome });
+    if (row) await ctx.db.patch("dailyFigures", row._id, found);
   },
 });
 
