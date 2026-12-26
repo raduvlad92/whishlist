@@ -1,10 +1,34 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { guestPolicy, ownerPolicy } from "../../worker/policy.ts";
 
 const CONVEX = "https://happy-otter-1.eu-west-1.convex.cloud";
 const key = (host: string) => `pk_test_${btoa(`${host}$`)}`;
 const allowed = (policy: string, directive: string) =>
-  policy.split("; ").find((line) => line.startsWith(`${directive} `))?.split(" ").slice(1);
+  policy
+    .split("; ")
+    .find((line) => line.startsWith(`${directive} `))
+    ?.split(" ")
+    .slice(1);
+
+// Browsers treat every kind of line ending as the same one.
+const start = readFileSync("web/start.js", "utf8").replaceAll("\r\n", "\n");
+const startHash = `'sha256-${createHash("sha256").update(start).digest("base64")}'`;
+
+test("pages may only contain the script that they start with", () => {
+  for (const policy of [guestPolicy, ownerPolicy(CONVEX, undefined)]) {
+    expect(allowed(policy, "script-src")).toEqual(["'self'", startHash]);
+  }
+});
+
+test("it says the same as the app does when something can't be loaded", () => {
+  for (const language of ["en", "de", "it", "ro"]) {
+    const texts = JSON.parse(readFileSync(`messages/${language}.json`, "utf8"));
+    expect(start).toContain(texts.failed_body);
+    expect(start).toContain(texts.try_again);
+  }
+});
 
 test("guests load nothing from anyone else", () => {
   expect(guestPolicy).not.toMatch(/https?:|wss?:|unsafe/);
@@ -12,7 +36,11 @@ test("guests load nothing from anyone else", () => {
 
 test("the organiser app reaches Convex, and nobody else without Clerk", () => {
   const policy = ownerPolicy(CONVEX, undefined);
-  expect(allowed(policy, "connect-src")).toEqual(["'self'", CONVEX, CONVEX.replace("https", "wss")]);
+  expect(allowed(policy, "connect-src")).toEqual([
+    "'self'",
+    CONVEX,
+    CONVEX.replace("https", "wss"),
+  ]);
   expect(allowed(policy, "img-src")).toEqual(["'self'", "blob:"]);
   expect(policy).not.toContain("unsafe");
   expect(policy).not.toContain("clerk");
@@ -22,6 +50,7 @@ test("with Clerk, only the application named by the key may add scripts", () => 
   const policy = ownerPolicy(CONVEX, key("calm-fox-2.clerk.accounts.dev"));
   expect(allowed(policy, "script-src")).toEqual([
     "'self'",
+    startHash,
     "https://calm-fox-2.clerk.accounts.dev",
     "https://challenges.cloudflare.com",
     "https://*.protect.clerk.com",

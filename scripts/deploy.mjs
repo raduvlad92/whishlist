@@ -10,7 +10,7 @@ import { CONVEX_DEPLOYMENT, readUsage } from "./convexUsage.ts";
 const DOMAIN = "wishlist.deletecookies.dev";
 const CONVEX_URL = `https://${CONVEX_DEPLOYMENT}.eu-west-1.convex.cloud`;
 const CLERK_KEY = "pk_test_aG9seS1yYWNjb29uLTEzMDcuY2xlcmsuYWNjb3VudHMuZGV2JA";
-const WRANGLER = "wrangler@4.177.0";
+const WRANGLER = "npx --yes wrangler@4.177.0";
 
 const OUTPUT = ".cloudflare/output/v1/workers/default";
 
@@ -34,13 +34,20 @@ if (git("rev-parse HEAD") !== git("rev-parse origin/master")) {
 const commit = git("rev-parse --short HEAD");
 
 run("npm run build", { VITE_CONVEX_URL: CONVEX_URL, VITE_CLERK_PUBLISHABLE_KEY: CLERK_KEY });
-for (const file of readdirSync(`${OUTPUT}/assets/assets`).filter((name) => name.endsWith(".js"))) {
+const files = readdirSync(`${OUTPUT}/assets/assets`);
+for (const file of files.filter((name) => name.endsWith(".js"))) {
   const code = readFileSync(`${OUTPUT}/assets/assets/${file}`, "utf8");
   if (code.includes("/__local/")) throw new Error(`${file} contains the local sign-in.`);
 }
+mkdirSync(".local", { recursive: true });
+
+// First of all, so that these files can be found from anywhere while the new version is on its way.
+const release = files.map((name) => ({ key: name, file: `${OUTPUT}/assets/assets/${name}` }));
+writeFileSync(".local/release.json", JSON.stringify(release));
+const quiet = { WRANGLER_HIDE_BANNER: "true" };
+run(`${WRANGLER} r2 bulk put wishlist-releases -J eu -f .local/release.json --remote -y`, quiet);
 
 // A file of its own, because .env.local names the backend on this machine.
-mkdirSync(".local", { recursive: true });
 writeFileSync(".local/deploy.env", `CONVEX_DEPLOYMENT=prod:${CONVEX_DEPLOYMENT}\n`);
 run(`npx convex deploy --env-file .local/deploy.env --message ${commit}`);
 
@@ -80,9 +87,7 @@ const built = JSON.parse(readFileSync(`${OUTPUT}/worker.config.json`, "utf8"));
 writeFileSync(".local/wrangler.json", JSON.stringify(wranglerSettings(built), null, 2));
 // Anything after `npm run deploy --` goes to Wrangler. The first time, that was the secrets.
 const extra = process.argv.slice(2).join(" ");
-run(`npx --yes ${WRANGLER} deploy --config .local/wrangler.json --message ${commit} ${extra}`, {
-  WRANGLER_HIDE_BANNER: "true",
-});
+run(`${WRANGLER} deploy --config .local/wrangler.json --message ${commit} ${extra}`, quiet);
 
 /** Asks the app itself, because a deploy that succeeds can still leave a broken page. */
 async function check() {

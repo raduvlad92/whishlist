@@ -199,7 +199,7 @@ test("guests notice a new picture, and nobody has to be asked about it", async (
 });
 
 test("what never became part of an idea goes by itself, but not too early", async () => {
-  const { start, upload, save, states, sweep } = await withPictures();
+  const { t, start, upload, save, states, sweep } = await withPictures();
   await save(PUZZLE, (await upload()).id);
   const unused = await upload();
   const failed = await start();
@@ -207,6 +207,8 @@ test("what never became part of an idea goes by itself, but not too early", asyn
   expect(await sweep()).toEqual([]);
   vi.advanceTimersByTime(2 * MINUTE);
   expect(await sweep()).toEqual([failed.key]);
+  // If it ends after all, nobody may be told that it can be used.
+  expect(await t.mutation(finish, { pictureId: failed.pictureId, ...SIZE })).toBeNull();
   vi.advanceTimersByTime(23 * HOUR - 2 * MINUTE);
   expect(await sweep()).toEqual([]);
   vi.advanceTimersByTime(2 * MINUTE);

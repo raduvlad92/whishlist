@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import tailwindcss from "@tailwindcss/vite";
@@ -30,6 +31,20 @@ function guestBundleGuard(): Plugin {
   };
 }
 
+/** Puts web/start.js into both pages, before anything that it has to notice. */
+function startScript(): Plugin {
+  return {
+    name: "start-script",
+    transformIndexHtml: {
+      order: "post",
+      handler: (html) => {
+        const script = `<script>${readFileSync("web/start.js", "utf8")}</script>`;
+        return html.replace("<!-- web/start.js -->", () => script);
+      },
+    },
+  };
+}
+
 export default defineConfig({
   // A fixed port keeps the links printed by `npm run seed` correct.
   server: { port: 5190, strictPort: true },
@@ -46,6 +61,7 @@ export default defineConfig({
     tailwindcss(),
     cloudflare(),
     guestBundleGuard(),
+    startScript(),
   ],
   environments: {
     client: {

@@ -13,10 +13,11 @@ type Options = {
   answer: (call: Call) => Response | Promise<Response>;
   images?: Env["IMAGES"];
   files?: Map<string, Uint8Array<ArrayBuffer>>;
+  releases?: Map<string, string>;
 };
 
 /** Our Worker with a Convex, an image service and a bucket that do what a test wants. */
-export function startWorker({ answer, images, files = new Map() }: Options) {
+export function startWorker({ answer, images, files = new Map(), releases }: Options) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const body: unknown = JSON.parse(String(init.body));
@@ -49,6 +50,12 @@ export function startWorker({ answer, images, files = new Map() }: Options) {
       },
       put: async (name, file) => files.set(name, file),
       delete: async (names) => names.forEach((name) => files.delete(name)),
+    },
+    RELEASES: {
+      get: async (name) => {
+        const file = releases?.get(name);
+        return file ? { body: new Response(file).body! } : null;
+      },
     },
   };
   const context = {

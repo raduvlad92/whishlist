@@ -37,4 +37,6 @@ export type Env = {
   PICTURE_LIMIT: RateLimit;
   IMAGES: Images;
   PICTURES: Bucket;
+  /** The files of every version of the app, see worker/releases.ts. */
+  RELEASES: Pick<Bucket, "get">;
 };

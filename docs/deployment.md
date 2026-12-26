@@ -6,7 +6,7 @@ The app is at <https://wishlist.deletecookies.dev>.
 npm run deploy
 ```
 
-[scripts/deploy.mjs](../scripts/deploy.mjs) builds the newest commit of `master`, updates Convex, then the Worker, and finishes by asking the live app two questions: is this version online, and do the Worker and the backend trust each other. It stops at the first failure.
+[scripts/deploy.mjs](../scripts/deploy.mjs) builds the newest commit of `master`, stores its files, updates Convex, then the Worker, and finishes by asking the live app two questions: is this version online, and do the Worker and the backend trust each other. It stops at the first failure.
 
 It uses the sign-ins of two command-line tools. Check them with `npx convex login status` and `npx wrangler@latest whoami`.
 
@@ -17,6 +17,7 @@ It uses the sign-ins of two command-line tools. Check them with `npx convex logi
 | Pages, guest API and cookies | Cloudflare Worker `wishlist`, on the custom domain above |
 | Data and functions | Convex project `wishlist`, production deployment `terrific-guanaco-333` in the EU (Ireland). The region cannot be changed later |
 | Files of pictures | Cloudflare R2 bucket `wishlist-pictures`, private and with EU jurisdiction. That cannot be changed later. Only the Worker can reach it |
+| Files of the app, also of earlier versions | Cloudflare R2 bucket `wishlist-releases`, private and with EU jurisdiction. A rule of the bucket deletes each file 90 days after a deployment last stored it. The Worker only looks there for files that the current version does not have, see [the plan](implementation-plan.md#414-when-something-fails) |
 | Copies of uploaded pictures | Cloudflare Images, through the Worker. No plan is needed for up to 5,000 copies a month, which is 2,500 pictures. After that, uploads fail until the next month, and nothing is charged |
 | Organisers' sign-in | Clerk application `Wishlist`, with an email code or Google and no passwords |
 
