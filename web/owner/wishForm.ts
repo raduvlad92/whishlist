@@ -1,5 +1,6 @@
 import { type Kind, publicKind, type TermName, TERMS } from "../../shared/kinds.ts";
 import { amountText, type Currency, parseAmount, type Price } from "../../shared/money.ts";
+import type { Picture } from "../../shared/pictures.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
 import { readTags } from "../../shared/tags.ts";
 import { LIMITS, type WishInput, wishInput } from "../../shared/wishes.ts";
@@ -79,8 +80,14 @@ export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFiel
   };
 }
 
-/** What the page of an idea keeps until it is saved. `revision` is what it was based on. */
-export type Draft = { fields: WishFields; revision: number };
+/** What the page of an idea keeps until it is saved. */
+export type Draft = {
+  fields: WishFields;
+  /** What it was based on. */
+  revision: number;
+  /** Missing until it is changed here. Then it is null if there should be none. */
+  picture?: Picture | null | undefined;
+};
 export const draftOf = (wish: OwnWish) => `idea ${wish.id}`;
 
 /** A new idea that starts with what was taken from a private one. */

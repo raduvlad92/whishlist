@@ -58,6 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+const currentToken = async () => {
+  const name = localStorage.getItem(NAME_KEY);
+  return name === null ? null : newToken(name);
+};
+export const useToken = () => currentToken;
+
 const signOut = async () => setName(null);
 export const useSignOut = () => signOut;
 export const useDeleteSignIn = () => signOut;

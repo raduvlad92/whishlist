@@ -1,5 +1,6 @@
 import { publicKind } from "../../shared/kinds.ts";
 import type { Language } from "../../shared/languages.ts";
+import type { Picture } from "../../shared/pictures.ts";
 import { m } from "../paraglide/messages.js";
 import { buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
@@ -8,11 +9,13 @@ import { Options, PriceSource } from "../ui/Options.tsx";
 import { chooseText } from "../ui/words.ts";
 import { languageOf, type Role, worksUntil } from "./Links.tsx";
 import type { OwnList } from "./ListPage.tsx";
+import { pictureOf } from "./OwnPicture.tsx";
 import type { previewOf } from "./wishForm.ts";
 
 type Look = "primary" | "choice";
 type IdeaPreviewProps = {
-  idea: Parameters<typeof Card>[0]["idea"] & Pick<ReturnType<typeof previewOf>, "options">;
+  idea: Parameters<typeof Card>[0]["idea"] &
+    Pick<ReturnType<typeof previewOf>, "options"> & { picture: Picture | null };
   role: Role;
 };
 
@@ -26,7 +29,7 @@ export function IdeaPreview({ idea, role }: IdeaPreviewProps) {
   );
   return (
     <div>
-      <Card idea={idea}>
+      <Card idea={idea} picture={pictureOf(idea)}>
         <Options
           kind={idea.kind}
           options={idea.options}

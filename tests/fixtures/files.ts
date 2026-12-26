@@ -33,6 +33,19 @@ export function pngFile(width: number, height: number): Uint8Array<ArrayBuffer> 
   );
 }
 
+/** The same photo, with a note in it that says the camera was held sideways. */
+export function turnedJpeg(jpeg: Buffer): Buffer {
+  const directory = [0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+  const note = Buffer.from([...ascii("Exif\0\0MM"), 0, 42, 0, 0, 0, 8, ...directory]);
+  const start = jpeg.subarray(0, 2);
+  return Buffer.concat([
+    start,
+    Buffer.from([0xff, 0xe1, 0, note.length + 2]),
+    note,
+    jpeg.subarray(2),
+  ]);
+}
+
 /** A file with these parts, whatever is in them. */
 export function webpFile(parts: [name: string, data: number[] | string][]) {
   const body = parts.flatMap(([name, content]) => {

@@ -40,10 +40,16 @@ function policy(...extras: Sources[]) {
 /** Guests load nothing from anyone else. */
 export const guestPolicy = policy();
 
-/** The organiser app talks to Convex over a WebSocket, so it needs both kinds of address. */
+/**
+ * The organiser app talks to Convex over a WebSocket, so it needs both kinds of address. It
+ * fetches pictures itself, with the sign-in, and shows them from its own memory.
+ */
 export function ownerPolicy(convexUrl: string, clerkKey: string | undefined) {
-  const connect = { "connect-src": [convexUrl, convexUrl.replace(/^http/, "ws")] };
-  return clerkKey ? policy(connect, clerkSources(clerkOrigin(clerkKey))) : policy(connect);
+  const own = {
+    "connect-src": [convexUrl, convexUrl.replace(/^http/, "ws")],
+    "img-src": ["blob:"],
+  };
+  return clerkKey ? policy(own, clerkSources(clerkOrigin(clerkKey))) : policy(own);
 }
 
 /** A publishable key is a prefix followed by Clerk's address for the application, in base64. */

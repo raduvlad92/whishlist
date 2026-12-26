@@ -10,6 +10,13 @@ One rule keeps this from becoming decoration: **around an idea, wrapping means t
 
 The organiser's screens never show a parcel around an idea, whatever happened. The one exception is the page **What was chosen**, which warns first, on every visit. Everywhere else, a cover of paper stands for the whole list.
 
+## Pictures
+
+- **An open idea shows its picture large, across the top of its card,** and never cut off, because people should recognise the thing in a shop. Nothing is behind it, since most shops photograph on white.
+- **A gift of your own shows it small.** The wrapping is what matters there, and the picture only reminds you what to buy. What others have is a parcel without a picture.
+- **In the organiser's list it is a small square in front of the name.** As soon as one idea has a picture, the others get an empty square, so that the names line up.
+- Its place is there before it has loaded, so nothing jumps. If it never comes, the card closes up as if there were none.
+
 ## Themes
 
 An organiser chooses one per list, and it covers everything a guest sees.

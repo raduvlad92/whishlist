@@ -10,6 +10,7 @@ import { Options } from "../ui/Options.tsx";
 import { chooseText } from "../ui/words.ts";
 import { BeforeYouGo } from "./BeforeYouGo.tsx";
 import { Commitment, ideaOf, lookOf, Progress } from "./Commitment.tsx";
+import { pictureOf } from "./picture.tsx";
 import { SinceThen } from "./SinceThen.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
@@ -68,6 +69,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
     return (
       <Card
         idea={{ ...ideaOf(receipt), note: wish.note }}
+        picture={pictureOf(publicId, wish)}
         look={lookOf(receipt)}
         status={<Progress receipt={receipt} />}
         answers={answers}
@@ -122,7 +124,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
   const canChoose = !isCovered && !uncertain;
   const news = problem ?? (isCovered ? m.covered() : wasReleased ? m.released() : null);
   return (
-    <Card idea={{ ...wish, options }} answers={answers}>
+    <Card idea={{ ...wish, options }} picture={pictureOf(publicId, wish)} answers={answers}>
       {canChoose && leaving ? (
         <BeforeYouGo
           kind={wish.kind}

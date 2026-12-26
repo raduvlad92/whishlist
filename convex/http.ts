@@ -49,11 +49,7 @@ function serviceRoute<Schema extends z.ZodType>(
 ) {
   const respond = async (ctx: ActionCtx, request: Request): Promise<Reply> => {
     const body = await request.text();
-    const token =
-      request.headers.get(SERVICE_TOKEN_HEADER) ??
-      // From a Worker that was put online before there were pictures.
-      request.headers.get("Authorization")?.replace(/^Bearer /, "") ??
-      "";
+    const token = request.headers.get(SERVICE_TOKEN_HEADER) ?? "";
     const keys = JSON.parse(env.SERVICE_KEYS) as Record<string, string>;
     if (!(await verifyServiceToken(keys, token, path, body))) return failed(401, "unauthorised");
     if (isPaused("everything") && path !== servicePaths.health) return failed(503, "paused");

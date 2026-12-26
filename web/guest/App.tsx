@@ -16,6 +16,7 @@ import { Ideas } from "./Ideas.tsx";
 import { Invitation } from "./Invitation.tsx";
 import { MyGiftsLink } from "./MyGiftsLink.tsx";
 import { Paused } from "./Paused.tsx";
+import { pictureOf } from "./picture.tsx";
 import { Report } from "./Report.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
@@ -89,7 +90,7 @@ export function App({ publicId }: { publicId: string }) {
             {(wish, { upTo, isSettled }) => {
               if (!("status" in wish)) {
                 return (
-                  <Card idea={wish}>
+                  <Card idea={wish} picture={pictureOf(publicId, wish)}>
                     <Options kind={wish.kind} options={wish.options} />
                   </Card>
                 );
