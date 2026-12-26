@@ -36,6 +36,14 @@ export async function findOwnerSession(
   return session && session.expiresAt > now ? session : null;
 }
 
+/**
+ * Long enough to look around. Someone who follows their own link weeks later may have forgotten
+ * what it shows, so they are asked again.
+ */
+const REVEAL_LIFETIME = 60 * 60 * 1000;
+export const isRevealed = (reveal: Doc<"reveals"> | null, now: number) =>
+  reveal !== null && reveal._creationTime + REVEAL_LIFETIME > now;
+
 export function findReveal(
   ctx: QueryCtx,
   { ownerSessionId, listId }: { ownerSessionId: Id<"ownerSessions">; listId: Id<"lists"> },
@@ -59,7 +67,8 @@ export async function wouldSpoil(
   if (share.role === "recipient" || ownerDigest === null) return false;
   const session = await findOwnerSession(ctx, ownerDigest, now);
   if (session?.accountId !== list.accountId) return false;
-  return (await findReveal(ctx, { ownerSessionId: session._id, listId: list._id })) === null;
+  const reveal = await findReveal(ctx, { ownerSessionId: session._id, listId: list._id });
+  return !isRevealed(reveal, now);
 }
 
 export type OpenShare = { share: Doc<"shares">; list: Doc<"lists"> };

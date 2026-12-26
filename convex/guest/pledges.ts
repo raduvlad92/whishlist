@@ -1,5 +1,7 @@
 import { v } from "convex/values";
+import { MAX_PLEDGES } from "../../shared/commitments.ts";
 import { internalMutation } from "../_generated/server";
+import { heldFor } from "../lib/held.ts";
 import { changeTotal, getGoal } from "../lib/pledges.ts";
 import { findPledge } from "./access.ts";
 import {
@@ -34,6 +36,7 @@ export const make = internalMutation({
     const goal = await getGoal(ctx, wish._id);
     const isTooMuch = goal.pledged + amountMinor > goal.target.amountMinor;
     if (isTooMuch || goal.slot.fault) return conflict("too_much");
+    if ((await heldFor(ctx, wish._id)).length >= MAX_PLEDGES) return conflict("full");
     const commitmentId = await commit(ctx, begun.attempt, goal.option, amountMinor);
     await changeTotal(ctx, goal, amountMinor);
     return taken(ctx, begun.attempt, commitmentId);
@@ -52,8 +55,10 @@ export const adjust = internalMutation({
     }
     const difference = amountMinor - commitment.pledged;
     const goal = await getGoal(ctx, commitment.wishId);
-    // Nobody can chip in any more once the idea was taken back.
-    const limit = receipt.withdrawn ? goal.pledged : goal.target.amountMinor;
+    // Nobody can add anything once the idea was taken back. Without the link that is the same, and
+    // the answer must not depend on how much is missing, because they can't see that any more.
+    const canAdd = receipt.pledge?.progress && !receipt.withdrawn;
+    const limit = canAdd ? goal.target.amountMinor : goal.pledged;
     const isTooMuch = difference > 0 && goal.pledged + difference > limit;
     if (isTooMuch || goal.slot.fault) return conflict("too_much");
     await amend(ctx, begun.edit, { pledged: amountMinor });

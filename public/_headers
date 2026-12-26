@@ -1,0 +1,7 @@
+# For files that Cloudflare serves without asking the Worker. The names of these change whenever
+# their content does.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+/icon.svg
+  X-Content-Type-Options: nosniff

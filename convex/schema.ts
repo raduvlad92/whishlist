@@ -359,7 +359,9 @@ export default defineSchema({
       offers: v.optional(v.array(offer)),
       listTitle: v.optional(v.string()),
     }),
-  }).index("by_wish", ["wishId"]),
+  })
+    .index("by_wish", ["wishId"])
+    .index("by_wish_and_state", ["wishId", "state"]),
 
   /** Completed writes by request key, so a retry returns the first result. */
   operations: defineTable({

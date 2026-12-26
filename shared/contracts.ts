@@ -11,9 +11,10 @@ import type { Theme } from "./themes.ts";
 
 export const digest = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const publicId = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
-const opaque = z.string().min(1).max(64);
+/** Every value that we ever give out to be sent back. */
+const opaque = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 /** Chosen once per attempt and reused for every retry of it. */
-const requestKey = z.string().min(16).max(64);
+const requestKey = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
 
 // Browser to Worker
 
@@ -68,7 +69,8 @@ export const nameRequest = z.strictObject({
     .trim()
     .min(1)
     .max(GUEST_NAME_LENGTH)
-    .regex(/^\P{Cc}+$/u)
+    // Neither control characters nor halves of characters, which no database can store.
+    .regex(/^[^\p{Cc}\p{Cs}]+$/u)
     .nullable(),
 });
 export type NameRequest = z.infer<typeof nameRequest>;
@@ -260,6 +262,8 @@ export type ConflictCode =
   | "already_reserved"
   /** A pledge for more than is still missing. */
   | "too_much"
+  /** As many people have pledged as can. */
+  | "full"
   /** This browser already holds the wish through an earlier attempt. */
   | "already_yours"
   /** The owner changed the wish after the guest loaded it. */

@@ -10,8 +10,8 @@ type Props = {
   currency: Currency;
   /** What this guest pledged before. */
   current?: Price;
-  /** The highest amount that is possible. Null if only the server can tell. */
-  most: Price | null;
+  /** The highest amount that is possible. */
+  most: Price;
   hint?: string;
   /** What to call the button that sends it. */
   action: string;
@@ -32,7 +32,7 @@ export function PledgeForm({ currency, current, most, hint, action, busy, ...pro
   const problem = () => {
     if (!text.trim()) return m.amount_missing();
     if (amountMinor === null) return m.amount_unclear();
-    const isTooMuch = most !== null && amountMinor > most.amountMinor;
+    const isTooMuch = amountMinor > most.amountMinor;
     return isTooMuch ? m.pledge_up_to({ amount: amountOf(most) }) : undefined;
   };
   return (

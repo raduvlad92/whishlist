@@ -37,6 +37,7 @@
   "amount_missing": "Enter an amount.",
   "pledge_up_to": "You can pledge up to {amount}.",
   "pledge_too_much": "That’s more than is still missing. Nothing was changed.",
+  "pledges_full": "As many people as possible have already pledged for this. Nothing was changed.",
   "pledged_meanwhile": "Others just pledged the rest. Nothing has been pledged for you.",
   "still_missing": "{amount} still missing",
   "fully_pledged": "Fully pledged",

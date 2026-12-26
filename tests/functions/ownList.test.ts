@@ -78,6 +78,23 @@ test("every new sign-in asks again", async () => {
   expect(await read(links.class, session, first)).toBe("own_list");
 });
 
+test("what an organiser agreed to does not hold for ever", async () => {
+  const { t, links, read, signIn, confirm, openEarlier } = await withBrowsers();
+  const session = await openEarlier(links.class);
+  const browser = await signIn();
+  await confirm(links.class, browser);
+  vi.advanceTimersByTime(59 * 60_000);
+  // Confirming twice, such as by pressing the button again, does not make it any longer.
+  await confirm(links.class, browser);
+  expect(await read(links.class, session, browser)).toMatchObject({ role: "guest" });
+  vi.advanceTimersByTime(2 * 60_000);
+  expect(await read(links.class, session, browser)).toBe("own_list");
+
+  await confirm(links.class, browser);
+  expect(await read(links.class, session, browser)).toMatchObject({ role: "guest" });
+  expect(await t.run((ctx) => ctx.db.query("reveals").collect())).toHaveLength(1);
+});
+
 test("only the list's own organiser can confirm, and only while signed in", async () => {
   const { links, confirm, signIn, stranger } = await withBrowsers();
   expect(await confirm(links.class, await signIn(stranger))).toBe(false);

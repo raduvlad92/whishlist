@@ -91,7 +91,7 @@ The two web entry points matter. Guest pages must load fast on an unfamiliar pho
 
 Losing requests write nothing and session activity is not updated here, because extra writes would create conflicts between unrelated guests. Convex retries conflicting mutations automatically but does not document how many times. If retries run out, the Worker tries once more with the same request key and then returns 503. The race tests cover 50 guests competing for one gift and 100 guests choosing different gifts on the same list. None of them may reach that point.
 
-Pledges use the same path. The slot holds the running total instead of a holder, and a pledge that would take it past the target is refused, never lowered. Each browser has one pledge per idea and changes that one, also after its link stopped working, but then only downwards or back to nothing. A refusal does not say what is still missing: the page reads the list again and shows it.
+Pledges use the same path. The slot holds the running total instead of a holder, and a pledge that would take it past the target is refused, never lowered. Each browser has one pledge per idea and changes that one, also after its link stopped working, but then only downwards or back to nothing, and the answer no longer depends on how much is missing. A refusal does not say what is still missing: the page reads the list again and shows it. At most 200 people can pledge for one contribution at a time, because everything that shows or checks a contribution reads all of its pledges at once.
 
 ### 4.2 Freshness without leaks or runaway cost
 
@@ -117,7 +117,7 @@ Every place where a reservation could show itself to the owner or recipient:
 | Export, usage page or error text mentions commitments | Export states only that coordination data is excluded. Errors use generic codes |
 | Owner opens their own guest link | On sign-in the Worker sets a random HttpOnly cookie, and the app registers its digest with the account in Convex. It grants nothing. Every guest read recognises the list's owner and asks for the spoiler confirmation before returning any list |
 
-A reveal is stored against that cookie, which signing out removes, so a new sign-in asks again. A Clerk session that ends without signing out keeps it for up to 30 days. M0 ticket 7 checks whether Clerk's session ID reaches Convex, which would close that gap.
+A reveal is stored against that cookie and holds for an hour. Someone who follows their own link weeks later may have forgotten what it shows, so they are asked again. Signing out removes the cookie, so a new sign-in asks again at once.
 
 ### 4.4 Shares and eligibility
 
@@ -168,7 +168,7 @@ These are added:
 
 | What | When |
 | --- | --- |
-| Whatever says who chose something: guests' names, the link they used, their access to the receipt, private links | 30 days after the list was closed. That something was chosen stays |
+| Whatever says who chose something: guests' names, the link they used, their access to the receipt, private links | 30 days after the list was closed. That something was chosen stays. What guests had let go of, or the organiser had cancelled, goes completely |
 | A guest's session, with its grants and requests | When its last grant has expired: 30 days for browsing, up to 12 months for a gift |
 | Single grants | When they expire |
 | An organiser's browser session, with its reveals | 30 days after the last visit |
@@ -264,6 +264,18 @@ What the probe with the real service showed:
 | Copyright notice | **Kept by the service**, often with the owner's name. `worker/webp.ts` removes it, with everything else that is not the picture |
 | Text, empty file, SVG, damaged file | Refused |
 | Photo that was cut off half-way | Accepted, and the missing part is grey. The organiser sees that before saving |
+
+### 4.13 Misuse
+
+An independent review of the code in December 2026 found no way to read or change what belongs to somebody else. What it did find is fixed:
+
+- **Nothing grows without an end because somebody repeats something.** Guests can choose and let go as often as they like, so nothing that has to work reads what they let go of (`convex/lib/held.ts`). Requests are cut off while they arrive, not after (`worker/body.ts`).
+- **What comes back to us has to look like what we gave out.** Identifiers and request keys have a fixed set of characters. A broken one is refused as such and never counts as a failure of ours.
+- **Requests are counted by connection.** For IPv6 that is the first half of the address (`worker/address.ts`), because everyone has the second half to themselves.
+- **`/healthz` keeps a good answer for a minute,** so asking for it all the time costs nothing.
+- **Every answer** says that it must not be read as something else, must not be used by other sites, and must only be fetched over HTTPS. `public/_headers` does the same for files that Cloudflare serves without the Worker. The page for guests can only be reached at the addresses that add its content policy.
+
+What stays open is in [8 Risks](#8-risks).
 
 ## 5. Milestones and tickets
 
@@ -421,6 +433,8 @@ A pilot of 30 lists with 30 guests each, visiting three times, is about 2,700 vi
 | A new query leaks a reservation to the owner | Spoiler check fails | The boundary test and byte comparison block the merge |
 | Reservations on a busy list block each other | A function test checks which rows a reservation updates, and a race test covers 100 different gifts | Happened in M0 and fixed (4.2). A reservation must never update a row that another wish's reservation also touches |
 | Owners are signed out often | Pilot feedback | Clerk's free plan fixes sessions at seven days. Local drafts protect unsaved work. A longer session needs a paid plan |
+| Somebody uses up the free allowance of Convex on purpose. Its address is public by design, so limits in our Worker can only slow that down | The warnings in 4.11 | A plan without hard caps is the only real remedy. Decide before the public release |
+| Clerk's development mode allows 100 accounts and is not made for real use | **New organisers** on the support page | Move to a production instance before inviting anyone (M4) |
 | Clerk branding on sign-in reduces trust | Drop-off at sign-in | Removing it needs a paid plan. Measure first |
 
 ## 9. Gaps found in the PRD
@@ -435,6 +449,7 @@ Resolved as described.
 | Also missing: version check, my gifts, issue recovery link, remove contact, report | Add `GET /api/guest/lists/{id}/version`, `GET /api/receipts`, `POST /api/receipts/{id}/recovery`, `DELETE /api/receipts/{id}/contact`, `POST /api/reports` |
 | "Broken or suspicious shop link … allow reporting" does not say who gets a report about a link that is merely broken | Nobody. Telling the organiser would hint that somebody is interested in that gift, and support can't repair it. Guests can report links that look fake or unsafe, and still choose the gift without a shop link |
 | "Material change" is undefined | Title, budget of a surprise, size, colour, edition, condition, required characteristics, and option or offer destination. Notes, tags, order, priority and images are not material. Price changes only re-run the cap. Removing something is not material either, because nobody has to agree to less. The target of a contribution has a page of its own that says who sees the new one, so it does not ask again |
+| "Accessible only through a fresh owner authorisation" for copying a link again does not say how fresh | Convex checks the sign-in and the owner anew each time. It does not ask for another code, because organisers copy links often, and whoever holds their unlocked device could simply create a new one |
 | The egress policy asks to exclude private addresses, but a Worker cannot inspect the resolved address before connecting | Rely on the strict host allowlist, HTTPS on port 443 only, no IP addresses, and a check on every redirect |
 | Section 9.3 keeps tags with the published parts of a wish, but nothing says whether guests see them | Only the organiser does. A tag like "maybe from Grandma" is a note to oneself. Priority is a single mark, **Most wanted**, and everyone who sees the idea sees it |
 | A private idea's price is private in ORG-04, yet copying takes "selected fields" to a list | Name, details, shop link and picture are ticked at first. The price is offered but not ticked, because it may be a budget. The note, tags, dates and history are never offered, and a note never becomes the name of a copy |

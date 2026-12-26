@@ -1,7 +1,7 @@
 import type { Infer } from "convex/values";
-import { isHeld } from "../../shared/commitments.ts";
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { heldFor } from "./held.ts";
 import type { fault } from "./validators.ts";
 
 export type Fault = Infer<typeof fault>;
@@ -20,11 +20,7 @@ export async function findFault(ctx: QueryCtx, wishId: Id<"wishes">): Promise<Fa
     .query("wishSlots")
     .withIndex("by_wish", (q) => q.eq("wishId", wishId))
     .collect();
-  const commitments = await ctx.db
-    .query("commitments")
-    .withIndex("by_wish", (q) => q.eq("wishId", wishId))
-    .collect();
-  const held = commitments.filter(({ state }) => isHeld(state));
+  const held = await heldFor(ctx, wishId);
   const [slot] = slots;
   if (!slot || slots.length > 1) return "allocation";
   if (wish.kind === "contribution") {
@@ -36,7 +32,7 @@ export async function findFault(ctx: QueryCtx, wishId: Id<"wishes">): Promise<Fa
     .query("shareSelections")
     .withIndex("by_wish", (q) => q.eq("wishId", wishId))
     .collect();
-  const links = [...selections, ...commitments].flatMap(({ shareId }) => shareId ?? []);
+  const links = [...selections, ...held].flatMap(({ shareId }) => shareId ?? []);
   for (const shareId of new Set(links)) {
     const share = await ctx.db.get("shares", shareId);
     if (share && share.listId !== list._id) return "exposure";

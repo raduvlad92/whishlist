@@ -24,6 +24,13 @@ export function startWorker({ answer, images, files = new Map() }: Options) {
     calls.push(call);
     return answer(call);
   });
+  const kept = new Map<string, Response>();
+  vi.stubGlobal("caches", {
+    open: async () => ({
+      match: async (name: string) => kept.get(name)?.clone(),
+      put: async (name: string, response: Response) => void kept.set(name, response),
+    }),
+  });
   const later: Promise<unknown>[] = [];
   const env: Env = {
     ASSETS: { fetch: async () => new Response("page") },

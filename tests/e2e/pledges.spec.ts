@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { guestWishes, openLink, seedLeo } from "../backend.ts";
+import { internal } from "../../convex/_generated/api.js";
+import { guestWishes, openLink, runMutation, seedLeo } from "../backend.ts";
 import { withTelescope } from "../fixtures/leo.ts";
 import {
   addressOf,
@@ -108,6 +109,27 @@ test("a family chips in for one gift without going over its target", async ({ br
   await amount(grandma).fill("120");
   await button(grandma, "Save").click();
   await expect(fund(grandma)).toContainText("Fully pledged");
+});
+
+test("without the link, a pledge can only become smaller", async ({ browser }) => {
+  const { links } = await seedLeo(withTelescope);
+  const maria = await openAddress(browser, addressOf(links.family));
+  await chipIn(maria).click();
+  await amount(maria).fill("50");
+  await button(maria, "Pledge").click();
+  await expect(fund(maria)).toContainText("You pledged €50");
+  const { publicId } = links.family;
+  await runMutation(internal.testing.setShare, { publicId, state: "revoked" });
+
+  await maria.goto("/my-gifts");
+  await button(maria, "Change the amount").click();
+  await amount(maria).fill("60");
+  await button(maria, "Save").click();
+  await expect(maria.getByText("You can pledge up to €50.")).toBeVisible();
+  await expect(maria.locator("body")).not.toContainText("still missing");
+  await amount(maria).fill("40");
+  await button(maria, "Save").click();
+  await expect(fund(maria)).toContainText("You pledged €40");
 });
 
 test("an organiser asks for contributions", async ({ page }) => {

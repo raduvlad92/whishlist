@@ -8,7 +8,7 @@ import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/
 import { price } from "../lib/validators.ts";
 import { insertWish, listedWishes, optionsOf, saveOptions, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
-import { check, refuse, refuseMore } from "./input.ts";
+import { check, draftKeyInput, refuse, refuseMore } from "./input.ts";
 
 /**
  * Pasted links wait here until the organiser has decided about each of them. Nothing in a batch is
@@ -117,7 +117,7 @@ async function saveBatch(
   const rest = pasted.slice(LIMITS.rowsPerBatch);
   const batchId = await ctx.db.insert("batches", {
     listId: list._id,
-    draftKey,
+    draftKey: check(draftKeyInput, draftKey),
     rest: rest.map(({ text }) => text).join("\n"),
     done: false,
     touchedAt: Date.now(),

@@ -6,6 +6,7 @@ import {
   PICTURE_TYPES,
   type PictureSize,
 } from "../shared/pictures.ts";
+import { readBytes } from "./body.ts";
 import { callConvex } from "./convex.ts";
 import type { Env, Images } from "./env.ts";
 import { withoutMetadata } from "./webp.ts";
@@ -32,24 +33,7 @@ type Copies = Record<PictureSize, Uint8Array<ArrayBuffer>>;
 type Processed = { copies: Copies; width: number; height: number; bytes: number };
 
 /** Reads the file that came with a request. Null if it is larger than we accept. */
-export async function readFile(request: Request): Promise<Uint8Array<ArrayBuffer> | null> {
-  // This says nothing if it is missing, and it could be wrong.
-  if (Number(request.headers.get("Content-Length")) > MAX_PICTURE_BYTES) return null;
-  const parts: Uint8Array[] = [];
-  let length = 0;
-  for await (const part of (request.body as AsyncIterable<Uint8Array> | null) ?? []) {
-    length += part.length;
-    if (length > MAX_PICTURE_BYTES) return null;
-    parts.push(part);
-  }
-  const file = new Uint8Array(length);
-  let at = 0;
-  for (const part of parts) {
-    file.set(part, at);
-    at += part.length;
-  }
-  return file;
-}
+export const readFile = (request: Request) => readBytes(request, MAX_PICTURE_BYTES);
 
 /**
  * Makes the copies that we keep. They are new pictures, so whatever else was hidden in the file is

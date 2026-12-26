@@ -36,7 +36,7 @@ import { isPaused } from "../lib/pauses.ts";
 import { language, price } from "../lib/validators.ts";
 import { optionsOf, selectionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
-import { check, refuse, refuseMore } from "./input.ts";
+import { check, draftKeyInput, refuse, refuseMore } from "./input.ts";
 
 /** A link of the signed-in owner, whatever its state. */
 async function findOwnShare(ctx: QueryCtx, shareId: string): Promise<Doc<"shares"> | null> {
@@ -228,8 +228,9 @@ export const publish = action({
 
 export const insert = internalMutation({
   args: { ...newShare, publicId: v.string(), ...storedSecret },
-  handler: async (ctx, { copy, publicId, secretDigest, draftKey, role, ...args }) => {
+  handler: async (ctx, { copy, publicId, secretDigest, role, ...args }) => {
     const list = await requireEditableList(ctx, args.listId);
+    const draftKey = check(draftKeyInput, args.draftKey);
     const existing = await ctx.db
       .query("shares")
       .withIndex("by_list_and_draft_key", (q) => q.eq("listId", list._id).eq("draftKey", draftKey))

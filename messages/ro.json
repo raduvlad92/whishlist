@@ -37,6 +37,7 @@
   "amount_missing": "Scrie o sumă.",
   "pledge_up_to": "Poți promite până la {amount}.",
   "pledge_too_much": "E mai mult decât mai lipsește. Nu s-a schimbat nimic.",
+  "pledges_full": "Aici au promis deja atâția oameni câți se poate. Nu s-a schimbat nimic.",
   "pledged_meanwhile": "Alții tocmai au promis restul. Pentru tine nu s-a înregistrat nimic.",
   "still_missing": "Mai lipsesc {amount}",
   "fully_pledged": "Promis în întregime",

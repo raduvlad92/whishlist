@@ -29,7 +29,9 @@ type Props = {
   announce: (message: string) => void;
 };
 
-type News = "unpledged" | "too_much" | "too_many" | "changed" | "elsewhere";
+/** Refusals that say more than that something is different now. */
+const REFUSALS = ["too_much", "full", "too_many"] as const;
+type News = (typeof REFUSALS)[number] | "unpledged" | "changed" | "elsewhere";
 
 /** Something that everyone can have a part in. */
 export function ContributionCard({
@@ -61,8 +63,7 @@ export function ContributionCard({
       if (result.code !== "too_many") await onOutdated();
       // Now the card shows the pledge that this browser made earlier.
       if (result.code === "already_yours") return answered(m.receipt_changed());
-      const code =
-        result.code === "too_much" || result.code === "too_many" ? result.code : "changed";
+      const code = REFUSALS.find((refusal) => refusal === result.code) ?? "changed";
       setNews(code);
       answered(textOf[code]());
     },
@@ -164,6 +165,7 @@ export function ContributionCard({
 const textOf: Record<News, () => string> = {
   unpledged: m.unpledged,
   too_much: m.pledge_too_much,
+  full: m.pledges_full,
   too_many: m.too_many,
   changed: m.just_changed,
   elsewhere: m.receipt_changed,

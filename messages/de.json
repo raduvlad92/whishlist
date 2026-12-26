@@ -37,6 +37,7 @@
   "amount_missing": "Gib einen Betrag ein.",
   "pledge_up_to": "Du kannst bis zu {amount} zusagen.",
   "pledge_too_much": "Das ist mehr, als noch fehlt. Es wurde nichts geändert.",
+  "pledges_full": "Hier haben schon so viele Menschen zugesagt, wie möglich sind. Es wurde nichts geändert.",
   "pledged_meanwhile": "Den Rest haben gerade andere zugesagt. Für dich wurde nichts zugesagt.",
   "still_missing": "Es fehlen noch {amount}",
   "fully_pledged": "Vollständig zugesagt",

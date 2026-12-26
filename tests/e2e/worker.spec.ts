@@ -74,6 +74,28 @@ test("responses carry the expected protections", async ({ request }) => {
   });
 });
 
+test("files that never change are kept, and everything says what it is", async ({ request }) => {
+  const page = await request.get("/");
+  const [file] = (await page.text()).match(/\/assets\/[^"]+\.js/)!;
+  const script = await request.get(file);
+  expect(script.headers()).toMatchObject({
+    "cache-control": "public, max-age=31536000, immutable",
+    "x-content-type-options": "nosniff",
+  });
+  expect(page.headers()).toMatchObject({
+    "cache-control": "no-cache",
+    "strict-transport-security": "max-age=31536000",
+    "cross-origin-resource-policy": "same-origin",
+  });
+
+  // During an update, a file can be missing for a moment. Nobody may remember that.
+  const missing = await request.get("/assets/missing.js");
+  expect(missing.status()).toBe(404);
+  expect(missing.headers()["cache-control"]).toBe("no-store");
+  // It exists, but only the Worker adds what protects it.
+  expect((await request.get("/guest")).status()).toBe(404);
+});
+
 test("the organiser app may only talk to Convex", async ({ request }) => {
   for (const path of [
     "/",
