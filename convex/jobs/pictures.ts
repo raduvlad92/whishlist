@@ -60,7 +60,7 @@ async function discardOld(
     .withIndex("by_state_and_changed", (q) => q.eq("state", state).lt("changedAt", before))
     .take(STEP);
   for (const { _id } of old) {
-    // Never on the word of its state alone. See `wishId` in the schema.
+    // Never on the word of its state alone, because a deleted file can't be brought back.
     if (await isShown(ctx, _id)) await markUsed(ctx, _id);
     else await discard(ctx, _id);
   }

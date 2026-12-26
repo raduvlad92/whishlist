@@ -42,3 +42,9 @@ export const sumOf = (days: Record<string, number>[]): Counts =>
 
 /** Of the lists that were shared for the first time, how many somebody chose something from. */
 export type Outcome = { shared: number; chosen: number };
+
+/**
+ * Of the organisers for whom a list proved useful for the first time, how many added another idea or
+ * started another list on one of the 30 days after that.
+ */
+export type Comeback = { organisers: number; returned: number };

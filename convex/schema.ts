@@ -2,12 +2,14 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
   auditAction,
+  comebackSums,
   currency,
   fault,
   happening,
   kind,
   language,
   offer,
+  outcomeSums,
   picture,
   price,
   publicKind,
@@ -152,11 +154,6 @@ export default defineSchema({
       v.literal("used"),
       v.literal("removed"),
     ),
-    /**
-     * Only on rows from when a picture could be on one idea at most. Those are still `ready`,
-     * although something shows them. The next sweep puts that right, and then this can go.
-     */
-    wishId: v.optional(v.union(v.id("wishes"), v.null())),
     /** Width and height of the large copy, and how much room the copies take. Null at first. */
     size: v.union(v.object({ width: v.number(), height: v.number(), bytes: v.number() }), v.null()),
     changedAt: v.number(),
@@ -461,7 +458,9 @@ export default defineSchema({
     /** By the names in shared/figures.ts. */
     counts: v.record(v.string(), v.number()),
     /** About the lists that were first shared on this day. Missing until that was a week ago. */
-    outcome: v.optional(v.object({ shared: v.number(), chosen: v.number() })),
+    outcome: v.optional(outcomeSums),
+    /** About organisers whose first list proved useful on this day. Missing until 30 days later. */
+    comeback: v.optional(comebackSums),
   }).index("by_day", ["day"]),
 
   /** Things to count that no other table shows. Deleted after a week. */

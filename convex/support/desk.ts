@@ -1,5 +1,5 @@
 import { type Infer, v } from "convex/values";
-import { type Counts, type Outcome, sumOf } from "../../shared/figures.ts";
+import { type Comeback, type Counts, type Outcome, sumOf } from "../../shared/figures.ts";
 import type { Attention } from "../../shared/health.ts";
 import type { Pause } from "../../shared/pauses.ts";
 import type { ReportReason } from "../../shared/reports.ts";
@@ -35,6 +35,8 @@ type Figures = {
   month: Counts;
   /** About four weeks as well, but the ones that ended a week earlier. */
   outcome: Outcome;
+  /** The same, for the ones that ended 30 days earlier. */
+  comeback: Comeback;
 };
 
 type Desk = {
@@ -88,18 +90,21 @@ export const overview = query({
 
 const WEEK = 7;
 const MONTH = 28;
+/** Until it is known which organisers came back. */
+const FOLLOWED = 31;
 
 async function figures(ctx: QueryCtx): Promise<Figures | null> {
   const days = await ctx.db
     .query("dailyFigures")
     .withIndex("by_day")
     .order("desc")
-    .take(MONTH + WEEK);
+    .take(MONTH + FOLLOWED);
   const [last] = days;
   if (!last) return null;
   const counted = days.slice(0, MONTH);
   const counts = counted.map((day) => day.counts);
-  const outcomes = days.flatMap(({ outcome }) => outcome ?? []);
+  const outcomes = days.slice(0, MONTH + WEEK).flatMap(({ outcome }) => outcome ?? []);
+  const comebacks = days.flatMap(({ comeback }) => comeback ?? []);
   return {
     firstDay: counted.at(-1)!.day,
     lastDay: last.day,
@@ -108,6 +113,10 @@ async function figures(ctx: QueryCtx): Promise<Figures | null> {
     outcome: {
       shared: outcomes.reduce((sum, { shared }) => sum + shared, 0),
       chosen: outcomes.reduce((sum, { chosen }) => sum + chosen, 0),
+    },
+    comeback: {
+      organisers: comebacks.reduce((sum, { organisers }) => sum + organisers, 0),
+      returned: comebacks.reduce((sum, { returned }) => sum + returned, 0),
     },
   };
 }

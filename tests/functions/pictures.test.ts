@@ -451,14 +451,13 @@ test("no link leads to the picture of a private idea", async () => {
   }
 });
 
-test("a picture from before they could be shared is recognised as used", async () => {
-  const { t, upload, save, list, states, sweep, open, session, links } = await withPictures();
+test("a picture that something shows is never deleted, whatever its state says", async () => {
+  const { t, upload, save, states, sweep, open, session, links } = await withPictures();
   const old = await upload();
   await save(PUZZLE, old.id);
-  const wishId = (await list()).wishes[PUZZLE]!.id;
   await t.run(async (ctx) => {
     const id = ctx.db.normalizeId("pictures", old.id)!;
-    await ctx.db.patch("pictures", id, { state: "ready", wishId });
+    await ctx.db.patch("pictures", id, { state: "ready" });
   });
   expect(await open(links.class, await session(links.class), old.id)).not.toBeNull();
   vi.advanceTimersByTime(2 * DAY);

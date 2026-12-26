@@ -275,8 +275,9 @@ function Usage({ figures }: Pick<DeskView, "figures">) {
       </h2>
       {figures ? (
         <>
+          <p className="px-5 pb-3">{outcomeText(figures.outcome)}</p>
           <p className="px-5 pb-3">
-            {outcomeText(figures.outcome)}
+            {comebackText(figures.comeback)}
             <span className="block text-muted">
               Your own lists and those of other operators are left out of everything here.
             </span>
@@ -319,12 +320,22 @@ function Usage({ figures }: Pick<DeskView, "figures">) {
   );
 }
 
-function outcomeText({ shared, chosen }: NonNullable<DeskView["figures"]>["outcome"]) {
+type UsageView = NonNullable<DeskView["figures"]>;
+
+function outcomeText({ shared, chosen }: UsageView["outcome"]) {
   if (shared === 0) {
     return "There is no newly shared list to judge. That takes a week from its first link.";
   }
   const share = Math.round((100 * chosen) / shared);
   return `${chosen} of ${shared} newly shared lists (${share}%) had something chosen from them within a week. The aim is 60%.`;
+}
+
+function comebackText({ organisers, returned }: UsageView["comeback"]) {
+  if (organisers === 0) {
+    return "There is no organiser to judge. That takes 30 days from when something was first chosen from a list of theirs.";
+  }
+  const share = Math.round((100 * returned) / organisers);
+  return `${returned} of ${organisers} organisers (${share}%) added an idea to a list or started another one in the 30 days after something was first chosen from a list of theirs. The aim is 25%.`;
 }
 
 type SectionProps = {
