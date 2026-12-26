@@ -67,15 +67,18 @@ async function forGuest(
   now: number,
 ): Promise<GuestWish> {
   if (wish.kind === "contribution") {
-    const progress = progressOf(await getGoal(ctx, wish._id));
+    const goal = await getGoal(ctx, wish._id);
+    const progress = progressOf(goal);
     const base = { ...published(wish), view, options, progress };
     const receipt = await findPledge(ctx, session, wish._id, now);
     if (receipt) return { ...base, status: "mine", receipt };
-    return { ...base, status: progress.missing.amountMinor === 0 ? "covered" : "available" };
+    const isOpen = progress.missing.amountMinor > 0 && !goal.slot.fault;
+    return { ...base, status: isOpen ? "available" : "covered" };
   }
   const base = { ...published(wish), view, options, progress: null };
   const slot = await getSlot(ctx, wish._id);
-  if (!slot.commitmentId) return { ...base, status: "available" };
+  // If we contradict ourselves, somebody may have it even though the slot is empty.
+  if (!slot.commitmentId) return { ...base, status: slot.fault ? "covered" : "available" };
   const receipt = await openReceipt(ctx, session, slot.commitmentId, now);
   return receipt ? { ...base, status: "mine", receipt } : { ...base, status: "covered" };
 }
@@ -86,7 +89,9 @@ async function forGuest(
  */
 function noticed(wish: GuestWish, held: HeldGift[]): GuestWish {
   if (wish.status !== "available") return wish;
-  const cancelled = held.find(({ wishId, receipt }) => wishId === wish.id && !isHeld(receipt.state));
+  const cancelled = held.find(
+    ({ wishId, receipt }) => wishId === wish.id && !isHeld(receipt.state),
+  );
   return cancelled ? { ...wish, status: "mine", receipt: cancelled.receipt } : wish;
 }
 
@@ -124,10 +129,10 @@ export const view = internalQuery({
     const wishes = (
       await Promise.all(visible.map((wish) => forGuest(ctx, session, wish, now)))
     ).map((wish) => noticed(wish, held));
-    const shown = new Set(wishes.flatMap((wish) => (wish.status === "mine" ? wish.receipt.id : [])));
-    const unlistedGifts = held
-      .map(({ receipt }) => receipt)
-      .filter(({ id }) => !shown.has(id));
+    const shown = new Set(
+      wishes.flatMap((wish) => (wish.status === "mine" ? wish.receipt.id : [])),
+    );
+    const unlistedGifts = held.map(({ receipt }) => receipt).filter(({ id }) => !shown.has(id));
     return { role: "guest", ...common, wishes, unlistedGifts };
   },
 });

@@ -40,6 +40,8 @@ export const reserve = internalMutation({
       const own = await openReceipt(ctx, session, slot.commitmentId, now);
       return conflict(own ? "already_yours" : "already_reserved");
     }
+    // Somebody may have it, even though the slot is empty.
+    if (slot.fault) return conflict("already_reserved");
     const commitmentId = await commit(ctx, begun.attempt, option);
     await ctx.db.patch("wishSlots", slot._id, { commitmentId });
     await announceAvailability(ctx, wish._id);

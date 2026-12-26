@@ -4,6 +4,8 @@ import {
   adjustCall,
   changeCall,
   exchangeCall,
+  failureCall,
+  healthCall,
   issueCall,
   listCall,
   nameCall,
@@ -128,5 +130,13 @@ serviceRoute(servicePaths.recover, recoverCall, async (ctx, input) => {
   const entry = await ctx.runMutation(internal.guest.recovery.recover, input);
   return entry ? ok(entry) : unavailable;
 });
+
+serviceRoute(servicePaths.health, healthCall, async (ctx) =>
+  ok({ attention: await ctx.runQuery(internal.health.attention, { now: Date.now() }) }),
+);
+
+serviceRoute(servicePaths.failure, failureCall, async (ctx, input) =>
+  ok(await ctx.runMutation(internal.health.recordFailure, input)),
+);
 
 export default http;

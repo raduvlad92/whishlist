@@ -48,14 +48,27 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 
 **To replace the service key:** add a second entry to `SERVICE_KEYS`, give the Worker the new ID and secret, then remove the old entry. Guests notice nothing.
 
+## When something needs attention
+
+<https://wishlist.deletecookies.dev/healthz> says whether the app works and what somebody has to look into. Anyone may see it, so it names only the kind of problem. Every three hours, [a GitHub workflow](../.github/workflows/watch.yml) asks for it. If the app does not answer, or if there is something to look into, the workflow fails, and GitHub sends an email to whoever changed its schedule last. GitHub stops such workflows after 60 days without a change to the repository, and says so by email. One click turns it on again.
+
+| `attention` | What happened | What to do |
+| --- | --- | --- |
+| `allocation` | We contradict ourselves about who has an idea. Nobody can choose it for now, and whoever has it keeps it | Find it in the table `wishSlots` by its `fault`, and compare it with `commitments`. Correct the wrong one by hand, after asking the organiser if two people have it. Never empty all of them. Then check again, as below. This is always a bug, so find out how it came about |
+| `exposure` | An idea is on a link of another list. It can't be chosen for now | Revoke that link first (`shares`, `state`). Then as above |
+| `guest_errors` | At least five requests by guests got no answer within an hour | The table `failures` says which kind and when. The reason is in the logs of Convex and of the Worker |
+| `overdue_jobs` | A nightly job did not finish within a day, or guests are still known more than 32 days after a list was closed | The table `jobRuns` says which. The reason is in the Convex logs. To start it again, see below |
+| `deletion_stuck` | An account was deleted two days ago and still has data | The reason is in the Convex logs, under `jobs/deletion:erase`. To go on, run `jobs/deletion:resume` |
+| `sign_in_left` | An account was deleted two weeks ago, and its email address is still at Clerk | See the next section |
+
+To start a job again: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume` or `jobs/consistency:start`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
+
 ## Sign-ins that were left behind
 
 When organisers delete their account, their own browser deletes the sign-in at Clerk at the end. If that failed and they never came back, their email address is still at Clerk. The table `deletionLedger` shows these: `receipt` is not null, and `requestedAt` was a while ago. PRD section 10.2 allows 30 days.
 
 1. The part of `tokenIdentifier` after `|` is the user at Clerk. Delete that user in the Clerk dashboard.
 2. Say that it is done: `npx convex run --prod owner/removal:signInDeleted '{"receipt": "…"}'`
-
-If `erasedAt` is still null after a night, the data itself is not gone yet. The reason is in the Convex logs, under `jobs/deletion:erase`.
 
 ## Restoring a backup
 

@@ -32,7 +32,8 @@ export const make = internalMutation({
     if (wish.kind !== "contribution") return unavailable;
     if (await findPledge(ctx, session, wish._id, now)) return conflict("already_yours");
     const goal = await getGoal(ctx, wish._id);
-    if (goal.pledged + amountMinor > goal.target.amountMinor) return conflict("too_much");
+    const isTooMuch = goal.pledged + amountMinor > goal.target.amountMinor;
+    if (isTooMuch || goal.slot.fault) return conflict("too_much");
     const commitmentId = await commit(ctx, begun.attempt, goal.option, amountMinor);
     await changeTotal(ctx, goal, amountMinor);
     return taken(ctx, begun.attempt, commitmentId);
@@ -53,7 +54,8 @@ export const adjust = internalMutation({
     const goal = await getGoal(ctx, commitment.wishId);
     // Nobody can chip in any more once the idea was taken back.
     const limit = receipt.withdrawn ? goal.pledged : goal.target.amountMinor;
-    if (difference > 0 && goal.pledged + difference > limit) return conflict("too_much");
+    const isTooMuch = difference > 0 && goal.pledged + difference > limit;
+    if (isTooMuch || goal.slot.fault) return conflict("too_much");
     await amend(ctx, begun.edit, { pledged: amountMinor });
     await changeTotal(ctx, goal, difference);
     return amended(ctx, begun.edit);
