@@ -12,11 +12,12 @@ import {
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { announceEdit } from "../lib/shares.ts";
-import { currency, theme } from "../lib/validators.ts";
+import { currency, pictureId, theme } from "../lib/validators.ts";
 import { insertWish, listedWishes, type NewWish, optionsOf, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
 import { giveUpBatches } from "./imports.ts";
 import { check, refuse, refuseMore } from "./input.ts";
+import { changePicture } from "./pictures.ts";
 import { profileFor, tidyProfiles } from "./profiles.ts";
 import { activeShares, turnOffAll } from "./shares.ts";
 
@@ -48,6 +49,7 @@ async function describeList(ctx: QueryCtx, list: Doc<"lists">) {
     state,
     occasionDate,
     theme: list.theme ?? DEFAULT_THEME,
+    cover: list.cover ?? null,
     closedAt,
     hasLinks,
   };
@@ -90,6 +92,7 @@ export const get = query({
       currency: list.currency,
       occasionDate: list.occasionDate,
       theme: list.theme ?? DEFAULT_THEME,
+      cover: list.cover ?? null,
       state: list.state,
       closedAt: list.closedAt,
       revision: list.revision,
@@ -144,7 +147,7 @@ async function insertList(
   ctx: MutationCtx,
   account: Doc<"accounts">,
   draftKey: string,
-  { profileName, ...fields }: ListInput,
+  { profileName, ...fields }: ListInput & Pick<Doc<"lists">, "cover">,
   wishes: NewWish[],
 ): Promise<Id<"lists">> {
   const lists = await listsIn(ctx, account, ["draft", "active", "closed", "archived"]);
@@ -201,7 +204,7 @@ export const copy = mutation({
     const source = await findOwnList(ctx, listId);
     if (!source) throw refuse("not_found");
     const profile = await ctx.db.get("profiles", source.profileId);
-    const { currency, theme = DEFAULT_THEME } = source;
+    const { currency, theme = DEFAULT_THEME, cover = null } = source;
     const profileName = profile!.displayName;
     const list = check(listInput, { ...input, currency, theme, profileName });
     const chosen = new Set(wishIds);
@@ -210,7 +213,7 @@ export const copy = mutation({
       ctx,
       account,
       draftKey,
-      list,
+      { ...list, cover },
       await Promise.all(wishes.map((wish) => contentOf(ctx, wish))),
     );
   },
@@ -263,17 +266,29 @@ export const setArchived = mutation({
 });
 
 export const update = mutation({
-  args: { listId: v.string(), revision: v.number(), list: v.object(listFields) },
-  handler: async (ctx, { listId, revision, list: input }): Promise<null> => {
+  args: {
+    listId: v.string(),
+    revision: v.number(),
+    list: v.object(listFields),
+    coverId: pictureId,
+  },
+  handler: async (ctx, { listId, revision, list: input, coverId }): Promise<null> => {
     const list = await requireEditableList(ctx, listId);
     if (list.revision !== revision) throw refuse("conflict");
     const { profileName, ...fields } = check(listInput, input);
     const account = await requireAccount(ctx);
     const profileId = await profileFor(ctx, account, profileName);
     await ctx.db.patch("lists", list._id, { ...fields, profileId, revision: revision + 1 });
+    const { cover = null, theme = DEFAULT_THEME } = list;
+    const hasNewCover = coverId !== undefined && coverId !== (cover?.id ?? null);
+    if (hasNewCover) {
+      await changePicture(ctx, account._id, cover, coverId, (picture) =>
+        ctx.db.patch("lists", list._id, { cover: picture }),
+      );
+    }
     await tidyProfiles(ctx, account, list.profileId);
     // The only ones of these that people with a link can see.
-    if (fields.title !== list.title || fields.theme !== (list.theme ?? DEFAULT_THEME)) {
+    if (hasNewCover || fields.title !== list.title || fields.theme !== theme) {
       await announceEdit(ctx, list._id);
     }
     return null;

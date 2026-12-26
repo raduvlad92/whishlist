@@ -16,7 +16,7 @@ import { Ideas } from "./Ideas.tsx";
 import { Invitation } from "./Invitation.tsx";
 import { MyGiftsLink } from "./MyGiftsLink.tsx";
 import { Paused } from "./Paused.tsx";
-import { pictureOf } from "./picture.tsx";
+import { coverOf, pictureOf } from "./picture.tsx";
 import { Report } from "./Report.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
@@ -51,6 +51,7 @@ export function App({ publicId }: { publicId: string }) {
             <Cover
               title={list.title}
               greeting={list.greeting}
+              picture={coverOf(publicId, list.cover)}
               className="lg:min-h-full lg:[--x:4.75rem] lg:[--y:18dvh]"
             >
               {wishes.length > 0 && (

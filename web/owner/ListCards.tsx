@@ -6,6 +6,7 @@ import { Present } from "../ui/Parcel.tsx";
 import { Themed } from "../ui/Themed.tsx";
 import { formatDate, formatDay, timeUntil, today } from "./dates.ts";
 import type { OwnListSummary } from "./Lists.tsx";
+import { coverOf } from "./OwnPicture.tsx";
 
 type Props = {
   lists: OwnListSummary[];
@@ -23,7 +24,7 @@ export function ListCards({ lists, level = 2 }: Props) {
             theme={list.theme}
             className="group relative flex h-full overflow-hidden rounded-md bg-surface text-ink shadow-sheet hover:ring-2 hover:ring-accent"
           >
-            <Present className="w-24 sm:w-32" />
+            <Present className="w-24 sm:w-32" picture={coverOf(list)} />
             <div className="min-w-0 flex-1 p-4 sm:p-5">
               <Title className="text-2xl font-extrabold long-words">
                 {/* The link covers the whole card, but is read out as just the title. */}

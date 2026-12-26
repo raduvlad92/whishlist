@@ -463,3 +463,62 @@ test("a picture from before they could be shared is recognised as used", async (
   expect(await sweep()).toEqual([]);
   expect(await states()).toEqual(["used"]);
 });
+
+test("a cover is for everyone who can open the list, and a copy takes it along", async () => {
+  const context = await withPictures();
+  const { owner, stranger, listId, links, list, upload, open, session, view, sweep } = context;
+  const { key, ...cover } = await upload();
+  const { title, profileName, currency, occasionDate, theme } = await list();
+  const fields = { title, profileName, currency, occasionDate, theme };
+  const change = async (coverId?: string | null, person = owner) =>
+    person.mutation(lists.update, {
+      listId,
+      revision: (await list()).revision,
+      list: fields,
+      ...(coverId !== undefined && { coverId }),
+    });
+  const [parent, leo] = [await session(links.class), await session(links.leo)];
+  const markerOf = async () => (await view(links.class, parent))!.marker;
+  const before = await markerOf();
+  expect((await view(links.class, parent))!.cover).toBeNull();
+  expect(await open(links.class, parent, cover.id)).toBeNull();
+  await expect(change((await upload(stranger)).id)).rejects.toMatchObject(refused("picture_gone"));
+  await expect(change(cover.id, stranger)).rejects.toMatchObject(refused("not_found"));
+
+  await change(cover.id);
+  expect((await list()).cover).toEqual(cover);
+  // Pages that are open hear about it.
+  const after = await markerOf();
+  expect(after).not.toBe(before);
+  for (const [link, person] of [
+    [links.class, parent],
+    [links.leo, leo],
+  ] as const) {
+    expect((await view(link, person))!.cover).toEqual(cover);
+    expect(await open(link, person, cover.id)).toEqual({ key });
+  }
+  // This one opened another link.
+  expect(await open(links.family, parent, cover.id)).toBeNull();
+  // Saving something else leaves it alone, and tells nobody anything.
+  await change();
+  expect((await list()).cover).toEqual(cover);
+  expect(await markerOf()).toBe(after);
+  vi.advanceTimersByTime(30 * DAY);
+  await sweep();
+  expect(await owner.query(find, { pictureId: cover.id })).toEqual({ key });
+
+  const args = { listId, draftKey: "copy", title: "Next year", occasionDate: null, wishIds: [] };
+  const copyId = await owner.mutation(lists.copy, args);
+  await change(null);
+  expect((await list()).cover).toBeNull();
+  expect(await sweep()).toEqual([]);
+  const copy = (await owner.query(lists.get, { listId: copyId }))!;
+  expect(copy.cover).toEqual(cover);
+  await owner.mutation(lists.update, {
+    listId: copyId,
+    revision: copy.revision,
+    list: { ...fields, title: copy.title },
+    coverId: null,
+  });
+  expect(await sweep()).toEqual([key]);
+});

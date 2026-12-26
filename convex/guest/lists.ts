@@ -103,6 +103,7 @@ export const view = internalQuery({
       marker: await marker(ctx, share),
       title: list.title,
       theme: list.theme ?? DEFAULT_THEME,
+      cover: list.cover ?? null,
       greeting: share.greeting,
       language: share.language ?? null,
     };

@@ -29,7 +29,7 @@ const chooser = (page: Page) => page.getByLabel(/^(Add a picture|Use another one
 const pictureOf = (within: Page | Locator, title: string) =>
   within.getByRole("img", { name: `Picture of ${title}`, exact: true });
 const added = (page: Page) =>
-  expect(page.getByText("Picture added. Save the idea to keep it.")).toBeVisible();
+  expect(page.getByText("Picture added. Save to keep it.")).toBeVisible();
 
 /** Whether the file arrived, and not only the place for it. */
 async function expectLoaded(image: Locator) {
@@ -247,12 +247,17 @@ test("a copied list and the downloaded data come with the pictures", async ({ pa
   await openLeosList(page, ["A kite", "A globe"]);
   await addPicture(page, PUZZLE);
   await addPicture(page, "A kite");
+  await page.getByRole("link", { name: "Edit list details" }).click();
+  await chooser(page).setInputFiles(png());
+  await button(page, "Save").click();
+  await expect(heading(page, "Leo's birthday")).toBeFocused();
   await page.goto(`${page.url()}/copy`);
   await page.getByLabel("Name of the list").fill("Leo turns five");
   await button(page, "Create the copy").click();
   await expect(heading(page, "Leo turns five")).toBeFocused();
   await expectLoaded(ideaRow(page, PUZZLE).locator("img"));
   await expectLoaded(ideaRow(page, "A kite").locator("img"));
+  await expectLoaded(page.locator("img").first());
 
   await page.getByRole("link", { name: "Your account" }).click();
   const save = async () => {
@@ -265,26 +270,66 @@ test("a copied list and the downloaded data come with the pictures", async ({ pa
   const zip = await save();
   expect(zip.name).toMatch(/^wishlist-20\d\d-\d\d-\d\d\.zip$/);
   const { "wishlist.json": text, ...pictures } = unzip(zip.content);
-  const names = ["pictures/1 One space puzzle.webp", "pictures/2 A kite.webp"];
-  expect(Object.keys(pictures)).toEqual(names);
+  const cover = "pictures/1 Leo's birthday.webp";
+  const names = ["pictures/2 One space puzzle.webp", "pictures/3 A kite.webp"];
+  expect(Object.keys(pictures)).toEqual([cover, ...names]);
   for (const picture of Object.values(pictures)) {
     expect(picture.toString("latin1", 0, 12)).toMatch(/^RIFF.{4}WEBP$/s);
   }
-  type Saved = { lists: { ideas: { picture: string | null }[] }[] };
+  type Saved = { lists: { cover: string | null; ideas: { picture: string | null }[] }[] };
   const namedIn = (json: Buffer) =>
-    (JSON.parse(json.toString("utf8")) as Saved).lists.map(({ ideas }) =>
-      ideas.map(({ picture }) => picture),
-    );
+    (JSON.parse(json.toString("utf8")) as Saved).lists.map((list) => [
+      list.cover,
+      ...list.ideas.map(({ picture }) => picture),
+    ]);
   expect(namedIn(text!)).toEqual([
-    [...names, null],
-    [...names, null],
+    [cover, ...names, null],
+    [cover, ...names, null],
   ]);
 
   // Nobody has to do without the rest because of a picture.
   await page.route("/api/pictures/*/large", (route) => route.abort());
   const json = await save();
   expect(json.name).toMatch(/\.json$/);
-  await expect(page.getByRole("alert")).toContainText("2 of your pictures are missing");
+  await expect(page.getByRole("alert")).toContainText("3 of your pictures are missing");
   await expectAccessible(page);
-  expect(namedIn(json.content)[0]).toEqual(["missing", "missing", null]);
+  expect(namedIn(json.content)[0]).toEqual(["missing", "missing", "missing", null]);
+});
+
+test("a cover is on the tag of the list, for everyone who opens it", async ({ page, browser }) => {
+  const { listId, links } = await openLeosList(page);
+  const guest = await visit(browser, addressOf(links.class));
+  const cover = guest.locator(".cover img");
+  await expect(cover).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Edit list details" }).click();
+  await chooser(page).setInputFiles(png());
+  await added(page);
+  await expectLoaded(pictureOf(page, "Leo's birthday"));
+  await expectAccessible(page);
+  await button(page, "Save").click();
+  await expect(heading(page, "Leo's birthday")).toBeFocused();
+  await expectLoaded(page.locator("img"));
+  await expectAccessible(page);
+
+  await returnToTab(guest);
+  await expectLoaded(cover);
+  await expectAccessible(guest);
+  await expectLoaded((await visit(browser, addressOf(links.leo))).locator(".cover img"));
+
+  await page.getByRole("link", { name: "My lists" }).click();
+  await expectLoaded(page.locator("li img"));
+  await page.goto(`/lists/${listId}/links/new`);
+  await page.getByRole("checkbox", { name: "Moon" }).check();
+  await openPreview(page);
+  await expectLoaded(page.locator(".cover img"));
+
+  await page.goto(`/lists/${listId}/edit`);
+  await button(page, "Remove it").click();
+  await button(page, "Save").click();
+  await expect(heading(page, "Leo's birthday")).toBeFocused();
+  await expect(page.locator("img")).toHaveCount(0);
+  await returnToTab(guest);
+  await expect(cover).toHaveCount(0);
+  await expect(heading(guest, "Leo's birthday")).toBeVisible();
 });

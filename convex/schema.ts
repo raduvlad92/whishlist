@@ -55,6 +55,8 @@ export default defineSchema({
     occasionDate: v.union(v.string(), v.null()),
     /** Missing on lists from before there were themes. They look like DEFAULT_THEME. */
     theme: v.optional(theme),
+    /** On the tag at the top of the page. Whoever can open the list sees it. */
+    cover: v.optional(picture),
     state: v.union(
       v.literal("draft"),
       v.literal("active"),
@@ -72,7 +74,8 @@ export default defineSchema({
     .index("by_account_and_state", ["accountId", "state"])
     .index("by_account_and_draft_key", ["accountId", "draftKey"])
     .index("by_guests_forgotten_and_closed", ["guestsForgotten", "closedAt"])
-    .index("by_profile", ["profileId"]),
+    .index("by_profile", ["profileId"])
+    .index("by_cover", ["cover.id"]),
 
   /** See `privateIdeaInput`. Nothing that serves guests may read these. */
   privateIdeas: defineTable({

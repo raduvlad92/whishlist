@@ -79,6 +79,7 @@ export const list = query({
       state: list.state,
       date: list.occasionDate,
       theme: list.theme ?? DEFAULT_THEME,
+      cover: list.cover?.id ?? null,
       currency: list.currency,
       startedAt: day(list._creationTime),
       closedAt: list.closedAt && day(list.closedAt),

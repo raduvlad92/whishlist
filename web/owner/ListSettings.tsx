@@ -3,13 +3,16 @@ import { useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Field } from "../ui/Field.tsx";
+import { COVER } from "../ui/PictureView.tsx";
 import { CurrencyField, FormFooter } from "./FormParts.tsx";
 import { useKept } from "./kept.ts";
 import { Missing, type OwnList } from "./ListPage.tsx";
 import { useTriedLook } from "./Look.tsx";
+import { PictureField } from "./PictureField.tsx";
 import { Loading, Screen, Unsaved } from "./Screen.tsx";
 import { ThemeField } from "./ThemeField.tsx";
 import { useForm } from "./useForm.ts";
+import { type PictureDraft, usePicture } from "./usePicture.ts";
 
 export function ListSettings() {
   const { listId } = useParams();
@@ -23,13 +26,16 @@ const fieldsOf = (list: OwnList) => {
   return { fields: { title, profileName, currency, occasionDate, theme }, revision };
 };
 
+type Draft = PictureDraft & ReturnType<typeof fieldsOf>;
+
 function ListForm({ list }: { list: OwnList }) {
   const navigate = useNavigate();
   const update = useMutation(api.owner.lists.update);
-  const kept = useKept(`list ${list.id}`, () => fieldsOf(list));
+  const kept = useKept<Draft>(`list ${list.id}`, () => fieldsOf(list));
   const { fields, revision } = kept.value;
   const change = (changed: Partial<typeof fields>) =>
-    kept.change({ fields: { ...fields, ...changed }, revision });
+    kept.change({ ...kept.value, fields: { ...fields, ...changed } });
+  const cover = usePicture(kept, list.cover);
   // The page itself shows what a look does.
   useTriedLook(fields.theme);
 
@@ -42,12 +48,14 @@ function ListForm({ list }: { list: OwnList }) {
     async () => {
       // Saving again after being told about a conflict means "use mine".
       const base = status.conflict ? list.revision : revision;
-      await update({ listId: list.id, revision: base, list: fields });
+      const edit = { listId: list.id, revision: base, list: fields };
+      await cover.saveWith((coverId) => update({ ...edit, coverId }));
       kept.forget();
       void navigate(`/lists/${list.id}`);
     },
   );
   const reload = () => {
+    cover.stop();
     kept.restart();
     dismissConflict();
   };
@@ -93,6 +101,13 @@ function ListForm({ list }: { list: OwnList }) {
           )}
         </Field>
         <ThemeField value={fields.theme} onChange={(theme) => change({ theme })} />
+        <PictureField
+          label={m.cover()}
+          hint={m.cover_hint()}
+          choice={cover}
+          title={fields.title.trim() || "…"}
+          look={`${COVER} max-w-80`}
+        />
         <CurrencyField value={fields.currency} onChange={(currency) => change({ currency })} />
         <FormFooter
           {...status}

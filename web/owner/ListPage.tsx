@@ -15,6 +15,7 @@ import { Ideas } from "./Ideas.tsx";
 import { Links } from "./Links.tsx";
 import { When } from "./ListCards.tsx";
 import { useLook } from "./Look.tsx";
+import { coverOf } from "./OwnPicture.tsx";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 
@@ -58,7 +59,7 @@ export function ListPage() {
         back={back}
         isWide
         frame={(heading) => (
-          <Head>
+          <Head list={list}>
             {heading}
             <When list={list} />
           </Head>
@@ -78,7 +79,7 @@ export function ListPage() {
       back={back}
       isWide
       frame={(heading) => (
-        <Head>
+        <Head list={list}>
           {heading}
           <When list={list} />
           <Link to="edit" className={buttonStyle("quiet", "mt-1 -mb-2 -ml-2 text-left")}>
@@ -119,10 +120,10 @@ export function ListPage() {
 }
 
 /** Looks like the list does to everyone who opens a link. */
-function Head({ children }: { children: ReactNode }) {
+function Head({ list, children }: { list: OwnList; children: ReactNode }) {
   return (
     <div className="flex overflow-hidden rounded-md bg-surface shadow-sheet">
-      <Present className="w-20 sm:w-48" />
+      <Present className="w-20 sm:w-48" picture={coverOf(list)} />
       <div className="min-w-0 flex-1 p-4 sm:px-6 sm:py-5">{children}</div>
     </div>
   );
