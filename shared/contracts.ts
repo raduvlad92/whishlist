@@ -106,6 +106,13 @@ export const issueCall = z.strictObject({
 });
 export const recoverCall = z.strictObject({ secretDigest: digest, requestKey, ...visitor });
 
+export const healthCall = z.strictObject({});
+/** A guest got no answer. Says where, but not from whom or about what. */
+export const failureCall = z.strictObject({
+  requestId: opaque,
+  route: z.string().max(100),
+});
+
 export const servicePaths = {
   exchange: "/service/guest/exchange",
   list: "/service/guest/list",
@@ -119,6 +126,8 @@ export const servicePaths = {
   name: "/service/guest/name",
   issue: "/service/guest/issue",
   recover: "/service/guest/recover",
+  health: "/service/health",
+  failure: "/service/failure",
 } as const;
 
 // Responses. Guest and recipient views are separate types on purpose: a recipient view has no

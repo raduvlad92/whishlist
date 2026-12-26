@@ -156,6 +156,7 @@ These are added:
 | `reveals` | Which owner session confirmed the spoiler warning, for which list |
 | `batchRows` | The pasted entries of a batch, until the organiser has decided about each. What a row still needs is worked out from the current list on every read and never stored, so it cannot be out of date |
 | `quotas` | Import, upload and email counters per owner |
+| `jobRuns`, `failures` | When nightly jobs last ran, and requests by guests that got no answer (4.8) |
 | `deletionLedger` | Which accounts were deleted, what is still left to do for each, and what to delete again after a backup was restored (4.7) |
 
 ### 4.7 What is deleted, and when
@@ -170,6 +171,7 @@ These are added:
 | An organiser's browser session, with its reveals | 30 days after the last visit |
 | Request keys | After 7 days |
 | Pasted links | Six days after the last decision, so that the seven days in the PRD are never exceeded. Undecided ones 30 days after the last decision. Closing the list counts as the last decision |
+| Requests that got no answer | After 14 days |
 | Values in `shareMarkers` | After a day, except for the newest of each share |
 | A deleted account's entry in `deletionLedger` | 90 days after the last of its data was gone, which is also the longest that any backup may be kept. Not before its sign-in is gone as well |
 
@@ -185,6 +187,13 @@ On the same page, they can delete their account. This is how it goes:
 4. **The browser deletes the sign-in at Clerk.** Our server could only do that with a key that can act as every organiser, so it has none. If this step fails or the page is closed, they see it as the one step that is left when they come back. Until then, that sign-in cannot start a new account. [deployment.md](deployment.md#sign-ins-that-were-left-behind) says how to remove the ones that nobody comes back for.
 
 They are warned that guests lose their links and receipts, always in the same words, whether or not anything was chosen.
+
+### 4.8 How we notice that something went wrong
+
+- `convex/health.ts` decides what needs attention, and `/healthz` passes it on. It is asked from outside, because an app that is down can't send an alert. [deployment.md](deployment.md#when-something-needs-attention) says what each kind means and what to do.
+- **Double allocations and mix-ups between links** should be impossible. `convex/jobs/consistency.ts` still compares every idea on an open list with what is recorded about it, every night. If something doesn't add up, nobody can choose that idea until it does. It never repairs anything by itself, because it can't know who has bought what.
+- **Requests without an answer** are kept for 14 days with their request ID and kind, and without anything about the guest or the list. An answer that says no is not a failure.
+- **Nightly jobs** keep when they last started and finished.
 
 ## 5. Milestones and tickets
 
@@ -261,8 +270,8 @@ The two tracks are independent and can run in parallel.
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details. *Links are done and are called private links in the app. Everything with email needs a Resend account* | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5. Guests' data is deleted with ticket 10* | T13 |
 | 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, with the optional name that a guest can leave for the organiser* | SHR-02, RSV-01 |
-| 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Pictures join with B2 and guests' addresses with ticket 7. The alert for deletions that got stuck comes with ticket 11* | §10.2, T14 |
-| 11 | Reports, restricted support view, `/healthz`, alerts | §10.2 |
+| 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Pictures join with B2 and guests' addresses with ticket 7. Alerts for deletions that got stuck came with ticket 11* | §10.2, T14 |
+| 11 | Reports, restricted support view, `/healthz`, alerts. *`/healthz` and alerts are done (4.8)* | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches | §9.5, §11 |
 | 13 | Hardening: failure injection, accessibility, performance, security review | T10, T15, §8 |
 

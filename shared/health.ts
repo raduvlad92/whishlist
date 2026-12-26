@@ -1,0 +1,20 @@
+/**
+ * What somebody has to look into. Anyone can read these at /healthz, so they must not say more than
+ * the kind of problem. docs/deployment.md says what to do about each.
+ */
+export type Attention =
+  /** Somebody else could have been given a gift that was already taken. */
+  | "allocation"
+  /** Something of one list turned up on a link of another. */
+  | "exposure"
+  /** Several requests by guests failed within the last hour. */
+  | "guest_errors"
+  /** A nightly job did not finish. */
+  | "overdue_jobs"
+  /** An account that was deleted still has data. */
+  | "deletion_stuck"
+  /** An account was deleted, but its email address is still at Clerk. */
+  | "sign_in_left";
+
+/** `ok` is about right now: whether guests can use the app at all. */
+export type Health = { ok: boolean; attention: Attention[] };

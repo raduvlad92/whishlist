@@ -25,6 +25,7 @@ export async function freeSlot(
   const slot = await getSlot(ctx, wishId);
   // Emptying a slot that someone else holds would let two people buy the same gift.
   if (slot.commitmentId !== commitmentId) throw new Error("Commitment does not hold the slot");
+  if (slot.fault) throw new Error("Somebody has to sort this out first");
   await ctx.db.patch("wishSlots", slot._id, { commitmentId: null });
   await announceAvailability(ctx, wishId);
 }

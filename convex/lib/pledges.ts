@@ -34,6 +34,7 @@ export async function changeTotal(
   { slot, target, pledged }: Goal,
   difference: number,
 ): Promise<void> {
+  if (slot.fault) throw new Error("Somebody has to sort this out first");
   const total = pledged + difference;
   // Whoever calls this has checked it before, so this would be a bug and not a guest's mistake.
   if (total < 0 || total > target.amountMinor) throw new Error("Pledges do not add up");

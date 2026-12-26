@@ -200,3 +200,9 @@ test("Convex refuses callers that are not our Worker", async () => {
     expect((await post(path, body, { Authorization: "Bearer nonsense" })).status).toBe(401);
   }
 });
+
+test("the health check reaches the backend and names nothing private", async ({ request }) => {
+  const response = await request.get("/healthz");
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({ ok: true, attention: expect.any(Array) });
+});

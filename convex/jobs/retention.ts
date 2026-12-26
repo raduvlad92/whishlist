@@ -4,6 +4,7 @@ import { KEPT_AFTER_CLOSING } from "../../shared/lists.ts";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
+import { jobFinished, jobStarted } from "../lib/jobRuns.ts";
 
 /**
  * Deletes what nobody needs any more, once a day. Every sweep goes through its rows page by page,
@@ -16,6 +17,8 @@ const DAY = 24 * 60 * 60 * 1000;
 const REQUEST_LIFETIME = 7 * DAY;
 /** With a sweep every day, pasted text is gone within the seven days that we promise. */
 const PASTE_LIFETIME = 6 * DAY;
+/** Long enough to look into a complaint. */
+const FAILURE_LIFETIME = 14 * DAY;
 /** An organiser who has not decided about a pasted link for this long won't any more. */
 const ABANDONED_AFTER = 30 * DAY;
 /** No backup may be older than this. Restoring one needs to know who has left since. */
@@ -32,6 +35,7 @@ const task = v.union(
   v.literal("finishedPastes"),
   v.literal("abandonedPastes"),
   v.literal("removals"),
+  v.literal("failures"),
 );
 type Task = Infer<typeof task>;
 
@@ -161,6 +165,15 @@ const sweeps: Record<Task, Sweep> = {
     }
     return removals;
   },
+
+  failures: async (ctx, now, options) => {
+    const failures = await ctx.db
+      .query("failures")
+      .withIndex("by_creation_time", (q) => q.lte("_creationTime", now - FAILURE_LIFETIME))
+      .paginate(options);
+    for (const { _id } of failures.page) await ctx.db.delete("failures", _id);
+    return failures;
+  },
 };
 
 async function deletePastes(
@@ -193,12 +206,15 @@ export async function deleteBatch(ctx: MutationCtx, batchId: Id<"batches">): Pro
   await ctx.db.delete("batches", batchId);
 }
 
+const jobOf = (task: Task) => `retention: ${task}`;
+
 /** Called by the clock, see convex/crons.ts. */
 export const start = internalMutation({
   args: {},
   handler: async (ctx): Promise<void> => {
     const now = Date.now();
     for (const task of Object.keys(sweeps) as Task[]) {
+      await jobStarted(ctx, jobOf(task));
       await ctx.scheduler.runAfter(0, internal.jobs.retention.sweep, { task, now, cursor: null });
     }
   },
@@ -216,7 +232,7 @@ export const sweep = internalMutation({
   },
   handler: async (ctx, { task, now, cursor }): Promise<void> => {
     const page = await sweeps[task](ctx, now, { cursor, numItems: PAGE });
-    if (page.isDone) return;
+    if (page.isDone) return jobFinished(ctx, jobOf(task));
     const next = { task, now, cursor: page.continueCursor };
     await ctx.scheduler.runAfter(0, internal.jobs.retention.sweep, next);
   },

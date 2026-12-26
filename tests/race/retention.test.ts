@@ -29,6 +29,7 @@ test.each<Task>([
   "finishedPastes",
   "abandonedPastes",
   "removals",
+  "failures",
 ])("the sweep of %s runs", async (task) => {
   await seedLeo();
   await runMutation(sweep, { task, now: Date.now(), cursor: null });

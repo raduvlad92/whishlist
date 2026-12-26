@@ -14,6 +14,9 @@ export const language = v.union(
   v.literal("ro"),
 );
 
+/** What can be wrong with the records about a wish. See convex/lib/faults.ts. */
+export const fault = v.union(v.literal("allocation"), v.literal("exposure"));
+
 export const theme = v.union(v.literal("calm"), v.literal("warm"), v.literal("bright"));
 
 export const price = v.object({ amountMinor: v.number(), currency });

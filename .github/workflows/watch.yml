@@ -1,0 +1,21 @@
+name: Watch
+
+# Asks the app from outside whether it is online and whether something needs attention. If so, this
+# fails, and GitHub sends an email. docs/deployment.md says what to do then.
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          health=$(curl --silent --show-error --max-time 20 --retry 4 --retry-all-errors \
+            https://wishlist.deletecookies.dev/healthz)
+          echo "$health"
+          jq --exit-status '.ok and .attention == []' <<< "$health"

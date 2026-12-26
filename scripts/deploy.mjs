@@ -97,3 +97,5 @@ for (let attempt = 0; attempt < 30; attempt++) {
 }
 if (problem) throw new Error(problem);
 console.log(`Online: ${commit}`);
+const { attention } = await (await fetch(`https://${DOMAIN}/healthz`)).json();
+if (attention.length > 0) console.log(`Needs attention, see docs/deployment.md: ${attention}`);

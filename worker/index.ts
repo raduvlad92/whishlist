@@ -1,4 +1,4 @@
-import { type Context, Hono } from "hono";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
 import type { z } from "zod";
 import {
   adjustRequest,
@@ -16,6 +16,7 @@ import {
   servicePaths,
 } from "../shared/contracts.ts";
 import { randomSecret, sha256 } from "../shared/crypto.ts";
+import type { Health } from "../shared/health.ts";
 import { callConvex, type ConvexReply } from "./convex.ts";
 import type { Env } from "./env.ts";
 import { guestPolicy, ownerPolicy } from "./policy.ts";
@@ -44,6 +45,10 @@ app.use(async (c, next) => {
   }
   c.set("requestId", crypto.randomUUID());
   await next();
+  // Kept so that several of them are noticed, see convex/health.ts.
+  if (c.res.status === 503 && c.req.path.startsWith("/api/")) {
+    c.executionCtx.waitUntil(callConvex(c.env, servicePaths.failure, describeFailure(c)));
+  }
   c.header("X-Request-Id", c.get("requestId"));
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "no-referrer");
@@ -58,7 +63,11 @@ function tooMany(c: Ctx) {
   return fail(c, 429, "too_many");
 }
 
-app.get("/healthz", (c) => c.json({ ok: true }));
+/** The address without anything that says which list or gift it was about. */
+function describeFailure(c: Ctx) {
+  const path = c.req.path.replace(/^(\/api\/(?:guest\/lists|receipts))\/[^/]+/, "$1/…");
+  return { requestId: c.get("requestId"), route: `${c.req.method} ${path}`.slice(0, 100) };
+}
 
 async function servePage(c: Ctx, asset: string, policy: string) {
   const page = await c.env.ASSETS.fetch(new URL(asset, c.req.url));
@@ -109,12 +118,22 @@ app.use("/api/*", async (c, next) => {
   c.header("Cache-Control", "no-store");
 });
 
-app.use("/api/*", async (c, next) => {
+const limitAddress: MiddlewareHandler<App> = async (c, next) => {
   const { success } = await c.env.ADDRESS_LIMIT.limit({
     key: c.req.header("CF-Connecting-IP") ?? "unknown",
   });
   if (!success) return tooMany(c);
   await next();
+};
+app.use("/api/*", limitAddress);
+app.use("/healthz", limitAddress);
+
+/** For whoever watches the app from outside, see .github/workflows/watch.yml. */
+app.get("/healthz", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const reply = await callConvex<Pick<Health, "attention">>(c.env, servicePaths.health, {});
+  if (reply.status !== 200) return c.json<Health>({ ok: false, attention: [] }, 503);
+  return c.json<Health>({ ok: true, attention: reply.body.attention });
 });
 
 async function readBody<Schema extends z.ZodType>(

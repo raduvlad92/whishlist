@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { currency, kind, language, offer, price, publicKind, terms, theme } from "./lib/validators.ts";
+import { currency, fault, kind, language, offer, price, publicKind, terms, theme } from "./lib/validators.ts";
 
 export default defineSchema({
   accounts: defineTable({
@@ -266,7 +266,11 @@ export default defineSchema({
     commitmentId: v.union(v.id("commitments"), v.null()),
     /** All active pledges for a contribution together. Missing until the first one. */
     pledged: v.optional(v.number()),
-  }).index("by_wish", ["wishId"]),
+    /** We contradict ourselves about this wish. Nobody can choose it until that is sorted out. */
+    fault: v.optional(fault),
+  })
+    .index("by_wish", ["wishId"])
+    .index("by_fault", ["fault"]),
 
   commitments: defineTable({
     wishId: v.id("wishes"),
@@ -305,4 +309,19 @@ export default defineSchema({
     payload: v.string(),
     commitmentId: v.id("commitments"),
   }).index("by_session_and_key", ["sessionId", "requestKey"]),
+
+  /** When each nightly job last ran. */
+  jobRuns: defineTable({
+    job: v.string(),
+    startedAt: v.number(),
+    finishedAt: v.union(v.number(), v.null()),
+  }).index("by_job", ["job"]),
+
+  /** Requests by guests that got no answer. */
+  failures: defineTable({
+    /** The guest's browser got this too. */
+    requestId: v.string(),
+    /** Such as "POST /api/guest/reservations", without anything that says which list. */
+    route: v.string(),
+  }),
 });
