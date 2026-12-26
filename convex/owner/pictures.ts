@@ -114,7 +114,7 @@ async function take(
 }
 
 export const markUsed = (ctx: MutationCtx, pictureId: Id<"pictures">) =>
-  ctx.db.patch("pictures", pictureId, { state: "used", wishId: undefined });
+  ctx.db.patch("pictures", pictureId, { state: "used" });
 
 /** Call this after something stopped showing it. */
 export async function release(ctx: MutationCtx, pictureId: Id<"pictures">): Promise<void> {

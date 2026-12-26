@@ -154,11 +154,6 @@ export default defineSchema({
       v.literal("used"),
       v.literal("removed"),
     ),
-    /**
-     * Only on rows from when a picture could be on one idea at most. Those are still `ready`,
-     * although something shows them. The next sweep puts that right, and then this can go.
-     */
-    wishId: v.optional(v.union(v.id("wishes"), v.null())),
     /** Width and height of the large copy, and how much room the copies take. Null at first. */
     size: v.union(v.object({ width: v.number(), height: v.number(), bytes: v.number() }), v.null()),
     changedAt: v.number(),
