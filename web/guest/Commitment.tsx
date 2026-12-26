@@ -5,7 +5,7 @@ import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { changeReceipt } from "./api.ts";
 import { Button, buttonStyle } from "../ui/Button.tsx";
-import { amountOf, priceText } from "../ui/words.ts";
+import { amountOf, priceText, seenText } from "../ui/words.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { PriceTag } from "../ui/Labels.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
@@ -104,9 +104,13 @@ function OwnGift({ offers, ...props }: Props) {
   // Nobody should buy something that was withdrawn before asking the organiser.
   const shops = bought || receipt.withdrawn ? [] : (offers ?? receipt.offers);
   const goTo = shops.length === 1 ? shops[0] : undefined;
+  // The price is the one they agreed to, and so is its date.
+  const [agreed] = receipt.offers.length === 1 ? receipt.offers : [];
+  const seenAt = !bought && receipt.price && !agreed?.price && agreed?.seenAt;
   return (
     <div className="mt-3">
       {receipt.price && <PriceTag>{priceText(receipt.kind, receipt.price)}</PriceTag>}
+      {seenAt && <p className="mt-1.5 text-sm text-muted">{seenText(seenAt)}</p>}
       <p className="mt-3">{nextStep(receipt)}</p>
       {!goTo && <Shops kind={receipt.kind} offers={shops} />}
       {problem && <p className="mt-3 font-medium">{problem}</p>}

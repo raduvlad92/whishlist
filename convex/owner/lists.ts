@@ -226,7 +226,7 @@ async function contentOf(ctx: QueryCtx, wish: Doc<"wishes">): Promise<NewWish> {
     id: null,
     label,
     price,
-    offers: offers.map((offer) => ({ id: null, url: offer.url, price: offer.price })),
+    offers: offers.map((offer) => ({ ...offer, id: null })),
   }));
   const content = check(wishInput, { kind, title, note, mostWanted, terms, tags, options });
   // Both show the same files, and whichever is there last keeps them.

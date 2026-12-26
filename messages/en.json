@@ -55,7 +55,10 @@
   "go_to": "Go to {place}",
   "new_tab": "(opens in a new tab)",
   "price_source": "Prices were entered by the organiser. Shops may differ.",
+  "price_source_mixed": "Prices without a date were entered by the organiser. Shops may differ.",
+  "price_source_shops": "Prices are from the shops’ pages and may have changed.",
   "price_from": "from {amount}",
+  "seen_on": "Seen on {date}",
   "options_above": [
     {
       "declarations": [
@@ -507,7 +510,6 @@
   "shop_no_price": "We found no price on the shop’s page.",
   "shop_limit": "We’ve looked at as many pages as we can for you today. Try again tomorrow, or enter the details yourself.",
   "look_again": "Try again: {name}",
-  "price_seen": "{price} · Seen on {date}",
   "same_link_as_idea": "This link is already in “{title}”.",
   "same_name_as_idea": "This looks like “{title}”, which is already on the list.",
   "same_link_as_row": "This is the same link as number {number}.",

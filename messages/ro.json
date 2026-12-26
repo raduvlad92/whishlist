@@ -55,7 +55,10 @@
   "go_to": "Mergi la {place}",
   "new_tab": "(se deschide într-o filă nouă)",
   "price_source": "Prețurile au fost scrise de mână. Contează prețul din magazin.",
+  "price_source_mixed": "Prețurile fără dată au fost scrise de mână. Contează prețul din magazin.",
+  "price_source_shops": "Prețurile sunt de pe paginile magazinelor. Contează prețul din magazin.",
   "price_from": "de la {amount}",
+  "seen_on": "Văzut pe {date}",
   "options_above": [
     {
       "declarations": [
@@ -515,7 +518,6 @@
   "shop_no_price": "Nu am găsit niciun preț pe pagina magazinului.",
   "shop_limit": "Azi nu ne mai putem uita la alte pagini pentru tine. Încearcă din nou mâine sau completează tu datele.",
   "look_again": "Încearcă din nou: {name}",
-  "price_seen": "{price} · Văzut pe {date}",
   "same_link_as_idea": "Linkul e deja la „{title}”.",
   "same_name_as_idea": "Seamănă cu „{title}”, care e deja pe listă.",
   "same_link_as_row": "E același link ca la numărul {number}.",

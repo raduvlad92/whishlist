@@ -1,3 +1,5 @@
+import type { OfferView } from "../../shared/contracts.ts";
+import { isSamePrice } from "../../shared/edits.ts";
 import { type Kind, publicKind, type TermName, TERMS } from "../../shared/kinds.ts";
 import { amountText, type Currency, parseAmount, type Price } from "../../shared/money.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
@@ -15,7 +17,11 @@ type Row = {
   id: string | null;
   amount: string;
 };
-export type OfferRow = Row & { url: string };
+export type OfferRow = Row & {
+  url: string;
+  /** The price that the shop's page showed, if there is one. It stays when the row says something else. */
+  seen?: { at: number; url: string; price: Price | null } | undefined;
+};
 export type OptionRow = Row & { label: string; offers: OfferRow[] };
 
 export type WishFields = {
@@ -75,7 +81,11 @@ export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFiel
     options: wish.options.map((option) => ({
       ...savedRow(option),
       label: option.label,
-      offers: option.offers.map((offer) => ({ ...savedRow(offer), url: offer.url })),
+      offers: option.offers.map((offer) => {
+        const { url, price, seenAt: at } = offer;
+        const seen = at === undefined ? undefined : { at, url, price: price ?? option.price };
+        return { ...savedRow(offer), url, seen };
+      }),
     })),
   };
 }
@@ -186,6 +196,18 @@ export function readFields(fields: WishFields): { wish: WishInput | null; errors
   return { wish: wishInput.parse(wish), errors };
 }
 
+/** When the shop showed the price in this row. The rule is the one in `convex/lib/wishes.ts`. */
+export function seenAt(
+  { url, amount, seen }: OfferRow,
+  usualAmount: string,
+  currency: Currency,
+): number | undefined {
+  const amountMinor = parseAmount(amount.trim() ? amount : usualAmount);
+  const price = amountMinor === null ? null : { amountMinor, currency };
+  const isAsSeen = seen && parseShopLink(url) === seen.url && isSamePrice(price, seen.price);
+  return isAsSeen ? seen.at : undefined;
+}
+
 /** The idea as guests would see it if it were saved now, as far as it makes sense already. */
 export function previewOf(fields: WishFields) {
   const { kind, title, note, mostWanted, currency } = fields;
@@ -205,9 +227,10 @@ export function previewOf(fields: WishFields) {
       id: key,
       label: isLabelled(kind) ? label.trim() : "",
       price: priceOf(amount),
-      offers: offers.flatMap((offer) => {
+      offers: offers.flatMap((offer): OfferView[] => {
         const url = parseShopLink(offer.url);
-        return url ? [{ id: offer.key, url, price: priceOf(offer.amount) }] : [];
+        const seen = seenAt(offer, amount, currency);
+        return url ? [{ id: offer.key, url, price: priceOf(offer.amount), seenAt: seen }] : [];
       }),
     })),
   };

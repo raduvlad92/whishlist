@@ -142,6 +142,16 @@ test("the shop's page gives the name and the price, and what was typed first sta
   await page.getByRole("link", { name: "Back to the list" }).click();
   await expect(ideaRow(page, "A train")).toContainText("€19.99");
   await expect(ideaRow(page, "Story book, from the shop")).toContainText("€19.99");
+
+  // The date goes with the price, and leaves with it.
+  await openIdea(page, "A train");
+  const seen = page.getByText(/^€19\.99 · Seen on \w+ \d+, \d{4}$/);
+  await expect(seen).toBeVisible();
+  await page.getByLabel("Price in EUR").fill("18");
+  await expect(seen).toHaveCount(0);
+  await page.getByLabel("Price in EUR").fill("19,99");
+  await expect(seen).toBeVisible();
+  await expectAccessible(page);
 });
 
 test("a pasted link can become another shop or another option", async ({ page }) => {

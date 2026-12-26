@@ -4,7 +4,7 @@ import type { Kind, PublicKind } from "../../shared/kinds.ts";
 import { m } from "../paraglide/messages.js";
 import { PriceTag } from "./Labels.tsx";
 import { Shops } from "./Shops.tsx";
-import { priceSummary } from "./words.ts";
+import { priceSummary, seenText } from "./words.ts";
 
 type Props = {
   kind: PublicKind;
@@ -24,6 +24,7 @@ export function Options({ kind, options, action, onVisit }: Props) {
   const [only] = options;
   if (only && options.length === 1) {
     const price = priceSummary(kind, [only]);
+    const seen = whenSeen(only);
     const button = action && action(only, "primary");
     // An idea can be just its title. Without a button, there is nothing left to show then.
     if (!button && !price && only.offers.length === 0) return null;
@@ -31,6 +32,7 @@ export function Options({ kind, options, action, onVisit }: Props) {
       <div className="mt-auto flex flex-wrap items-end gap-x-3 gap-y-2 pt-3">
         <div className="min-w-0 flex-1 basis-[min-content]">
           {price && <PriceTag>{price}</PriceTag>}
+          {seen && <p className="mt-1.5 text-sm text-muted">{seen}</p>}
           <Shops
             kind={kind}
             offers={only.offers}
@@ -51,12 +53,14 @@ export function Options({ kind, options, action, onVisit }: Props) {
       <ul className="divide-y divide-line">
         {options.map((option) => {
           const price = priceSummary(kind, [option]);
+          const seen = whenSeen(option);
           return (
             <li key={option.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
               <div className="min-w-0 flex-1 basis-[min-content]">
                 <p className="flex flex-wrap items-baseline gap-x-2.5">
                   {option.label && <span className="font-bold wrap-anywhere">{option.label}</span>}
                   {price && <span className="font-medium">{price}</span>}
+                  {seen && <span className="text-sm text-muted">{seen}</span>}
                 </p>
                 <Shops
                   kind={kind}
@@ -75,12 +79,26 @@ export function Options({ kind, options, action, onVisit }: Props) {
   );
 }
 
-/** Says once for the whole list where its prices come from. */
+/** With several shops, each says for itself when it had its price. */
+function whenSeen({ offers }: OptionView): string | null {
+  const [only] = offers;
+  return only?.seenAt && offers.length === 1 ? seenText(only.seenAt) : null;
+}
+
+/** Says once for the whole list where its prices come from. Those from shops also have a date. */
 export function PriceSource({ wishes }: { wishes: { kind: Kind; options: OptionView[] }[] }) {
-  const priced = wishes.some(
-    ({ kind, options }) =>
-      kind !== "contribution" &&
-      options.some(({ price, offers }) => price || offers.some((offer) => offer.price)),
-  );
-  return priced ? <p className="text-sm text-muted">{m.price_source()}</p> : null;
+  const isSeen = wishes
+    .filter(({ kind }) => kind !== "contribution")
+    .flatMap(({ options }) => options)
+    .flatMap(({ price, offers }) => {
+      if (offers.length === 0) return price ? [false] : [];
+      return offers.flatMap((offer) => (offer.price || price ? [Boolean(offer.seenAt)] : []));
+    });
+  if (isSeen.length === 0) return null;
+  const text = isSeen.every(Boolean)
+    ? m.price_source_shops()
+    : isSeen.some(Boolean)
+      ? m.price_source_mixed()
+      : m.price_source();
+  return <p className="text-sm text-muted">{text}</p>;
 }

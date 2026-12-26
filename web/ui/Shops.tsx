@@ -6,7 +6,7 @@ import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { buttonStyle } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
-import { amountOf } from "./words.ts";
+import { amountOf, seenText } from "./words.ts";
 
 /** A line under a link says that it leads away from here. */
 const LEAVING =
@@ -46,17 +46,23 @@ export function Shops({ offers, price: usual = null, kind, className = "", onVis
         // With a single shop, its price is the price.
         const price = offers.length > 1 && (offer.price ?? usual);
         return (
-          <li key={offer.id} className="flex flex-wrap items-center">
-            <ShopLink
-              href={offer.url}
-              // Longer than what is visible, because a bare address says little out of context.
-              aria-label={`${nameOf(offer, kind)} ${m.new_tab()}`}
-              className={buttonStyle("quiet", `-ml-2 text-left wrap-break-word ${LEAVING}`)}
-              onClick={(event) => onVisit?.(offer, event)}
-            >
-              {shopHost(offer.url)}
-            </ShopLink>
-            {price && <span className="text-muted">{amountOf(price)}</span>}
+          <li key={offer.id}>
+            <div className="flex flex-wrap items-center">
+              <ShopLink
+                href={offer.url}
+                // Longer than what is visible, because a bare address says little out of context.
+                aria-label={`${nameOf(offer, kind)} ${m.new_tab()}`}
+                className={buttonStyle("quiet", `-ml-2 text-left wrap-break-word ${LEAVING}`)}
+                onClick={(event) => onVisit?.(offer, event)}
+              >
+                {shopHost(offer.url)}
+              </ShopLink>
+              {price && <span className="py-1.5 text-muted">{amountOf(price)}</span>}
+            </div>
+            {/* Close to its own shop, so that nobody takes it for the date of the next one. */}
+            {price && offer.seenAt && (
+              <p className="-mt-1.5 pb-1.5 text-sm text-muted">{seenText(offer.seenAt)}</p>
+            )}
           </li>
         );
       })}

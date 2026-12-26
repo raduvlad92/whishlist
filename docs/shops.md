@@ -7,7 +7,7 @@ When an organiser pastes a link, the app can look at the shop's page and fill in
 First decide whether we may. No shop below has given us permission, and none of the terms that we could read mention what we do. If in doubt, ask the shop.
 
 1. Look at the shop's `robots.txt` and terms once more. Both can have changed since the date below.
-2. See whether it answers our servers. The check below looks at one page and keeps nothing. So far, all pages were read from a computer at home, and shops may treat servers differently.
+2. See whether it answers our servers. The check below looks at one page and keeps nothing. On 26 December 2026, Hugendubel, IKEA and Tchibo answered with the right name and price. Zalando has not been asked from there. All other pages were read from a computer at home, and shops may treat servers differently.
 3. Name every shop that should be on. This replaces the list before, and works at once, without a deployment.
 
 ```sh

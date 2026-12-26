@@ -94,4 +94,6 @@ export const offer = v.object({
   url: v.string(),
   /** Null if the option's own price applies here too. */
   price: v.union(price, v.null()),
+  /** When the shop's page showed the price that applies here. Missing if somebody entered it. */
+  seenAt: v.optional(v.number()),
 });
