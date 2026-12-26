@@ -59,8 +59,9 @@ export function OwnPledge({ receipt, pledge, disabled = false, ...props }: Props
 
   const busy = disabled || pending !== null;
   const target = progress?.target ?? receipt.price;
-  const more = receipt.withdrawn ? 0 : progress?.missing.amountMinor;
-  const most = more === undefined ? null : { ...amount, amountMinor: amount.amountMinor + more };
+  // Without the list they can only lower it, or take it back.
+  const more = receipt.withdrawn || !progress ? 0 : progress.missing.amountMinor;
+  const most = { ...amount, amountMinor: amount.amountMinor + more };
   return (
     <div className="mt-3">
       {target && <PriceTag>{priceText(receipt.kind, target)}</PriceTag>}

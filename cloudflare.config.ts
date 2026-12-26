@@ -20,6 +20,8 @@ export default defineConfig({
         "/account/*",
         "/sign-in",
         "/support",
+        // Only for the Worker, which serves it at the addresses of links.
+        "/guest",
       ],
     },
     env: {

@@ -37,6 +37,7 @@
   "amount_missing": "Inserisci un importo.",
   "pledge_up_to": "Puoi promettere fino a {amount}.",
   "pledge_too_much": "È più di quanto manca ancora. Non è cambiato nulla.",
+  "pledges_full": "Qui ha già promesso il numero massimo di persone. Non è cambiato nulla.",
   "pledged_meanwhile": "Altri hanno appena promesso il resto. Per te non è stato registrato nulla.",
   "still_missing": "Mancano ancora {amount}",
   "fully_pledged": "Promesso per intero",

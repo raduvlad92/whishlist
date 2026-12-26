@@ -19,6 +19,8 @@ import {
 import { randomSecret, sha256 } from "../shared/crypto.ts";
 import type { Health } from "../shared/health.ts";
 import { isPictureSize, type Picture } from "../shared/pictures.ts";
+import { networkOf } from "./address.ts";
+import { readBytes } from "./body.ts";
 import { callConvex, type ConvexReply } from "./convex.ts";
 import type { Env } from "./env.ts";
 import { load, makeCopies, readFile, type Refusal, store, sweep } from "./pictures.ts";
@@ -55,6 +57,9 @@ app.use(async (c, next) => {
   c.header("X-Request-Id", c.get("requestId"));
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "no-referrer");
+  c.header("Strict-Transport-Security", "max-age=31536000");
+  // Other sites on the same domain would be sent our cookies, but can't use what comes back.
+  c.header("Cross-Origin-Resource-Policy", "same-origin");
 });
 
 type FailureStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 503;
@@ -127,7 +132,7 @@ const limitAddress: MiddlewareHandler<App> = async (c, next) => {
   const isPicture = c.req.method === "GET" && c.req.path.includes("/pictures/");
   const limiter = isPicture ? c.env.PICTURE_LIMIT : c.env.ADDRESS_LIMIT;
   const { success } = await limiter.limit({
-    key: c.req.header("CF-Connecting-IP") ?? "unknown",
+    key: networkOf(c.req.header("CF-Connecting-IP") ?? "unknown"),
   });
   if (!success) return tooMany(c);
   await next();
@@ -135,22 +140,34 @@ const limitAddress: MiddlewareHandler<App> = async (c, next) => {
 app.use("/api/*", limitAddress);
 app.use("/healthz", limitAddress);
 
-/** For whoever watches the app from outside, see .github/workflows/watch.yml. */
+/**
+ * For whoever watches the app from outside, see .github/workflows/watch.yml. Anyone can ask, and
+ * every call to Convex counts towards what we may use in a month. So a good answer is kept for a
+ * minute, and nobody can use that up here.
+ */
 app.get("/healthz", async (c) => {
-  c.header("Cache-Control", "no-store");
+  // Without whatever else is in the address, which could be different every time.
+  const name = new URL("/healthz", c.req.url).href;
+  const kept = await caches.open("health");
+  const known = await kept.match(name);
+  if (known) return c.json<Health>(await known.json(), 200, { "Cache-Control": "no-store" });
   const reply = await callConvex<Pick<Health, "attention">>(c.env, servicePaths.health, {});
+  c.header("Cache-Control", "no-store");
   if (reply.status !== 200) return c.json<Health>({ ok: false, attention: [] }, 503);
-  return c.json<Health>({ ok: true, attention: reply.body.attention });
+  const health: Health = { ok: true, attention: reply.body.attention };
+  const headers = { "Cache-Control": "max-age=60" };
+  await kept.put(name, Response.json(health, { headers }));
+  return c.json(health);
 });
 
 async function readBody<Schema extends z.ZodType>(
   c: Ctx,
   schema: Schema,
 ): Promise<z.infer<Schema> | null> {
-  const text = await c.req.text();
-  if (text.length > MAX_BODY_BYTES) return null;
+  const bytes = await readBytes(c.req.raw, MAX_BODY_BYTES);
+  if (!bytes) return null;
   try {
-    const result = schema.safeParse(JSON.parse(text));
+    const result = schema.safeParse(JSON.parse(new TextDecoder().decode(bytes)));
     return result.success ? result.data : null;
   } catch {
     return null;
@@ -367,7 +384,11 @@ async function sendPicture(c: Ctx, path: string, input: object, signIn?: string)
 app.notFound(async (c) => {
   // Someone who mistyped an address gets a page that says so, and everything else gets an error.
   const isPage = c.req.method === "GET" && c.req.header("Accept")?.includes("text/html");
-  if (!isPage || c.req.path.startsWith("/api/")) return fail(c, 404, "unavailable");
+  if (!isPage || c.req.path.startsWith("/api/")) {
+    // During an update, a file can be missing for a moment. Nobody may remember that.
+    c.header("Cache-Control", "no-store");
+    return fail(c, 404, "unavailable");
+  }
   const page = await serveOwner(c);
   return new Response(page.body, { status: 404, headers: page.headers });
 });

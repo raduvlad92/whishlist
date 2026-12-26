@@ -16,7 +16,7 @@ import { currency, pictureId, theme } from "../lib/validators.ts";
 import { insertWish, listedWishes, type NewWish, optionsOf, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
 import { giveUpBatches } from "./imports.ts";
-import { check, refuse, refuseMore } from "./input.ts";
+import { check, draftKeyInput, refuse, refuseMore } from "./input.ts";
 import { changePicture } from "./pictures.ts";
 import { profileFor, tidyProfiles } from "./profiles.ts";
 import { activeShares, turnOffAll } from "./shares.ts";
@@ -157,7 +157,7 @@ async function insertList(
     accountId: account._id,
     profileId: await profileFor(ctx, account, profileName),
     ...fields,
-    draftKey,
+    draftKey: check(draftKeyInput, draftKey),
     state: "draft",
     closedAt: null,
     revision: 1,

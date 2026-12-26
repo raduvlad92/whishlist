@@ -112,6 +112,27 @@ test("a list with more ideas than fit into one step is done completely, and only
   expect(await forgetting()).toBe(steps);
 });
 
+test("what guests let go of goes completely, however much that is", async () => {
+  const { t, links, exchange, reserveMars, change, closeList, sweep, rows } = await withSweeps();
+  const parent = (await exchange(links.class))!;
+  await change(parent, await reserveMars(parent), "release");
+  const kept = await reserveMars(parent);
+  await t.run(async (ctx) => {
+    const [released] = await ctx.db.query("commitments").collect();
+    const { _id, _creationTime, ...again } = released!;
+    for (let count = 0; count < 250; count++) {
+      const state = count % 2 ? "released" : "cancelled";
+      await ctx.db.insert("commitments", { ...again, state });
+    }
+  });
+  await closeList();
+  wait(30);
+  await sweep();
+  expect(await rows("commitments")).toMatchObject([{ _id: kept.id, state: "reserved" }]);
+  expect(await rows("receiptGrants")).toEqual([]);
+  expect(await rows("lists")).toMatchObject([{ guestsForgotten: true }]);
+});
+
 test("a guest's browser is forgotten once nothing in it is valid any more", async () => {
   const { links, exchange, reserveMars, mine, sweep, rows, wishId } = await withSweeps();
   const visitor = (await exchange(links.family))!;

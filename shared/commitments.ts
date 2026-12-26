@@ -4,8 +4,12 @@
  */
 export type CommitmentState = "reserved" | "bought" | "cancelled" | "released";
 
-/** Whether it still counts. Then nobody else can have it. */
-export const isHeld = (state: CommitmentState) => state === "reserved" || state === "bought";
+/** What still counts. Then nobody else can have it. */
+export const HELD = ["reserved", "bought"] as const satisfies CommitmentState[];
+export const isHeld = (state: CommitmentState) => HELD.some((held) => held === state);
+
+/** For one contribution. Everything that shows or checks it reads all of them at once. */
+export const MAX_PLEDGES = 200;
 
 /** A guest may leave a name for the organiser. A first name, a nickname or "Leo's aunt" is enough. */
 export const GUEST_NAME_LENGTH = 40;
@@ -23,7 +27,10 @@ const TRANSITIONS: Record<CommitmentAction, { from: CommitmentState[]; to: Commi
   release: { from: ["reserved", "cancelled"], to: "released" },
 };
 
-export function nextState(state: CommitmentState, action: CommitmentAction): CommitmentState | null {
+export function nextState(
+  state: CommitmentState,
+  action: CommitmentAction,
+): CommitmentState | null {
   const { from, to } = TRANSITIONS[action];
   return from.includes(state) ? to : null;
 }

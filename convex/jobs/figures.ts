@@ -272,12 +272,18 @@ export const wasChosenFrom = internalQuery({
       .query("wishes")
       .withIndex("by_list_and_order", (q) => q.eq("listId", listId));
     for await (const { _id: wishId } of wishes) {
-      const chosen = await ctx.db
-        .query("commitments")
-        .withIndex("by_wish", (q) => q.eq("wishId", wishId).lt("_creationTime", since + OBSERVED))
-        .filter((q) => q.neq(q.field("state"), "released"))
-        .first();
-      if (chosen) return true;
+      for (const state of ["reserved", "bought", "cancelled"] as const) {
+        const chosen = await ctx.db
+          .query("commitments")
+          .withIndex("by_wish_and_state", (q) =>
+            q
+              .eq("wishId", wishId)
+              .eq("state", state)
+              .lt("_creationTime", since + OBSERVED),
+          )
+          .first();
+        if (chosen) return true;
+      }
     }
     return false;
   },

@@ -32,6 +32,7 @@ import type * as jobs_pictures from "../jobs/pictures.js";
 import type * as jobs_retention from "../jobs/retention.js";
 import type * as lib_faults from "../lib/faults.js";
 import type * as lib_happened from "../lib/happened.js";
+import type * as lib_held from "../lib/held.js";
 import type * as lib_jobRuns from "../lib/jobRuns.js";
 import type * as lib_operators from "../lib/operators.js";
 import type * as lib_pauses from "../lib/pauses.js";
@@ -88,6 +89,7 @@ declare const fullApi: ApiFromModules<{
   "jobs/retention": typeof jobs_retention;
   "lib/faults": typeof lib_faults;
   "lib/happened": typeof lib_happened;
+  "lib/held": typeof lib_held;
   "lib/jobRuns": typeof lib_jobRuns;
   "lib/operators": typeof lib_operators;
   "lib/pauses": typeof lib_pauses;

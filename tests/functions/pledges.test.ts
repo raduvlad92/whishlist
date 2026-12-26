@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { api, internal } from "../../convex/_generated/api.js";
+import { MAX_PLEDGES } from "../../shared/commitments.ts";
 import type { GuestWish, Receipt } from "../../shared/contracts.ts";
 import { randomSecret } from "../../shared/crypto.ts";
 import { type Link, withTelescope } from "../fixtures/leo.ts";
@@ -142,6 +143,23 @@ test("a pledge can be taken back but never marked as paid", async () => {
   expect(await see(grandma)).toMatchObject({ status: "mine", ...missing(90) });
 });
 
+test("there is a highest number of people, and changing one's mind does not use it up", async () => {
+  const { t, attempt, adjust, pledge, change, fundId, grandma, uncle, ...rest } = await withFund();
+  const receipt = await pledge(grandma, 1);
+  await change(uncle, await pledge(uncle, 1), "release");
+  await t.run(async (ctx) => {
+    const { _id, _creationTime, ...others } = (await ctx.db
+      .query("commitments")
+      .withIndex("by_wish", (q) => q.eq("wishId", fundId as never))
+      .first())!;
+    for (let count = 2; count < MAX_PLEDGES; count++) await ctx.db.insert("commitments", others);
+  });
+  expect(await attempt(uncle, 1)).toMatchObject({ outcome: "reserved" });
+  const late = (await rest.exchange(rest.links.family))!;
+  expect(await attempt(late, 1)).toEqual(conflict("full"));
+  expect(await adjust(grandma, receipt, 2)).toMatchObject({ outcome: "changed" });
+});
+
 test("a retry returns the first pledge, and its key cannot be used for another amount", async () => {
   const { attempt, inspect, grandma } = await withFund();
   const requestKey = randomSecret();
@@ -210,6 +228,9 @@ test("without the link, a guest can still lower or take back a pledge", async ()
     state: "revoked",
   });
   expect(await mine(grandma)).toMatchObject([{ pledge: { amount: euro(50), progress: null } }]);
+  // €70 are missing. The answer is the same for less and for more, so nobody can find that out.
+  expect(await adjust(grandma, receipt, 51)).toEqual(conflict("too_much"));
+  expect(await adjust(grandma, receipt, 121)).toEqual(conflict("too_much"));
   expect(await adjust(grandma, receipt, 20)).toMatchObject({
     receipt: { pledge: { amount: euro(20), progress: null } },
   });

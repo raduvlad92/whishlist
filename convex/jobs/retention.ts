@@ -4,6 +4,7 @@ import { KEPT_AFTER_CLOSING } from "../../shared/lists.ts";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
+import { heldFor } from "../lib/held.ts";
 import { jobFinished, jobStarted } from "../lib/jobRuns.ts";
 
 /**
@@ -274,10 +275,12 @@ export const sweep = internalMutation({
 
 /** Few, because a contribution can have many pledges. */
 const IDEAS_PER_PAGE = 10;
+/** Of one idea, in one step. */
+const DROPPED = 100;
 
 /**
  * Deletes everything that says who chose what on a list. That something was chosen stays, so that
- * the organiser still knows what was given.
+ * the organiser still knows what was given. What guests let go of was not given, so it goes.
  */
 export const forgetGuests = internalMutation({
   args: { listId: v.id("lists"), cursor: v.optional(v.string()) },
@@ -286,19 +289,27 @@ export const forgetGuests = internalMutation({
       .query("wishes")
       .withIndex("by_list_and_order", (q) => q.eq("listId", listId))
       .paginate({ cursor, numItems: IDEAS_PER_PAGE });
+    let isPageDone = true;
     for (const { _id: wishId } of wishes.page) {
-      const commitments = await ctx.db
-        .query("commitments")
-        .withIndex("by_wish", (q) => q.eq("wishId", wishId))
-        .collect();
-      for (const { _id } of commitments) {
+      for (const state of ["released", "cancelled"] as const) {
+        const dropped = await ctx.db
+          .query("commitments")
+          .withIndex("by_wish_and_state", (q) => q.eq("wishId", wishId).eq("state", state))
+          .take(DROPPED);
+        for (const { _id } of dropped) {
+          await dropAccess(ctx, _id);
+          await ctx.db.delete("commitments", _id);
+        }
+        if (dropped.length === DROPPED) isPageDone = false;
+      }
+      for (const { _id } of await heldFor(ctx, wishId)) {
         await dropAccess(ctx, _id);
         // A link is often for one person only, so it can be as good as a name.
         await ctx.db.patch("commitments", _id, { guestName: undefined, shareId: undefined });
       }
     }
-    if (!wishes.isDone) {
-      const next = { listId, cursor: wishes.continueCursor };
+    if (!isPageDone || !wishes.isDone) {
+      const next = { listId, cursor: isPageDone ? wishes.continueCursor : (cursor ?? undefined) };
       await ctx.scheduler.runAfter(0, internal.jobs.retention.forgetGuests, next);
     } else if (await ctx.db.get("lists", listId)) {
       await ctx.db.patch("lists", listId, { guestsForgotten: true });

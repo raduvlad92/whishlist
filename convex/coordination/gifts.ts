@@ -1,11 +1,12 @@
 import { v } from "convex/values";
-import { type CommitmentState, isHeld } from "../../shared/commitments.ts";
+import type { CommitmentState } from "../../shared/commitments.ts";
 import type { Progress } from "../../shared/contracts.ts";
 import type { Kind } from "../../shared/kinds.ts";
 import type { Price } from "../../shared/money.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query, type QueryCtx } from "../_generated/server";
 import { happened } from "../lib/happened.ts";
+import { heldFor } from "../lib/held.ts";
 import { changeTotal, getGoal, progressOf } from "../lib/pledges.ts";
 import { freeSlot, getSlot } from "../lib/slots.ts";
 import { listedWishes } from "../lib/wishes.ts";
@@ -57,16 +58,10 @@ function describe({ _id, ...commitment }: Doc<"commitments">, now: number): Take
 }
 
 async function takenOf(ctx: QueryCtx, wish: Doc<"wishes">): Promise<Doc<"commitments">[]> {
-  if (wish.kind !== "contribution") {
-    const { commitmentId } = await getSlot(ctx, wish._id);
-    const commitment = commitmentId && (await ctx.db.get("commitments", commitmentId));
-    return commitment ? [commitment] : [];
-  }
-  const commitments = await ctx.db
-    .query("commitments")
-    .withIndex("by_wish", (q) => q.eq("wishId", wish._id))
-    .collect();
-  return commitments.filter(({ state }) => isHeld(state));
+  if (wish.kind === "contribution") return heldFor(ctx, wish._id);
+  const { commitmentId } = await getSlot(ctx, wish._id);
+  const commitment = commitmentId && (await ctx.db.get("commitments", commitmentId));
+  return commitment ? [commitment] : [];
 }
 
 async function overview(ctx: QueryCtx, wish: Doc<"wishes">, now: number): Promise<Overview> {
