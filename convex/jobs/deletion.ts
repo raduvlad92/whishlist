@@ -158,7 +158,7 @@ async function eraseSome(ctx: MutationCtx, accountId: Id<"accounts">): Promise<b
   const pictures = await ctx.db
     .query("pictures")
     .withIndex("by_account", (q) => q.eq("accountId", accountId))
-    .filter((q) => q.eq(q.field("state"), "ready"))
+    .filter((q) => q.or(q.eq(q.field("state"), "ready"), q.eq(q.field("state"), "used")))
     .take(STEP);
   for (const { _id } of pictures) await discard(ctx, _id);
   return ideas.length + profiles.length + sessions.length + pictures.length > 0;

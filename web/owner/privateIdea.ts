@@ -2,6 +2,7 @@ import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api.js";
 import { amountText, type Currency, parseAmount, type Price } from "../../shared/money.ts";
 import { titleFromLink } from "../../shared/paste.ts";
+import type { Picture } from "../../shared/pictures.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { readTags } from "../../shared/tags.ts";
 import { type PrivateIdeaInput, privateIdeaInput } from "../../shared/wishes.ts";
@@ -26,14 +27,21 @@ export function named({ title, url, note }: Content): { name: string; text: stri
 }
 
 /** Everything about a private idea that may ever be copied. The rest has no place in here. */
-export type Copied = { title: string; details: string; url: string; price: Price | null };
+export type Copied = {
+  title: string;
+  details: string;
+  url: string;
+  price: Price | null;
+  picture: Picture | null;
+};
 
 /** Unlike `named`, this never makes a name out of the note, because the note stays private. */
-export const copyable = ({ title, details, url, price }: PrivateIdea): Copied => ({
+export const copyable = ({ title, details, url, price, picture }: PrivateIdea): Copied => ({
   title: title || titleFromLink(url),
   details,
   url,
   price,
+  picture,
 });
 
 export type PrivateFields = {

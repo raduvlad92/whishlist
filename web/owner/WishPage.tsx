@@ -28,8 +28,8 @@ import { TagsField } from "./TagsField.tsx";
 import { TermField } from "./TermField.tsx";
 import { useForm } from "./useForm.ts";
 import { useIsWide } from "./useIsWide.ts";
+import { usePicture } from "./usePicture.ts";
 import { useStep } from "./useStep.ts";
-import { useUpload } from "./useUpload.ts";
 import { forgetView } from "./views.ts";
 import {
   type Draft,
@@ -84,14 +84,12 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
       ? fieldsFrom(copied, list.currency)
       : { ...fieldsOf(wish, list.currency), ...(title && { title }) },
     revision: wish?.revision ?? 0,
+    ...(copied && { picture: copied.picture }),
   }));
   const { fields, revision } = kept.value;
   const setFields = (changed: WishFields) => kept.change({ ...kept.value, fields: changed });
   const change = (changed: Partial<WishFields>) => setFields({ ...fields, ...changed });
-  const { picture = wish?.picture ?? null } = kept.value;
-  const setPicture = (chosen: Draft["picture"]) =>
-    kept.amend((draft) => ({ ...draft, picture: chosen }));
-  const upload = useUpload(setPicture);
+  const picture = usePicture(kept, wish?.picture ?? null);
 
   const locked = wish?.kindLocked ?? false;
   const { wish: read, errors } = readFields(fields);
@@ -118,32 +116,21 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
         question.open();
         return false;
       }
-      const pictureId = await chosenPicture();
       const links = answersFrom(changed.current, choices);
       const edit = { wishId: wish.id, revision: base, wish: input, links };
-      await update({ ...edit, pictureId }).catch(withoutLostPicture);
+      await picture.saveWith((pictureId) => update({ ...edit, pictureId }));
       saved = wish.id;
     } else {
-      const pictureId = await chosenPicture();
       startWith(list);
-      saved = await add({ listId: list.id, wish: input, pictureId }).catch(withoutLostPicture);
+      const added = { listId: list.id, wish: input };
+      saved = await picture.saveWith((pictureId) => add({ ...added, pictureId }));
       forgetView(list.id);
     }
     kept.forget();
     void navigate(`/lists/${list.id}`, { state: { saved }, replace: question.isOpen });
   });
-  /** Undefined if it stays as it is. One that is still on its way is waited for. */
-  async function chosenPicture() {
-    const chosen = (await upload.pending()) ?? kept.value.picture;
-    return chosen === null ? null : chosen?.id;
-  }
-  /** Saving again then works without it. */
-  function withoutLostPicture(error: unknown): never {
-    if (refusalOf(error) === "picture_gone") setPicture(undefined);
-    throw error;
-  }
   const reload = () => {
-    upload.stop();
+    picture.stop();
     kept.restart();
     dismissConflict();
   };
@@ -231,14 +218,10 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
             )}
           </Field>
           <PictureField
-            picture={picture}
+            choice={picture}
+            hint={m.picture_hint()}
             title={fields.title.trim() || "…"}
             isSmall={isWide}
-            upload={upload}
-            onRemove={() => {
-              upload.stop();
-              setPicture(null);
-            }}
           />
           <Choice
             type="checkbox"
@@ -282,7 +265,7 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
               </h2>
               {shownIn && <p className="text-muted">{m.preview_idea_hint()}</p>}
               <div className="mt-2">
-                <IdeaPreview idea={{ ...previewOf(fields), picture }} role="guest" />
+                <IdeaPreview idea={{ ...previewOf(fields), picture: picture.shown }} role="guest" />
               </div>
             </section>
           )}

@@ -1,6 +1,5 @@
 import { type Kind, publicKind, type TermName, TERMS } from "../../shared/kinds.ts";
 import { amountText, type Currency, parseAmount, type Price } from "../../shared/money.ts";
-import type { Picture } from "../../shared/pictures.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
 import { readTags } from "../../shared/tags.ts";
 import { LIMITS, type WishInput, wishInput } from "../../shared/wishes.ts";
@@ -8,6 +7,7 @@ import { m } from "../paraglide/messages.js";
 import { regionalLocale } from "../ui/language.ts";
 import type { OwnWish } from "./ListPage.tsx";
 import type { Copied } from "./privateIdea.ts";
+import type { PictureDraft } from "./usePicture.ts";
 
 type Row = {
   /** Identifies the row on screen, also before it has been saved. */
@@ -81,12 +81,10 @@ export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFiel
 }
 
 /** What the page of an idea keeps until it is saved. */
-export type Draft = {
+export type Draft = PictureDraft & {
   fields: WishFields;
   /** What it was based on. */
   revision: number;
-  /** Missing until it is changed here. Then it is null if there should be none. */
-  picture?: Picture | null | undefined;
 };
 export const draftOf = (wish: OwnWish) => `idea ${wish.id}`;
 

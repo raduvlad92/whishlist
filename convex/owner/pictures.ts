@@ -2,7 +2,12 @@ import { v } from "convex/values";
 import type { PictureCode } from "../../shared/contracts.ts";
 import { type Picture, PICTURES_PER_DAY } from "../../shared/pictures.ts";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, internalQuery, type MutationCtx } from "../_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  type QueryCtx,
+} from "../_generated/server";
 import { discard } from "../lib/pictures.ts";
 import { isPaused } from "../lib/pauses.ts";
 import { newOpaqueValue } from "../lib/shares.ts";
@@ -37,7 +42,6 @@ export const begin = internalMutation({
       accountId: account._id,
       key,
       state: "uploading",
-      wishId: null,
       size: null,
       changedAt: Date.now(),
     });
@@ -69,30 +73,63 @@ export const find = internalQuery({
     const id = ctx.db.normalizeId("pictures", pictureId);
     const picture = id && (await ctx.db.get("pictures", id));
     const account = await signedInAccount(ctx);
-    if (!account || picture?.accountId !== account._id || picture.state !== "ready") return null;
+    if (!account || picture?.accountId !== account._id || !isThere(picture)) return null;
     return { key: picture.key };
   },
 });
 
+const isThere = ({ state }: Doc<"pictures">) => state === "ready" || state === "used";
+
+/** What an idea says about its picture. Everything that a page needs to show it. */
+type Shown = NonNullable<Doc<"wishes">["picture"]>;
+
 /**
- * Gives an idea this picture, or none if it is null. A picture belongs to one idea at most, so the
- * one that it replaces has no use any more.
+ * Gives something this picture, or none if it is null. `save` has to write it down. The one that it
+ * replaces goes, unless a copy of the idea still shows it.
  */
-export async function setPicture(
+export async function changePicture(
   ctx: MutationCtx,
-  { _id: wishId, picture: old }: Pick<Doc<"wishes">, "_id" | "picture">,
   accountId: Id<"accounts">,
+  old: Shown | null | undefined,
   pictureId: string | null,
+  save: (picture: Shown | null) => Promise<void>,
 ): Promise<void> {
   if (pictureId === (old?.id ?? null)) return;
-  if (old) await discard(ctx, old.id);
-  if (pictureId === null) return ctx.db.patch("wishes", wishId, { picture: null });
+  await save(pictureId === null ? null : await take(ctx, accountId, pictureId));
+  if (old) await release(ctx, old.id);
+}
+
+async function take(
+  ctx: MutationCtx,
+  accountId: Id<"accounts">,
+  pictureId: string,
+): Promise<Shown> {
   const id = ctx.db.normalizeId("pictures", pictureId);
   const picture = id && (await ctx.db.get("pictures", id));
   // Whoever takes too long to save finds it gone, see convex/jobs/pictures.ts.
-  const isFree = picture?.state === "ready" && picture.wishId === null;
-  if (!isFree || picture.accountId !== accountId) throw refuse("picture_gone");
-  await ctx.db.patch("pictures", picture._id, { wishId, changedAt: Date.now() });
+  if (picture?.accountId !== accountId || !isThere(picture)) throw refuse("picture_gone");
+  await markUsed(ctx, picture._id);
   const { width, height } = picture.size!;
-  await ctx.db.patch("wishes", wishId, { picture: { id: picture._id, width, height } });
+  return { id: picture._id, width, height };
+}
+
+export const markUsed = (ctx: MutationCtx, pictureId: Id<"pictures">) =>
+  ctx.db.patch("pictures", pictureId, { state: "used", wishId: undefined });
+
+/** Call this after something stopped showing it. */
+export async function release(ctx: MutationCtx, pictureId: Id<"pictures">): Promise<void> {
+  if (!(await isShown(ctx, pictureId))) await discard(ctx, pictureId);
+}
+
+/** Whether anything of the organiser's shows it. */
+export async function isShown(ctx: QueryCtx, pictureId: Id<"pictures">): Promise<boolean> {
+  const wish = await ctx.db
+    .query("wishes")
+    .withIndex("by_picture_and_list", (q) => q.eq("picture.id", pictureId))
+    .first();
+  const idea = await ctx.db
+    .query("privateIdeas")
+    .withIndex("by_picture", (q) => q.eq("picture.id", pictureId))
+    .first();
+  return wish !== null || idea !== null;
 }

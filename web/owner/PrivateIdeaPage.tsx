@@ -8,6 +8,7 @@ import { likelyCurrency } from "./currency.ts";
 import { CurrencyField, FormFooter } from "./FormParts.tsx";
 import { useKept } from "./kept.ts";
 import { PersonField } from "./PersonField.tsx";
+import { PictureField } from "./PictureField.tsx";
 import {
   type PrivateFields,
   privateFieldsOf,
@@ -18,6 +19,7 @@ import { MissingPrivateIdea, PRIVATE_IDEAS } from "./PrivateIdeas.tsx";
 import { Loading, Screen, Unsaved } from "./Screen.tsx";
 import { TagsField } from "./TagsField.tsx";
 import { useForm } from "./useForm.ts";
+import { type PictureDraft, usePicture } from "./usePicture.ts";
 import { forgetView } from "./views.ts";
 
 /** Saves something for a person, or edits the idea that the address names. */
@@ -30,6 +32,7 @@ export function PrivateIdeaPage() {
   return <Editor idea={idea} {...saved} />;
 }
 
+type Draft = PictureDraft & { fields: PrivateFields; revision: number };
 type Props = { idea: PrivateIdea | null; ideas: PrivateIdea[]; people: string[] };
 
 function Editor({ idea, ideas, people }: Props) {
@@ -37,13 +40,14 @@ function Editor({ idea, ideas, people }: Props) {
   const add = useMutation(api.owner.privateIdeas.add);
   const update = useMutation(api.owner.privateIdeas.update);
   const currency = ideas.find(({ price }) => price)?.price?.currency ?? likelyCurrency();
-  const kept = useKept(`private ${idea?.id ?? "new"}`, () => ({
+  const kept = useKept<Draft>(`private ${idea?.id ?? "new"}`, () => ({
     fields: privateFieldsOf(idea, currency),
     revision: idea?.revision ?? 0,
   }));
   const { fields, revision } = kept.value;
   const change = (changed: Partial<PrivateFields>) =>
-    kept.change({ fields: { ...fields, ...changed }, revision });
+    kept.change({ ...kept.value, fields: { ...fields, ...changed } });
+  const picture = usePicture(kept, idea?.picture ?? null);
 
   const { idea: input, errors } = readPrivateFields(fields);
   const { form, submit, showErrors, dismissConflict, ...status } = useForm(
@@ -53,9 +57,10 @@ function Editor({ idea, ideas, people }: Props) {
       if (idea) {
         // Saving again after being told about a conflict means "use mine".
         const base = status.conflict ? idea.revision : revision;
-        await update({ ideaId: idea.id, revision: base, idea: input });
+        const edit = { ideaId: idea.id, revision: base, idea: input };
+        await picture.saveWith((pictureId) => update({ ...edit, pictureId }));
       } else {
-        await add({ idea: input });
+        await picture.saveWith((pictureId) => add({ idea: input, pictureId }));
         forgetView(PRIVATE_IDEAS);
       }
       kept.forget();
@@ -63,6 +68,7 @@ function Editor({ idea, ideas, people }: Props) {
     },
   );
   const reload = () => {
+    picture.stop();
     kept.restart();
     dismissConflict();
   };
@@ -115,6 +121,11 @@ function Editor({ idea, ideas, people }: Props) {
             />
           )}
         </Field>
+        <PictureField
+          choice={picture}
+          hint={m.private_picture_hint()}
+          title={fields.title.trim() || "…"}
+        />
         <Field label={m.details()} hint={m.details_hint()}>
           {(control) => (
             <input

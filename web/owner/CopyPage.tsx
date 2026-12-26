@@ -11,6 +11,7 @@ import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Choice } from "../ui/Choice.tsx";
 import { Field } from "../ui/Field.tsx";
 import type { OwnListSummary } from "./Lists.tsx";
+import { OwnPicture } from "./OwnPicture.tsx";
 import { type Copied, copyable, type PrivateIdea } from "./privateIdea.ts";
 import { MissingPrivateIdea } from "./PrivateIdeas.tsx";
 import { Loading, Screen } from "./Screen.tsx";
@@ -46,7 +47,7 @@ function CopyForm({ idea, lists }: Props) {
   const navigate = useNavigate();
   const [listId, setListId] = useState<string>(lists.length === 1 ? lists[0]!.id : "");
   // What they would spend is their own business, so the price has to be asked for.
-  const [taken, setTaken] = useState<(keyof Copied)[]>(["title", "details", "url"]);
+  const [taken, setTaken] = useState<(keyof Copied)[]>(["title", "details", "url", "picture"]);
   const all = copyable(idea);
   const parts = [
     { key: "title", name: m.copy_name(), value: all.title },
@@ -57,6 +58,15 @@ function CopyForm({ idea, lists }: Props) {
       name: m.copy_price(),
       value: all.price && formatPrice(all.price, regionalLocale()),
     },
+    {
+      key: "picture",
+      name: m.copy_picture(),
+      value: all.picture && (
+        <span className="mt-1 block">
+          <OwnPicture picture={all.picture} size="small" alt="" />
+        </span>
+      ),
+    },
   ] as const;
   const offered = parts.filter(({ value }) => value);
 
@@ -66,6 +76,7 @@ function CopyForm({ idea, lists }: Props) {
       details: taken.includes("details") ? all.details : "",
       url: taken.includes("url") ? all.url : "",
       price: taken.includes("price") ? all.price : null,
+      picture: taken.includes("picture") ? all.picture : null,
     };
     void navigate(`/lists/${listId}/wishes/new`, { state: { copied } });
   });
@@ -103,7 +114,7 @@ function CopyForm({ idea, lists }: Props) {
                   key={key}
                   type="checkbox"
                   title={name}
-                  hint={value ?? undefined}
+                  hint={value}
                   checked={taken.includes(key)}
                   onChange={() =>
                     setTaken(

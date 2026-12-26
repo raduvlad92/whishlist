@@ -3,7 +3,7 @@ import { internalQuery } from "../_generated/server";
 import { findSession, openShare } from "./access.ts";
 import { findShown } from "./shown.ts";
 
-/** Where the files of a picture are, if this link shows the idea that it belongs to right now. */
+/** Where the files of a picture are, if this link shows an idea with it right now. */
 export const find = internalQuery({
   args: {
     publicId: v.string(),
@@ -17,8 +17,15 @@ export const find = internalQuery({
     const open = session && (await openShare(ctx, session, publicId, now));
     const pictureId = ctx.db.normalizeId("pictures", args.pictureId);
     if (!open || !pictureId) return null;
+    const wishes = await ctx.db
+      .query("wishes")
+      .withIndex("by_picture_and_list", (q) =>
+        q.eq("picture.id", pictureId).eq("listId", open.share.listId),
+      )
+      .collect();
+    const shown = await Promise.all(wishes.map(({ _id }) => findShown(ctx, open.share, _id)));
+    if (!shown.some(Boolean)) return null;
     const picture = await ctx.db.get("pictures", pictureId);
-    const shown = picture?.wishId && (await findShown(ctx, open.share, picture.wishId));
-    return shown ? { key: picture.key } : null;
+    return picture && { key: picture.key };
   },
 });

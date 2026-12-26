@@ -129,7 +129,7 @@ test("the clean-up deletes the files that nothing shows any more", async ({ requ
     expect(response.status()).toBe(200);
   };
   await sweep();
-  expect(await keyOf()).toMatchObject({ state: "ready" });
+  expect(await keyOf()).toMatchObject({ state: "used" });
   await save(owner, listId, null);
   await sweep();
   expect(await keyOf()).toBeNull();

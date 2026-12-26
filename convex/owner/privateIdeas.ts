@@ -2,9 +2,10 @@ import { v } from "convex/values";
 import { LIMITS, privateIdeaInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query, type QueryCtx } from "../_generated/server";
-import { price } from "../lib/validators.ts";
+import { pictureId, price } from "../lib/validators.ts";
 import { requireAccount } from "./account.ts";
 import { check, refuse, refuseMore } from "./input.ts";
+import { changePicture, release } from "./pictures.ts";
 import { profileFor, profilesOf, tidyProfiles } from "./profiles.ts";
 
 /**
@@ -51,6 +52,7 @@ export const mine = query({
         details: idea.details,
         price: idea.price,
         url: idea.url,
+        picture: idea.picture ?? null,
         note: idea.note,
         date: idea.date,
         tags: idea.tags,
@@ -75,8 +77,8 @@ const ideaFields = v.object({
 });
 
 export const add = mutation({
-  args: { idea: ideaFields },
-  handler: async (ctx, args): Promise<Id<"privateIdeas">> => {
+  args: { idea: ideaFields, pictureId },
+  handler: async (ctx, { pictureId = null, ...args }): Promise<Id<"privateIdeas">> => {
     const account = await requireAccount(ctx);
     const { profileName, ...idea } = check(privateIdeaInput, args.idea);
     if ((await ideasOf(ctx, account)).length >= LIMITS.privateIdeas) {
@@ -90,19 +92,28 @@ export const add = mutation({
       settledAt: null,
       revision: 1,
     });
+    await changePicture(ctx, account._id, null, pictureId, (picture) =>
+      ctx.db.patch("privateIdeas", ideaId, { picture }),
+    );
     await tidyProfiles(ctx, account);
     return ideaId;
   },
 });
 
 export const update = mutation({
-  args: { ideaId: v.string(), revision: v.number(), idea: ideaFields },
-  handler: async (ctx, { ideaId, revision, idea: input }): Promise<null> => {
+  args: { ideaId: v.string(), revision: v.number(), idea: ideaFields, pictureId },
+  handler: async (ctx, { ideaId, revision, idea: input, pictureId }): Promise<null> => {
     const account = await requireAccount(ctx);
-    const { _id, profileId: before } = await requireIdea(ctx, account, ideaId, revision);
+    const saved = await requireIdea(ctx, account, ideaId, revision);
+    const { _id, profileId: before } = saved;
     const { profileName, ...idea } = check(privateIdeaInput, input);
     const profileId = await profileFor(ctx, account, profileName);
     await ctx.db.patch("privateIdeas", _id, { ...idea, profileId, revision: revision + 1 });
+    if (pictureId !== undefined) {
+      await changePicture(ctx, account._id, saved.picture, pictureId, (picture) =>
+        ctx.db.patch("privateIdeas", _id, { picture }),
+      );
+    }
     await tidyProfiles(ctx, account, before);
     return null;
   },
@@ -131,6 +142,7 @@ export const remove = mutation({
     const account = await requireAccount(ctx);
     const idea = await requireIdea(ctx, account, ideaId, revision);
     await ctx.db.delete("privateIdeas", idea._id);
+    if (idea.picture) await release(ctx, idea.picture.id);
     await tidyProfiles(ctx, account, idea.profileId);
     return null;
   },

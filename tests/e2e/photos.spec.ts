@@ -1,5 +1,7 @@
+import { readFile } from "node:fs/promises";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { pngFile, turnedJpeg } from "../fixtures/files.ts";
+import { unzip } from "../fixtures/unzip.ts";
 import {
   addressOf,
   backToLeosList,
@@ -45,6 +47,14 @@ const answerUploads = (page: Page, status: number, body: object, when = Promise.
   });
 const refuseUploads = (page: Page, status: number, code: string, when?: Promise<void>) =>
   answerUploads(page, status, { error: { code } }, when);
+
+/** Adds a picture to an idea on the list that is open. */
+async function addPicture(page: Page, title: string) {
+  await openIdea(page, title);
+  await chooser(page).setInputFiles(png());
+  await button(page, "Save").click();
+  await expectLoaded(ideaRow(page, title).locator("img"));
+}
 
 const visit = async (browser: Browser, address: string) => {
   const page = await openAddress(browser, address);
@@ -183,4 +193,98 @@ test("a picture that was not saved waits with the other changes", async ({ page 
   await expectAccessible(page);
   await button(page, "Save").click();
   await expect(ideaRow(page, PUZZLE)).toContainText("Saved");
+});
+
+test("a picture of a private idea is on a list only if it is copied there", async ({ page }) => {
+  const { listId } = await openLeosList(page);
+  await page.goto("/private/new");
+  await page.getByLabel("Who is it for?").selectOption("Leo");
+  await page.getByLabel("What is it?").fill("Silver ring");
+  await expect(page.getByText("Only for you, unless you copy it to a list.")).toBeVisible();
+  await chooser(page).setInputFiles(png());
+  await added(page);
+  await expectLoaded(pictureOf(page, "Silver ring"));
+  await expectAccessible(page);
+  await button(page, "Save").click();
+  const ring = page.getByRole("article", { name: "Silver ring" });
+  await expectLoaded(ring.locator("img"));
+  await expectAccessible(page);
+
+  const startCopy = async () => {
+    await page.goto("/private");
+    await page.getByRole("link", { name: "Copy to a list: Silver ring" }).click();
+    await expect(heading(page, "Copy to a list")).toBeFocused();
+    return page.getByRole("checkbox", { name: "Picture" });
+  };
+  const choice = await startCopy();
+  await expect(choice).toBeChecked();
+  await expectLoaded(page.locator("form img"));
+  await expectAccessible(page);
+  await choice.uncheck();
+  await button(page, "Check the copy").click();
+  await expect(page.getByLabel("What is it?")).toHaveValue("Silver ring");
+  await expect(pictureOf(page, "Silver ring")).toHaveCount(0);
+  await page.getByRole("link", { name: "Cancel" }).click();
+
+  await startCopy();
+  await button(page, "Check the copy").click();
+  await expectLoaded(pictureOf(page.locator("form"), "Silver ring"));
+  await button(page, "Save").click();
+  await expectLoaded(ideaRow(page, "Silver ring").locator("img"));
+
+  // From here on, each of the two has a picture of its own.
+  await page.goto("/private");
+  await ring.getByRole("link", { name: "Silver ring", exact: true }).click();
+  await button(page, "Remove it").click();
+  await button(page, "Save").click();
+  await expect(ring).toBeVisible();
+  await expect(ring.locator("img")).toHaveCount(0);
+  await page.goto(`/lists/${listId}`);
+  await expectLoaded(ideaRow(page, "Silver ring").locator("img"));
+});
+
+test("a copied list and the downloaded data come with the pictures", async ({ page }) => {
+  await openLeosList(page, ["A kite", "A globe"]);
+  await addPicture(page, PUZZLE);
+  await addPicture(page, "A kite");
+  await page.goto(`${page.url()}/copy`);
+  await page.getByLabel("Name of the list").fill("Leo turns five");
+  await button(page, "Create the copy").click();
+  await expect(heading(page, "Leo turns five")).toBeFocused();
+  await expectLoaded(ideaRow(page, PUZZLE).locator("img"));
+  await expectLoaded(ideaRow(page, "A kite").locator("img"));
+
+  await page.getByRole("link", { name: "Your account" }).click();
+  const save = async () => {
+    const started = page.waitForEvent("download");
+    await button(page, "Download my data").press("Enter");
+    const file = await started;
+    await expect(page.getByText(`The file ${file.suggestedFilename()} is among`)).toBeVisible();
+    return { name: file.suggestedFilename(), content: await readFile(await file.path()) };
+  };
+  const zip = await save();
+  expect(zip.name).toMatch(/^wishlist-20\d\d-\d\d-\d\d\.zip$/);
+  const { "wishlist.json": text, ...pictures } = unzip(zip.content);
+  const names = ["pictures/1 One space puzzle.webp", "pictures/2 A kite.webp"];
+  expect(Object.keys(pictures)).toEqual(names);
+  for (const picture of Object.values(pictures)) {
+    expect(picture.toString("latin1", 0, 12)).toMatch(/^RIFF.{4}WEBP$/s);
+  }
+  type Saved = { lists: { ideas: { picture: string | null }[] }[] };
+  const namedIn = (json: Buffer) =>
+    (JSON.parse(json.toString("utf8")) as Saved).lists.map(({ ideas }) =>
+      ideas.map(({ picture }) => picture),
+    );
+  expect(namedIn(text!)).toEqual([
+    [...names, null],
+    [...names, null],
+  ]);
+
+  // Nobody has to do without the rest because of a picture.
+  await page.route("/api/pictures/*/large", (route) => route.abort());
+  const json = await save();
+  expect(json.name).toMatch(/\.json$/);
+  await expect(page.getByRole("alert")).toContainText("2 of your pictures are missing");
+  await expectAccessible(page);
+  expect(namedIn(json.content)[0]).toEqual(["missing", "missing", null]);
 });

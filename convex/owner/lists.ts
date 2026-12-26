@@ -13,7 +13,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { announceEdit } from "../lib/shares.ts";
 import { currency, theme } from "../lib/validators.ts";
-import { insertWish, listedWishes, optionsOf, wasShared } from "../lib/wishes.ts";
+import { insertWish, listedWishes, type NewWish, optionsOf, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
 import { giveUpBatches } from "./imports.ts";
 import { check, refuse, refuseMore } from "./input.ts";
@@ -145,7 +145,7 @@ async function insertList(
   account: Doc<"accounts">,
   draftKey: string,
   { profileName, ...fields }: ListInput,
-  wishes: WishInput[],
+  wishes: NewWish[],
 ): Promise<Id<"lists">> {
   const lists = await listsIn(ctx, account, ["draft", "active", "closed", "archived"]);
   if (lists.length >= LIMITS.allLists) throw refuseMore("allLists");
@@ -217,15 +217,17 @@ export const copy = mutation({
 });
 
 /** What the organiser wrote about an idea, without anything that identifies it. */
-async function contentOf(ctx: QueryCtx, wish: Doc<"wishes">): Promise<WishInput> {
-  const { kind, title, note, mostWanted, terms, tags } = wish;
+async function contentOf(ctx: QueryCtx, wish: Doc<"wishes">): Promise<NewWish> {
+  const { kind, title, note, mostWanted, terms, tags, picture = null } = wish;
   const options = (await optionsOf(ctx, wish._id)).map(({ label, price, offers }) => ({
     id: null,
     label,
     price,
     offers: offers.map((offer) => ({ id: null, url: offer.url, price: offer.price })),
   }));
-  return check(wishInput, { kind, title, note, mostWanted, terms, tags, options });
+  const content = check(wishInput, { kind, title, note, mostWanted, terms, tags, options });
+  // Both show the same files, and whichever is there last keeps them.
+  return { ...content, picture };
 }
 
 /**

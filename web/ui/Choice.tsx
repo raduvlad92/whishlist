@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
+
 type Props = {
   type: "radio" | "checkbox";
   name?: string;
   title: string;
-  hint?: string | undefined;
+  hint?: ReactNode;
   checked: boolean;
   isFlat?: boolean;
   invalid?: boolean;

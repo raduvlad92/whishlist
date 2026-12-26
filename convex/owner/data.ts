@@ -13,7 +13,8 @@ import { profilesOf } from "./profiles.ts";
 /**
  * Everything an organiser entered, for a file that they can keep. People may read that file, so its
  * fields have plain names, and it has titles instead of our IDs. Nothing in it says what guests
- * did, and it has no address of a link either, because whoever finds one could open the list.
+ * did, and it has no address of a link either, because whoever finds one could open the list. The
+ * page puts the names of files where we say which picture it is, see web/owner/collect.ts.
  */
 
 const day = (moment: number) => new Date(moment).toISOString();
@@ -44,6 +45,7 @@ export const overview = query({
         details: idea.details,
         price: amount(idea.price),
         shop: idea.url,
+        picture: idea.picture?.id ?? null,
         note: idea.note,
         date: idea.date,
         tags: idea.tags,
@@ -94,6 +96,7 @@ async function describeIdea(ctx: QueryCtx, wish: Doc<"wishes">) {
     type: wish.kind,
     note: wish.note,
     mostWanted: wish.mostWanted,
+    picture: wish.picture?.id ?? null,
     details: Object.fromEntries(wish.terms.map(({ name, text }) => [name, text])),
     tags: wish.tags,
     options: options.map(({ label, price, offers }) => ({
