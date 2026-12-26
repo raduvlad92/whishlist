@@ -28,6 +28,7 @@ import type * as lib_slots from "../lib/slots.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as lib_wishes from "../lib/wishes.js";
 import type * as owner_account from "../owner/account.js";
+import type * as owner_data from "../owner/data.js";
 import type * as owner_imports from "../owner/imports.js";
 import type * as owner_input from "../owner/input.js";
 import type * as owner_lists from "../owner/lists.js";
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   "lib/validators": typeof lib_validators;
   "lib/wishes": typeof lib_wishes;
   "owner/account": typeof owner_account;
+  "owner/data": typeof owner_data;
   "owner/imports": typeof owner_imports;
   "owner/input": typeof owner_input;
   "owner/lists": typeof owner_lists;

@@ -174,6 +174,8 @@ These are added:
 
 Private links also have a timer of their own, which deletes them after 24 hours.
 
+Organisers can download what they entered as a JSON file on the page **Your account**. The browser asks `convex/owner/data.ts` for one list after the other and puts the file together, so the size of an account does not matter. The file has the lists with removed ideas and all links, private ideas, and pasted links that still wait for a decision. It leaves out what guests chose and the addresses of links, and says so in its first line. Pictures join it with B2.
+
 ## 5. Milestones and tickets
 
 Each ticket lists what proves it done. IDs in brackets refer to the PRD.
@@ -249,7 +251,7 @@ The two tracks are independent and can run in parallel.
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details. *Links are done and are called private links in the app. Everything with email needs a Resend account* | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5. Guests' data is deleted with ticket 10* | T13 |
 | 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, with the optional name that a guest can leave for the organiser* | SHR-02, RSV-01 |
-| 10 | Account export and deletion, retention sweeps, including batches that are finished. *The sweeps are done (4.7)* | §10.2, T14 |
+| 10 | Account export and deletion, retention sweeps, including batches that are finished. *The sweeps (4.7) and the export are done* | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches | §9.5, §11 |
 | 13 | Hardening: failure injection, accessibility, performance, security review | T10, T15, §8 |

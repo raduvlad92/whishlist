@@ -8,6 +8,7 @@ import { LanguagePicker } from "../ui/LanguagePicker.tsx";
 import { Parcel } from "../ui/Parcel.tsx";
 import { SignInForm, useSignOut } from "./auth.tsx";
 import { forgetBrowser, recogniseBrowser } from "./browser.ts";
+import { AccountPage } from "./AccountPage.tsx";
 import { Archive } from "./Archive.tsx";
 import { CopyListPage } from "./CopyListPage.tsx";
 import { CopyPage } from "./CopyPage.tsx";
@@ -56,6 +57,7 @@ export function App() {
             <Route path="wishes/:wishId" element={<WishPage />} />
             <Route path="wishes/:wishId/target" element={<TargetPage />} />
           </Route>
+          <Route path="/account" element={<AccountPage />} />
           <Route path="/private" element={<PrivateIdeas />} />
           <Route path="/private/new" element={<PrivateIdeaPage />} />
           <Route path="/private/:ideaId" element={<PrivateIdeaPage />} />
@@ -66,9 +68,7 @@ export function App() {
           element={<Screen title={m.not_found_title()} intro={m.not_found_body()} />}
         />
       </Routes>
-      <footer className={`${column} pt-4 pb-10`}>
-        <LanguagePicker />
-      </footer>
+      <Footer />
     </Look>
   );
 }
@@ -118,6 +118,20 @@ function Header() {
         )
       )}
     </header>
+  );
+}
+
+function Footer() {
+  const { isAuthenticated } = useConvexAuth();
+  return (
+    <footer className={`${column} flex flex-wrap items-center gap-x-4 gap-y-2 pt-4 pb-10`}>
+      <LanguagePicker />
+      {isAuthenticated && (
+        <Link to="/account" className={buttonStyle("plain")}>
+          {m.account_title()}
+        </Link>
+      )}
+    </footer>
   );
 }
 
