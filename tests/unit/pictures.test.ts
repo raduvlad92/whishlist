@@ -278,9 +278,10 @@ test("the files go first, and only then does Convex forget them", async () => {
   );
   const batches = [["a", "b"], ["c"], []];
   const log: string[] = [];
-  const { sweep, env } = startWorker({
+  const { tick, env } = startWorker({
     files,
-    answer: ({ body }) => {
+    answer: ({ path, body }) => {
+      if (path !== servicePaths.sweepPictures) return Response.json({ part: null });
       log.push(`forget ${(body as { gone: string[] }).gone.join(" ")}`);
       const pictures = batches.shift()!.map((key) => ({ id: `id-${key}`, key }));
       return Response.json({ pictures });
@@ -291,7 +292,7 @@ test("the files go first, and only then does Convex forget them", async () => {
     log.push(`delete ${names.join(" ")}`);
     await remove(names);
   };
-  await sweep();
+  await tick();
   expect(log).toEqual([
     "forget ",
     "delete a/large a/small b/large b/small",
@@ -303,12 +304,13 @@ test("the files go first, and only then does Convex forget them", async () => {
 });
 
 test("if the files can't be deleted, Convex does not forget them", async () => {
-  const { sweep, env, calls } = startWorker({
+  const { tick, env, calls } = startWorker({
     answer: () => Response.json({ pictures: [{ id: "id-a", key: "a" }] }),
   });
   env.PICTURES.delete = async () => {
     throw new Error("No");
   };
-  await expect(sweep()).rejects.toThrow();
-  expect(calls.map(({ body }) => body)).toEqual([{ gone: [] }]);
+  await expect(tick()).rejects.toThrow();
+  const asked = calls.filter(({ path }) => path === servicePaths.sweepPictures);
+  expect(asked.map(({ body }) => body)).toEqual([{ gone: [] }]);
 });

@@ -42,6 +42,7 @@
   "scripts": {
     "deploy": "node scripts/deploy.mjs",
     "usage": "node scripts/usage.mjs",
+    "restore": "node scripts/restore.ts",
     "dev": "node scripts/local.mjs vite",
     "build": "vite build",
     "seed": "node scripts/seed.mjs",
@@ -50,7 +51,8 @@
     "typecheck": "npm run codegen && tsc",
     "test": "npm run codegen && vitest run --project unit --project functions",
     "test:race": "node scripts/local.mjs npx vitest run --project race",
+    "test:restore": "node scripts/local.mjs npx vitest run --project restore",
     "test:e2e": "node scripts/local.mjs \"npm run build && npx playwright test\"",
-    "check": "npm run typecheck && npm run lint && npm test && npm run test:race && npm run test:e2e"
+    "check": "npm run typecheck && npm run lint && npm test && npm run test:race && npm run test:restore && npm run test:e2e"
   }
 }

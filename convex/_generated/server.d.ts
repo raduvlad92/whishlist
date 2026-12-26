@@ -32,6 +32,7 @@ type Env = {
   readonly CONVEX_SITE_URL: string;
   readonly APP_ENV: "local" | "test" | "production";
   readonly APP_URL: string | undefined;
+  readonly BACKUP_KEY: string | undefined;
   readonly CLERK_JWT_ISSUER_DOMAIN: string | undefined;
   readonly LINK_KEYS: string;
   readonly MAIL_FROM: string | undefined;

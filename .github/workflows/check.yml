@@ -28,6 +28,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run test:race
+      - run: npm run test:restore
 
   # On one machine, all devices together take longer than 20 minutes.
   devices:

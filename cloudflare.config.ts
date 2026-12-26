@@ -42,10 +42,12 @@ export default defineConfig({
       IMAGES: bindings.images(),
       // Private. The jurisdiction keeps the files in the EU, and can't be changed later.
       PICTURES: bindings.r2({ name: "wishlist-pictures", jurisdiction: "eu" }),
+      // Copies of all data, which only somebody with the other half of BACKUP_KEY can read.
+      BACKUPS: bindings.r2({ name: "wishlist-backups", jurisdiction: "eu" }),
       // The app's own files, also those of earlier versions.
       RELEASES: bindings.r2({ name: "wishlist-releases", jurisdiction: "eu" }),
     },
-    // Deletes the files of pictures that nothing shows any more.
+    // Deletes the files of pictures that nothing shows any more, and makes a backup once a day.
     triggers: [triggers.scheduled({ schedule: "37 */4 * * *" })],
   },
 });

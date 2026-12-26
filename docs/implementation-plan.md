@@ -64,7 +64,7 @@ convex/
   owner/     Public functions. Identity required. Never import coordination/
   guest/     Internal functions only, reached through http.ts
   coordination/  What guests chose. Only behind a spoiler warning
-  jobs/      Looking at shops' pages, media cleanup, deletion, figures
+  jobs/      Looking at shops' pages, media cleanup, deletion, figures, backups
   mail/      Emails to guests
 worker/      Guest API, media, service token, throttling, /healthz
 web/
@@ -72,7 +72,7 @@ web/
   guest/     Separate entry point. Loads neither
 messages/    en, de, it, ro
 scripts/     local.mjs runs any command against a Convex backend on this machine
-tests/       fixtures/leo.ts, unit/, functions/, race/, e2e/
+tests/       fixtures/leo.ts, unit/, functions/, race/, restore/, e2e/
 ```
 
 The two web entry points matter. Guest pages must load fast on an unfamiliar phone and carry no third-party scripts, so Clerk must not be reachable from the guest bundle. The build fails if they are, and a test blocks `convex/owner` from importing `convex/coordination` or naming a reservation table.
@@ -186,6 +186,7 @@ These are added:
 | Pictures that were replaced or removed, or whose idea was withdrawn | Nobody can see them from that moment. Their files are deleted within about four hours |
 | Uploads that failed, and pictures that were never saved with an idea | After an hour, and after a day. Then as above |
 | A deleted account's entry in `deletionLedger` | 90 days after the last of its data was gone, which is also the longest that any backup may be kept. Not before its sign-in is gone as well |
+| Backups | After 30 days. Whatever is deleted above can still be in one until then, but only the key that is not online opens them, see 4.18 |
 
 Private links also have a timer of their own, which deletes them after 24 hours.
 
@@ -207,7 +208,7 @@ They are warned that guests lose their links and receipts, always in the same wo
 - `convex/health.ts` decides what needs attention, and `/healthz` passes it on. It is asked from outside, because an app that is down can't send an alert. [deployment.md](deployment.md#when-something-needs-attention) says what each kind means and what to do.
 - **Double allocations and mix-ups between links** should be impossible. `convex/jobs/consistency.ts` still compares every idea on an open list with what is recorded about it, every night. If something doesn't add up, nobody can choose that idea until it does. It never repairs anything by itself, because it can't know who has bought what.
 - **Requests without an answer** are kept for 14 days with their request ID and kind, and without anything about the guest or the list. An answer that says no is not a failure.
-- **Scheduled jobs** keep when they last started and finished. That includes the clean-up of pictures, which the Worker starts.
+- **Scheduled jobs** keep when they last started and finished. That includes the clean-up of pictures and the backups, which the Worker starts.
 
 ### 4.9 Reports and the support page
 
@@ -347,6 +348,20 @@ Somebody who pastes a link should not have to type what is written there. This w
 - **Limits:** 100 pages a day for one organiser.
 - On this machine, `scripts/shops.mjs` stands in for the shops, so no test ever asks a real one.
 
+### 4.18 Backups
+
+Convex Free makes none, so we do. Once a day, the Worker fetches all data from Convex in parts of about two megabytes and puts them into a bucket (`convex/jobs/backup.ts`, `worker/backup.ts`).
+
+- **Nobody online can read them.** Convex encrypts each part for a public key before it leaves. The other half is only on our own machine, so somebody who gets into Cloudflare or into Convex can't open old copies of what families deleted since.
+- **A backup counts once all of it is there.** The number of its parts is written last. An attempt that breaks off is repeated four hours later, and `/healthz` says so if there was none for a day.
+- **They are not a picture of one moment.** The parts are read one after the other, while people go on using the app. Somebody who chooses a gift within those seconds can leave a contradiction, which the check in 4.8 finds after restoring.
+- **Some things are left out:** the email addresses of guests and the emails to them, because guests may delete those at any time, private links, because they only live for a day, and the markers that tell a page that its list has changed, because everyone has to load it again anyway.
+- **What people took back stays that way** (`scripts/backups.ts`). Restoring takes deleted accounts, stopped links, closed lists and removed names from the current data, as far as it can still be believed. Without that, a stopped link would open a list again.
+- **The files of pictures are not in it.** R2 has no backups, and a second copy of every picture would have to be deleted in time as well.
+- **It is rehearsed on every change.** `tests/restore` makes a backup of a real local backend, damages the data, changes what people may take back, restores the backup and looks at the lists again. Restoring into a completely new backend worked as well, by hand, with 190,000 rows in under a minute.
+
+[deployment.md](deployment.md#restoring-a-backup) has the steps.
+
 ## 5. Milestones and tickets
 
 Each ticket lists what proves it done. IDs in brackets refer to the PRD.
@@ -433,7 +448,7 @@ Tickets 1, 4, 5 and 6 are independent. Ticket 9 needs 2, ticket 10 needs 7 and 8
 
 ### M4 · Family pilot
 
-Move Clerk, Convex, R2 and Resend to production on the chosen domain. Before the first household: rehearse a restore including the deletion ledger, finish the privacy review and confirm the usage alerts fire. Then run the paired timing tests and unassisted guest sessions from PRD section 12.3, and review weekly metrics, support load and actual cost.
+Move Clerk, Convex, R2 and Resend to production on the chosen domain. Before the first household: finish the privacy review and confirm the usage alerts fire. *Backups and a rehearsed restore, including the deletion ledger, are done, see 4.18.* Then run the paired timing tests and unassisted guest sessions from PRD section 12.3, and review weekly metrics, support load and actual cost.
 
 ### M5 · Public release
 
@@ -446,6 +461,7 @@ Fix what the pilot shows, then check each release condition in PRD section 12.3.
 | Unit | `shared/` | Money, link cleaning, caps, state transitions |
 | Function | `convex-test` | Ownership, projections, transitions, idempotency |
 | **Race** | A real local Convex backend | T05 and T09. The `convex-test` documentation does not claim to simulate conflicting transactions, so a pass there would prove nothing. Splitting the check and the write into two steps makes this suite fail with three or four winners |
+| **Restore** | The same kind of backend, on its own | A backup is made, restored and used (4.18). It replaces all data, so nothing else can run meanwhile |
 | Worker | Playwright requests against the built Worker | Sessions, CSRF, redirect and host policy, media authorisation |
 | Browser | Playwright in Chromium, Firefox and WebKit, with axe. 320, 390, 768 and 1,440 px | Whole journeys |
 | Manual | Real phones, screen readers | In-app browsers, T15 |
@@ -491,7 +507,7 @@ A pilot of 30 lists with 30 guests each, visiting three times, is about 2,700 vi
 - **Convex Free has hard caps**, and writes may fail once they are reached. The failing write could be a reservation, so there has to be a warning well before that, see 4.11. All projects of a Convex team share them.
 - **Convex also counts what it sends**, with 1 GB a month for free. That was not part of the estimate above. Compare it with real visits in the pilot.
 - **The EU region costs 30% more** than US prices once usage is billed.
-- **Convex Free has no daily backups.** M4 needs a scheduled export to a private EU bucket and a rehearsed restore.
+- **Convex Free has no daily backups,** so we make our own (4.18). Each one reads all data once and sends it, a third larger. At an estimated 75 KB for each list, the 30 lists of the pilot come to about 70 MB read and 90 MB sent in a month. At about 300 lists, that would use up most of the free gigabyte. By then, pay for Convex or make them less often.
 - **Image requests dominate.** The PRD requires a permission check for each one. If this becomes the bottleneck, options are lazy loading, then smaller pages. Signed image links would weaken immediate revocation, so they are a last resort.
 
 ## 8. Risks
@@ -551,5 +567,5 @@ Resolved as described.
 | "Repeat usefulness" needs 30 days after a list was first of use | Not counted yet. It follows from what is stored, so it can be worked out during the pilot, also for the time before |
 | The primary outcome excludes commitments "immediately reversed in the same session" and lists that needed the organiser's help | Whatever was given up by the end of the week is excluded, because how long somebody had it is not kept. Help outside the app can't be seen, and is asked about in the pilot |
 | "Validate content" does not say what happens to a photo that is only partly there | The image service accepts it and fills the rest with grey. The organiser sees the picture before saving it, so we leave that to them |
-| Section 10.2 wants backups, but R2 has none, and a Convex backup does not contain files | A restored idea can name a picture that was deleted since, and shows none. Files that came after the backup have no row any more. A script that finds those belongs to the rehearsed restore in M4 |
+| Section 10.2 wants backups, but R2 has none, and a Convex backup does not contain files | A restored idea can name a picture that was deleted since, and shows none. Files that came after the backup have no row any more. Restoring marks those as removed, so that the next clean-up deletes them (4.18) |
 | Resend remembers email keys for only 24 hours | All attempts are over within 16. After that, the email is given up and shows up at `/healthz`. The guest can always ask for another one |
