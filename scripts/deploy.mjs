@@ -5,9 +5,9 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomSecret } from "../shared/crypto.ts";
+import { CONVEX_DEPLOYMENT, readUsage } from "./convexUsage.ts";
 
 const DOMAIN = "wishlist.deletecookies.dev";
-const CONVEX_DEPLOYMENT = "terrific-guanaco-333";
 const CONVEX_URL = `https://${CONVEX_DEPLOYMENT}.eu-west-1.convex.cloud`;
 const CLERK_KEY = "pk_test_aG9seS1yYWNjb29uLTEzMDcuY2xlcmsuYWNjb3VudHMuZGV2JA";
 const WRANGLER = "wrangler@4.177.0";
@@ -99,3 +99,4 @@ if (problem) throw new Error(problem);
 console.log(`Online: ${commit}`);
 const { attention } = await (await fetch(`https://${DOMAIN}/healthz`)).json();
 if (attention.length > 0) console.log(`Needs attention, see docs/deployment.md: ${attention}`);
+console.log(`\n${readUsage()}`);

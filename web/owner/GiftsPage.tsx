@@ -30,11 +30,17 @@ const DAY = 24 * 60 * 60 * 1000;
 export function GiftsPage() {
   const { listId } = useParams();
   const list = useQuery(api.owner.lists.get, { listId: listId! });
+  const count = useMutation(api.coordination.gifts.reveal);
   const [agreed, setAgreed] = useState(false);
   useLook(list?.theme);
   if (list === undefined) return <Loading />;
   if (list === null) return <Missing />;
   const back = `/lists/${list.id}`;
+  const show = () => {
+    setAgreed(true);
+    // Nobody has to wait for that, or to know if it fails.
+    count({ listId: list.id }).catch(() => undefined);
+  };
   return (
     <Screen title={m.chosen_title()} back={{ to: back, label: list.title }}>
       {agreed ? (
@@ -46,7 +52,7 @@ export function GiftsPage() {
           </h2>
           <p className="mt-1">{m.chosen_spoiler()}</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button onClick={() => setAgreed(true)}>{m.chosen_show()}</Button>
+            <Button onClick={show}>{m.chosen_show()}</Button>
             <Link to={back} className={buttonStyle("secondary")}>
               {m.cancel()}
             </Link>

@@ -41,6 +41,7 @@
   },
   "scripts": {
     "deploy": "node scripts/deploy.mjs",
+    "usage": "node scripts/usage.mjs",
     "dev": "node scripts/local.mjs vite",
     "build": "vite build",
     "seed": "node scripts/seed.mjs",

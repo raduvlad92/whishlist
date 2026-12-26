@@ -7,5 +7,6 @@ const crons = cronJobs();
 crons.daily("retention", { hourUTC: 2, minuteUTC: 17 }, internal.jobs.retention.start);
 crons.daily("deletion", { hourUTC: 2, minuteUTC: 47 }, internal.jobs.deletion.resume);
 crons.daily("consistency", { hourUTC: 3, minuteUTC: 17 }, internal.jobs.consistency.start);
+crons.daily("figures", { hourUTC: 3, minuteUTC: 47 }, internal.jobs.figures.start);
 
 export default crons;

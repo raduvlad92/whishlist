@@ -33,6 +33,14 @@ export const auditAction = v.union(
   v.literal("sign_in_removed"),
 );
 
+/** What is only kept to be counted, see shared/figures.ts. */
+export const happening = v.union(
+  v.literal("conflicts"),
+  v.literal("recovered"),
+  v.literal("reveals"),
+  v.literal("linksOff"),
+);
+
 export const theme = v.union(v.literal("calm"), v.literal("warm"), v.literal("bright"));
 
 export const price = v.object({ amountMinor: v.number(), currency });

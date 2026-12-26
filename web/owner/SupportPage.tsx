@@ -2,6 +2,7 @@ import { useConvex, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api.js";
+import type { Figure } from "../../shared/figures.ts";
 import type { Attention } from "../../shared/health.ts";
 import type { Pause } from "../../shared/pauses.ts";
 import type { ReportReason } from "../../shared/reports.ts";
@@ -58,13 +59,14 @@ const JOBS = [
   { job: "retention", name: "Start the clean-up" },
   { job: "deletion", name: "Continue deletions" },
   { job: "consistency", name: "Check for contradictions" },
+  { job: "figures", name: "Count missing days" },
 ] as const;
 
 const timeFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 const time = (moment: number) => timeFormat.format(moment);
 
 function Desk({ pauses, attention, reported, suspended, ...rest }: DeskView) {
-  const { jobs, removals, failures, log } = rest;
+  const { jobs, removals, failures, figures, log } = rest;
   const suspend = useMutation(api.support.desk.suspend);
   const dismiss = useMutation(api.support.desk.dismiss);
   const restore = useMutation(api.support.desk.restore);
@@ -215,6 +217,8 @@ function Desk({ pauses, attention, reported, suspended, ...rest }: DeskView) {
           ))}
         </Section>
 
+        <Usage figures={figures} />
+
         <Section title="What was done here" isEmpty={log.length === 0} empty="Nothing yet.">
           {log.map(({ action, subject, operator, at }) => (
             <Row key={at}>
@@ -229,6 +233,89 @@ function Desk({ pauses, attention, reported, suspended, ...rest }: DeskView) {
       </Screen>
     </div>
   );
+}
+
+const figureNames: Record<Figure, string> = {
+  accounts: "New organisers",
+  lists: "New lists",
+  ideas: "Ideas added",
+  pastes: "Pastes of several links",
+  links: "Links created",
+  linksOff: "Links turned off",
+  visits: "Browsers opening a link",
+  gifts: "Gifts chosen",
+  pledges: "Contributions promised",
+  conflicts: "Attempts made too late",
+  bought: "Gifts marked as bought",
+  pledgesChanged: "Contributions changed",
+  released: "Choices given up",
+  recovered: "Private links used",
+  reveals: "Looks at what was chosen",
+  closed: "Lists closed",
+};
+
+const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+
+/** Sums and no single days, because one of those could be about a single family. */
+function Usage({ figures }: Pick<DeskView, "figures">) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="mt-6 rounded-md bg-surface shadow-sheet">
+      <h2 id={id} className="px-5 pt-3 pb-2 text-xl font-extrabold">
+        How the app is used
+      </h2>
+      {figures ? (
+        <>
+          <p className="px-5 pb-3">
+            {outcomeText(figures.outcome)}
+            <span className="block text-muted">
+              Your own lists and those of other operators are left out of everything here.
+            </span>
+          </p>
+          <table className="w-full border-t border-line">
+            <caption className="px-5 py-2.5 text-left text-muted">
+              Everyone else together,{" "}
+              {dayFormat.formatRange(new Date(figures.firstDay), new Date(figures.lastDay))}
+            </caption>
+            <thead>
+              <tr className="text-right align-bottom">
+                <td />
+                <th scope="col" className="w-20 px-2 py-2 font-bold">
+                  7 days
+                </th>
+                <th scope="col" className="w-22 py-2 pr-5 pl-2 font-bold">
+                  28 days
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line border-t border-line">
+              {(Object.keys(figureNames) as Figure[]).map((figure) => (
+                <tr key={figure} className="text-right tabular-nums">
+                  <th scope="row" className="py-2 pl-5 text-left font-normal">
+                    {figureNames[figure]}
+                  </th>
+                  <td className="px-2 py-2">{figures.week[figure].toLocaleString("en-GB")}</td>
+                  <td className="py-2 pr-5 pl-2">
+                    {figures.month[figure].toLocaleString("en-GB")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : (
+        <p className="px-5 pb-4">Nothing is counted yet. That happens every night.</p>
+      )}
+    </section>
+  );
+}
+
+function outcomeText({ shared, chosen }: NonNullable<DeskView["figures"]>["outcome"]) {
+  if (shared === 0) {
+    return "There is no newly shared list to judge. That takes a week from its first link.";
+  }
+  const share = Math.round((100 * chosen) / shared);
+  return `${chosen} of ${shared} newly shared lists (${share}%) had something chosen from them within a week. The aim is 60%.`;
 }
 
 type SectionProps = {

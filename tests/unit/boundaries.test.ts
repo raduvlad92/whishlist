@@ -14,7 +14,7 @@ const files = (dir: string) =>
 test.each(files("convex/owner"))("%s stays blind to reservations", (file) => {
   const source = readFileSync(file, "utf8");
   expect(source).not.toMatch(
-    /wishSlots|commitments|shareMarkers|receiptGrants|recoveries|operations/,
+    /wishSlots|commitments|shareMarkers|receiptGrants|recoveries|operations|happenings|dailyFigures/,
   );
   expect(source).not.toMatch(/from "\.\.\/(coordination|guest)\//);
 });
