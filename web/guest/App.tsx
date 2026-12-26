@@ -15,6 +15,7 @@ import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
 import { Invitation } from "./Invitation.tsx";
 import { MyGiftsLink } from "./MyGiftsLink.tsx";
+import { Paused } from "./Paused.tsx";
 import { Report } from "./Report.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
@@ -145,6 +146,8 @@ export function App({ publicId }: { publicId: string }) {
           </div>
         </MessagePage>
       );
+    case "paused":
+      return <Paused {...page} onRetry={open} />;
     case "failed":
       return (
         <MessagePage {...page} heading={m.failed_title()} body={m.failed_body()}>

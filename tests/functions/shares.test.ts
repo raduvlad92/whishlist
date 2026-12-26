@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api.js";
 import { randomSecret } from "../../shared/crypto.ts";
 import { selectedWishes, type Selection } from "../../shared/selection.ts";
 import { LIMITS } from "../../shared/wishes.ts";
-import { party, plain, plainLink, refused, simpleWish, withOwners } from "./owners.ts";
+import { party, plain, plainLink, refused, refusedMore, simpleWish, withOwners } from "./owners.ts";
 import { DAY } from "./setup.ts";
 
 type NewShare = FunctionArgs<typeof api.owner.shares.publish>;
@@ -167,7 +167,7 @@ test("a list has at most ten working links", async () => {
   const { pick, publish, owner, listId } = await withLinks();
   const moon = await pick("Moon");
   for (let i = 3; i < LIMITS.linksPerList; i++) await publish(moon);
-  await expect(publish(moon)).rejects.toMatchObject(refused("limit"));
+  await expect(publish(moon)).rejects.toMatchObject(refusedMore("linksPerList"));
   const [first] = await owner.query(api.owner.shares.forList, { listId });
   await owner.mutation(api.owner.shares.revoke, { shareId: first!.id });
   await publish(moon);

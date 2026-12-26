@@ -4,7 +4,9 @@ import { TEST_ISSUER } from "../../shared/authProviders.ts";
 import { isFresh } from "../../shared/freshSignIn.ts";
 import { internal } from "../_generated/api";
 import { action, env, mutation, query } from "../_generated/server";
+import { isPaused } from "../lib/pauses.ts";
 import { findRemoval } from "../lib/removals.ts";
+import { refuse } from "./input.ts";
 
 /**
  * How an organiser deletes their account. Their data goes first, see convex/jobs/deletion.ts. After
@@ -33,6 +35,8 @@ export const remove = action({
   handler: async (ctx, { token }): Promise<boolean> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not signed in");
+    // Restoring a backup could forget about it.
+    if (isPaused("everything")) throw refuse("paused");
     if (!(await isFresh(token, identity, await keysOf(identity.issuer)))) return false;
     const { tokenIdentifier } = identity;
     await ctx.runMutation(internal.jobs.deletion.begin, { tokenIdentifier });

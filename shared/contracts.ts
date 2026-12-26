@@ -252,5 +252,7 @@ export type ErrorCode =
   | "unavailable"
   /** Too many requests. This one was not carried out. */
   | "too_many"
+  /** Everything is switched off for a while, see shared/pauses.ts. */
+  | "paused"
   | "temporary";
 export type ErrorBody = { error: { code: ErrorCode; requestId: string } };

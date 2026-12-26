@@ -3,6 +3,7 @@ import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api.js";
 import type { Attention } from "../../shared/health.ts";
+import type { Pause } from "../../shared/pauses.ts";
 import type { ReportReason } from "../../shared/reports.ts";
 import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
@@ -22,7 +23,14 @@ export default function SupportPage() {
 
 type DeskView = NonNullable<FunctionReturnType<typeof api.support.desk.overview>>;
 
+const pauseNames: Record<Pause, string> = {
+  everything: "Everything, for guests and organisers",
+  links: "New links",
+  accounts: "New accounts",
+};
+
 const attentions: Record<Attention, string> = {
+  paused: "Everything is switched off",
   allocation: "An idea may have been given to two people",
   exposure: "Something of one list is on a link of another",
   open_report: "Somebody reported a link",
@@ -55,7 +63,8 @@ const JOBS = [
 const timeFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 const time = (moment: number) => timeFormat.format(moment);
 
-function Desk({ attention, reported, suspended, jobs, removals, failures, log }: DeskView) {
+function Desk({ pauses, attention, reported, suspended, ...rest }: DeskView) {
+  const { jobs, removals, failures, log } = rest;
   const suspend = useMutation(api.support.desk.suspend);
   const dismiss = useMutation(api.support.desk.dismiss);
   const restore = useMutation(api.support.desk.restore);
@@ -80,6 +89,12 @@ function Desk({ attention, reported, suspended, jobs, removals, failures, log }:
         <Section title="Needs attention" isEmpty={attention.length === 0} empty="Nothing.">
           {attention.map((name) => (
             <Row key={name}>{attentions[name]}</Row>
+          ))}
+        </Section>
+
+        <Section title="Switched off" isEmpty={pauses.length === 0} empty="Nothing.">
+          {pauses.map((pause) => (
+            <Row key={pause}>{pauseNames[pause]}</Row>
           ))}
         </Section>
 

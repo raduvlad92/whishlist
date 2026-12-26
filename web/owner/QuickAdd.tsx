@@ -13,7 +13,7 @@ import { hasEnded, lacksPrice, type OwnLink, shownPart, useShowing } from "./Lin
 import { useKept } from "./kept.ts";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
 import { decideAbout, newIdeas, startWith } from "./newIdeas.ts";
-import { explain } from "./refusals.ts";
+import { explain, explainRoom } from "./refusals.ts";
 import { Notice } from "./Screen.tsx";
 
 type Props = {
@@ -64,6 +64,7 @@ export function QuickAdd({ list, links, onAdded }: Props) {
   useState(settle);
 
   const titles = linesOf(text);
+  const room = explainRoom("wishesPerList", list.wishes.length);
   async function save() {
     if (saving) return;
     setProblem(null);
@@ -108,7 +109,7 @@ export function QuickAdd({ list, links, onAdded }: Props) {
           {m.quick_add()}
         </label>
         <p id={`${id}-hint`} className="text-muted">
-          {m.quick_add_hint()}
+          {room ?? m.quick_add_hint()}
         </p>
         <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2">
           <textarea

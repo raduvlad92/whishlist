@@ -25,6 +25,7 @@ export function OpenGift({ secret, onOpened }: { secret: string; onOpened: () =>
       if (result.ok) return onOpened();
       if (result.code === "temporary") return setProblem(m.open_gift_uncertain());
       if (result.code === "too_many") return setProblem(m.too_many());
+      if (result.code === "paused") return setProblem(m.paused_body());
       // Loading the page again then shows whatever this browser has.
       history.replaceState(null, "", location.pathname);
       setRefused(result.code === "invalid" ? "incomplete" : "ended");

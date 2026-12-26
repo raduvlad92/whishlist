@@ -209,6 +209,14 @@ Whoever has a link can press **Report a problem** at the end of the page and cho
 
 Missing until M4: a contact address, for organisers whose link was stopped and for guests with the ID of a failed request.
 
+### 4.10 Switches and limits
+
+- **Three things can be switched off** with the setting `PAUSED` at Convex: `everything`, `links` (creating new ones) and `accounts` (new people). `shared/pauses.ts` names them, and [deployment.md](deployment.md#switching-things-off) says when to use which. Email, importers and uploads get a switch of their own as soon as they exist.
+- It is a setting and not a row in a table, because restoring a backup replaces the tables, and that is when everything has to stay off. It works at once, without a deployment.
+- **`everything`** stops guests at `convex/http.ts` and organisers at `findAccount`, which all of their functions go through. Nothing is written any more, not even that a request failed. Pages that are open notice within ten seconds. A link that was opened meanwhile keeps its secret in the address, so trying again works. Only `/healthz` and the support page go on.
+- **`links` and `accounts`** never touch what exists: links go on working and can be changed, and whoever has an account can do everything else. Someone new keeps the list they have started on their device, and can delete the email address they signed in with.
+- **Limits** are in `LIMITS` in `shared/wishes.ts`. A refusal names the limit and what helps. For the last few of anything, the page says beforehand how many more fit. No limit applies to guests, receipts or the export.
+
 ## 5. Milestones and tickets
 
 Each ticket lists what proves it done. IDs in brackets refer to the PRD.
@@ -286,8 +294,8 @@ The two tracks are independent and can run in parallel.
 | 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, with the optional name that a guest can leave for the organiser* | SHR-02, RSV-01 |
 | 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Pictures join with B2 and guests' addresses with ticket 7. Alerts for deletions that got stuck came with ticket 11* | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts. *Done, see 4.8 and 4.9* | §10.2 |
-| 12 | Product events, usage meter, limits, feature switches | §9.5, §11 |
-| 13 | Hardening: failure injection, accessibility, performance, security review | T10, T15, §8 |
+| 12 | Product events, usage meter, limits, feature switches. *Limits and switches are done, see 4.10* | §9.5, §11 |
+| 13 | Hardening: failure injection, accessibility, performance, security review. Also the few seconds after a deployment in which new visitors can get an empty page, because the files of the new page are not everywhere yet | T10, T15, §8 |
 
 Tickets 1, 4, 5 and 6 are independent. Ticket 9 needs 2, ticket 10 needs 7 and 8, ticket 13 comes last.
 
@@ -382,6 +390,7 @@ Resolved as described.
 | A private idea's price is private in ORG-04, yet copying takes "selected fields" to a list | Name, details and shop link are ticked at first. The price is offered but not ticked, because it may be a budget. The note, tags, dates and history are never offered, and a note never becomes the name of a copy |
 | Nothing says how many private ideas an organiser may keep, or when a person made for them goes away | 500 per organiser. A person disappears once no list and no private idea is for them, so a misspelt nickname does not use up one of the ten |
 | Closing turns off guest access, but nothing says what happens to the links themselves | They are revoked for good, and the stored copies of their secrets are deleted. A closed list cannot be opened again, so no link could ever come back |
+| "Limit new pilot admissions" does not say what becomes of someone who has already signed in | They have a sign-in but no account. The page says that there is no room, keeps the list they started on their device for 24 hours, and offers to delete their email address |
 | Limits name 25 active lists, but not how many closed ones may pile up | 200 lists per organiser in total. Drafts count towards the 25, closed and archived lists do not |
 | Copying "selected wishes" without "private data" leaves tags and the order open | Both come along, because they are part of the organiser's own ideas and stay visible to the organiser only. All ideas are ticked at first. We cannot say which ones were given, because that would spoil the surprise |
 | ORG-03 lists what each type asks for, but not which parts are optional or shown | *Something like this* needs to say what matters. Likes, things to avoid, place and time are optional. Whoever sees the idea sees all of them, and a receipt keeps them as they were when the guest agreed |

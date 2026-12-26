@@ -3,6 +3,8 @@
  * the kind of problem. docs/deployment.md says what to do about each.
  */
 export type Attention =
+  /** Everything is switched off, and somebody has to switch it on again. See shared/pauses.ts. */
+  | "paused"
   /** Somebody else could have been given a gift that was already taken. */
   | "allocation"
   /** Something of one list turned up on a link of another. */
@@ -18,5 +20,5 @@ export type Attention =
   /** An account was deleted, but its email address is still at Clerk. */
   | "sign_in_left";
 
-/** `ok` is about right now: whether guests can use the app at all. */
+/** `ok` is about right now: whether the app answers at all. */
 export type Health = { ok: boolean; attention: Attention[] };

@@ -1,5 +1,5 @@
 import { useConvexAuth, useMutation } from "convex/react";
-import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
@@ -23,6 +23,7 @@ import { ListPage } from "./ListPage.tsx";
 import { ListSettings } from "./ListSettings.tsx";
 import { Lists } from "./Lists.tsx";
 import { Look } from "./Look.tsx";
+import { NoRoomPage } from "./NoRoomPage.tsx";
 import { OnlyOpen } from "./OnlyOpen.tsx";
 import { PrivateIdeaPage } from "./PrivateIdeaPage.tsx";
 import { PrivateIdeas } from "./PrivateIdeas.tsx";
@@ -45,25 +46,33 @@ export function App() {
           <Route path="/" element={<Home />} />
           <Route path="/sign-in" element={<SignIn />} />
           <Route path="/account/deleted" element={<DeletedPage />} />
+          <Route path="/account/no-room" element={<NoRoomPage />} />
           <Route element={<SignedIn />}>
-            <Route path="/lists" element={<Lists />} />
-            <Route path="/lists/new" element={<StartList />} />
-            <Route path="/lists/archive" element={<Archive />} />
-            <Route path="/lists/:listId" element={<ListPage />} />
-            <Route path="/lists/:listId/copy" element={<CopyListPage />} />
-            <Route path="/lists/:listId/gifts" element={<GiftsPage />} />
-            <Route path="/lists/:listId" element={<OnlyOpen />}>
-              <Route path="edit" element={<ListSettings />} />
-              <Route path="links/new" element={<LinkEditor />} />
-              <Route path="links/:shareId" element={<LinkPage />} />
-              <Route path="links/:shareId/edit" element={<LinkEditor />} />
-              <Route path="order" element={<OrderPage />} />
-              <Route path="paste/:batchId" element={<ReviewPage />} />
-              <Route path="wishes/new" element={<WishPage />} />
-              <Route path="wishes/:wishId" element={<WishPage />} />
-              <Route path="wishes/:wishId/target" element={<TargetPage />} />
+            <Route element={<WithAccount />}>
+              <Route path="/lists" element={<Lists />} />
+              <Route path="/lists/new" element={<StartList />} />
+              <Route path="/lists/archive" element={<Archive />} />
+              <Route path="/lists/:listId" element={<ListPage />} />
+              <Route path="/lists/:listId/copy" element={<CopyListPage />} />
+              <Route path="/lists/:listId/gifts" element={<GiftsPage />} />
+              <Route path="/lists/:listId" element={<OnlyOpen />}>
+                <Route path="edit" element={<ListSettings />} />
+                <Route path="links/new" element={<LinkEditor />} />
+                <Route path="links/:shareId" element={<LinkPage />} />
+                <Route path="links/:shareId/edit" element={<LinkEditor />} />
+                <Route path="order" element={<OrderPage />} />
+                <Route path="paste/:batchId" element={<ReviewPage />} />
+                <Route path="wishes/new" element={<WishPage />} />
+                <Route path="wishes/:wishId" element={<WishPage />} />
+                <Route path="wishes/:wishId/target" element={<TargetPage />} />
+              </Route>
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/private" element={<PrivateIdeas />} />
+              <Route path="/private/new" element={<PrivateIdeaPage />} />
+              <Route path="/private/:ideaId" element={<PrivateIdeaPage />} />
+              <Route path="/private/:ideaId/copy" element={<CopyPage />} />
             </Route>
-            <Route path="/account" element={<AccountPage />} />
+            {/* Also works while everything else is switched off. */}
             <Route
               path="/support"
               element={
@@ -72,10 +81,6 @@ export function App() {
                 </Suspense>
               }
             />
-            <Route path="/private" element={<PrivateIdeas />} />
-            <Route path="/private/new" element={<PrivateIdeaPage />} />
-            <Route path="/private/:ideaId" element={<PrivateIdeaPage />} />
-            <Route path="/private/:ideaId/copy" element={<CopyPage />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
@@ -163,23 +168,28 @@ function SignedIn() {
   const { pathname } = useLocation();
   if (isLoading) return <Loading />;
   if (!isAuthenticated) return <Navigate to="/sign-in" state={{ next: pathname }} replace />;
-  return (
-    <WithAccount>
-      <Outlet />
-    </WithAccount>
-  );
+  return <Outlet />;
 }
 
 /** Creates the account on someone's first visit, so that every screen inside can rely on it. */
-function WithAccount({ children }: { children: ReactNode }) {
+function WithAccount() {
   const ensure = useMutation(api.owner.account.ensure);
-  const [state, setState] = useState<"loading" | "ready" | "deleted">("loading");
+  const [state, setState] = useState<"loading" | "ready" | { error: unknown }>("loading");
   useEffect(() => {
     ensure().then(
       () => setState("ready"),
-      (error) => refusalOf(error) === "account_deleted" && setState("deleted"),
+      (error: unknown) => setState({ error }),
     );
   }, [ensure]);
-  if (state === "deleted") return <Navigate to="/account/deleted" replace />;
-  return state === "ready" ? children : <Loading />;
+  if (state === "loading") return <Loading />;
+  if (state === "ready") return <Outlet />;
+  switch (refusalOf(state.error)) {
+    case "account_deleted":
+      return <Navigate to="/account/deleted" replace />;
+    case "full":
+      return <Navigate to="/account/no-room" replace />;
+    default:
+      // For the boundary around all of this.
+      throw state.error;
+  }
 }

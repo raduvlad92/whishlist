@@ -31,6 +31,24 @@ export const LIMITS = {
   batchesPerList: 10,
 };
 
+/** What an organiser can run out of. */
+export type Limit =
+  | "profiles"
+  | "lists"
+  | "allLists"
+  | "wishesPerList"
+  | "optionsPerWish"
+  | "offersPerOption"
+  | "linksPerList"
+  | "privateIdeas"
+  | "batchesPerList";
+
+/** How many more fit, or null while there is so much room that nobody has to think about it. */
+export function roomLeft(limit: Limit, used: number): number | null {
+  const left = Math.max(0, LIMITS[limit] - used);
+  return left <= Math.max(2, LIMITS[limit] / 20) ? left : null;
+}
+
 const line = (max: number) => z.string().trim().min(1).max(max);
 const optionalLine = z.string().trim().max(120);
 
@@ -213,7 +231,6 @@ export type Refusal =
   | "not_found"
   | "invalid"
   | "conflict"
-  | "limit"
   | "kind_locked"
   /** The target of a contribution that has been shared. It has its own page, see TargetPage. */
   | "target_locked"
@@ -221,4 +238,9 @@ export type Refusal =
   /** A link shows the idea by now, and nobody said whether it should also show the change. */
   | "links_changed"
   /** They deleted their account, and their sign-in is still there. */
-  | "account_deleted";
+  | "account_deleted"
+  /** Switched off for a while, see shared/pauses.ts. The last one is about new accounts. */
+  | "paused"
+  | "links_paused"
+  | "full";
+export type RefusalData = { code: Refusal } | { code: "limit"; limit: Limit };

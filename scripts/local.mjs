@@ -56,6 +56,8 @@ writeFileSync(
     `LINK_KEYS='${JSON.stringify([keys.linkKey])}'`,
     `TEST_AUTH_JWKS='${JSON.stringify(keys.ownerJwks)}'`,
     `SUPPORT_OPERATORS='["support"]'`,
+    // Set it in the terminal to see what people see then. The word has no meaning.
+    `PAUSED=${process.env.PAUSED || "nothing"}`,
   ].join("\n"),
 );
 await run("npx convex env set --force --from-file .local/convex.env");

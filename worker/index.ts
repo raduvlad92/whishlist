@@ -154,7 +154,6 @@ async function readBody<Schema extends z.ZodType>(
 
 function passOn<T>(c: Ctx, reply: ConvexReply<T>, succeed: (body: T) => object) {
   if (reply.status === 200) return c.json(succeed(reply.body));
-  if (reply.status === 503) return fail(c, 503, "temporary");
   return fail(c, reply.status, reply.code as ErrorCode);
 }
 

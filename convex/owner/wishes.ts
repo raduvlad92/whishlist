@@ -18,7 +18,7 @@ import {
   wasShared,
 } from "../lib/wishes.ts";
 import { requireEditableList } from "./account.ts";
-import { check, refuse } from "./input.ts";
+import { check, refuse, refuseMore } from "./input.ts";
 
 const wishFields = v.object({
   kind,
@@ -41,7 +41,9 @@ export const add = mutation({
   args: { listId: v.string(), wish: wishFields },
   handler: async (ctx, { listId, wish }): Promise<Id<"wishes">> => {
     const list = await requireEditableList(ctx, listId);
-    if ((await listedWishes(ctx, list._id)).length >= LIMITS.wishesPerList) throw refuse("limit");
+    if ((await listedWishes(ctx, list._id)).length >= LIMITS.wishesPerList) {
+      throw refuseMore("wishesPerList");
+    }
     return insertWish(ctx, list._id, check(wishInput, wish));
   },
 });

@@ -4,7 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query, type QueryCtx } from "../_generated/server";
 import { price } from "../lib/validators.ts";
 import { requireAccount } from "./account.ts";
-import { check, refuse } from "./input.ts";
+import { check, refuse, refuseMore } from "./input.ts";
 import { profileFor, profilesOf, tidyProfiles } from "./profiles.ts";
 
 /**
@@ -79,7 +79,9 @@ export const add = mutation({
   handler: async (ctx, args): Promise<Id<"privateIdeas">> => {
     const account = await requireAccount(ctx);
     const { profileName, ...idea } = check(privateIdeaInput, args.idea);
-    if ((await ideasOf(ctx, account)).length >= LIMITS.privateIdeas) throw refuse("limit");
+    if ((await ideasOf(ctx, account)).length >= LIMITS.privateIdeas) {
+      throw refuseMore("privateIdeas");
+    }
     const ideaId = await ctx.db.insert("privateIdeas", {
       accountId: account._id,
       profileId: await profileFor(ctx, account, profileName),

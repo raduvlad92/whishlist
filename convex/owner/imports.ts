@@ -8,7 +8,7 @@ import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/
 import { price } from "../lib/validators.ts";
 import { insertWish, listedWishes, optionsOf, saveOptions, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
-import { check, refuse } from "./input.ts";
+import { check, refuse, refuseMore } from "./input.ts";
 
 /**
  * Pasted links wait here until the organiser has decided about each of them. Nothing in a batch is
@@ -112,7 +112,7 @@ async function saveBatch(
   const pasted = readPaste(text);
   if (pasted.length === 0) throw refuse("invalid");
   if ((await unfinishedBatches(ctx, list._id)).length >= LIMITS.batchesPerList) {
-    throw refuse("limit");
+    throw refuseMore("batchesPerList");
   }
   const rest = pasted.slice(LIMITS.rowsPerBatch);
   const batchId = await ctx.db.insert("batches", {
@@ -178,7 +178,7 @@ export const add = mutation({
     const ready = rows.filter(
       ({ _id }, index) => rowIds.includes(_id) && assessed[index]!.status === "ready",
     );
-    if (ideas.length + ready.length > LIMITS.wishesPerList) throw refuse("limit");
+    if (ideas.length + ready.length > LIMITS.wishesPerList) throw refuseMore("wishesPerList");
     for (const row of ready) {
       const wish = check(wishInput, {
         kind: "exact",
@@ -256,7 +256,7 @@ function withShop(options: Option[], optionId: string, row: Doc<"batchRows">): O
   if (!parseShopLink(row.url)) throw refuse("invalid");
   // Two rows may lead to the same page. The second one has nothing to add.
   if (option.offers.some(({ url }) => url === row.url)) return options;
-  if (option.offers.length >= LIMITS.offersPerOption) throw refuse("limit");
+  if (option.offers.length >= LIMITS.offersPerOption) throw refuseMore("offersPerOption");
   const isSamePrice = row.price?.amountMinor === option.price?.amountMinor;
   const shop = { id: null, url: row.url, price: isSamePrice ? null : row.price };
   return options.map((other) =>
@@ -265,7 +265,7 @@ function withShop(options: Option[], optionId: string, row: Doc<"batchRows">): O
 }
 
 function withOption(options: Option[], wish: Doc<"wishes">, row: Doc<"batchRows">): Option[] {
-  if (options.length >= LIMITS.optionsPerWish) throw refuse("limit");
+  if (options.length >= LIMITS.optionsPerWish) throw refuseMore("optionsPerWish");
   // An idea with one option may leave it unnamed. Beside another one, it needs a name.
   const named = options.map((option) => ({ ...option, label: option.label || wish.title }));
   return [...named, asOption(row, row.title)];

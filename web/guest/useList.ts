@@ -7,7 +7,7 @@ import { exchange, getList, getVersion, type Result, reveal } from "./api.ts";
 const POLL_MS = 10_000;
 
 export type ListState =
-  | { status: "loading" | "unavailable" | "incomplete" | "failed" | "own_list" }
+  | { status: "loading" | "unavailable" | "incomplete" | "failed" | "paused" | "own_list" }
   | { status: "ready"; list: ListView };
 
 /** Opens the link and keeps what it shows up to date while the page is visible. */
@@ -32,13 +32,14 @@ export function useList(publicId: string) {
       ? await exchange(publicId, secret)
       : await getList(publicId);
     // Keep the secret in the address until it has been used, so that trying again still works.
-    if (secret && (result.ok || !["temporary", "own_list"].includes(result.code))) {
+    if (secret && (result.ok || !["temporary", "paused", "own_list"].includes(result.code))) {
       history.replaceState(null, "", location.pathname);
     }
     if (result.ok) show(result.data);
     else if (result.code === "temporary") setState({ status: "failed" });
-    else if (result.code === "own_list") setState({ status: "own_list" });
-    else if (!secret || result.code === "invalid") setState({ status: "incomplete" });
+    else if (result.code === "paused" || result.code === "own_list") {
+      setState({ status: result.code });
+    } else if (!secret || result.code === "invalid") setState({ status: "incomplete" });
     else setState({ status: "unavailable" });
   }, [publicId, show]);
 
@@ -46,8 +47,9 @@ export function useList(publicId: string) {
     const result = await getList(publicId);
     if (result.ok) show(result.data);
     else if (result.code === "temporary") setStale(true);
-    else if (result.code === "own_list") setState({ status: "own_list" });
-    else setState({ status: "unavailable" });
+    else if (result.code === "paused" || result.code === "own_list") {
+      setState({ status: result.code });
+    } else setState({ status: "unavailable" });
   }, [publicId, show]);
 
   const openOwnList = useCallback(async () => {
