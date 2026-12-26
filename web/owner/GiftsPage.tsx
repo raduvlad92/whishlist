@@ -3,14 +3,16 @@ import type { FunctionReturnType } from "convex/server";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
-import { isOpen } from "../../shared/lists.ts";
+import { isOpen, KEPT_AFTER_CLOSING } from "../../shared/lists.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Coverage } from "../ui/Coverage.tsx";
 import { Goal } from "../ui/Goal.tsx";
 import { Parcel } from "../ui/Parcel.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
+import { regionalLocale } from "../ui/language.ts";
 import { amountOf } from "../ui/words.ts";
+import { formatDay } from "./dates.ts";
 import { Missing, type OwnList } from "./ListPage.tsx";
 import { useLook } from "./Look.tsx";
 import { explain, refusalOf } from "./refusals.ts";
@@ -18,6 +20,8 @@ import { Loading, Notice, Screen } from "./Screen.tsx";
 
 type Overview = NonNullable<FunctionReturnType<typeof api.coordination.gifts.review>>[number];
 type Taken = Overview["taken"][number];
+
+const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * What guests chose. The one page that can spoil the surprise, so it asks on every visit and
@@ -93,6 +97,7 @@ function Gifts({ list }: { list: OwnList }) {
             complete={m.chosen_all()}
           />
         )}
+        <Names list={list} overview={overview ?? []} />
       </div>
       <Group title={m.chosen_late()} hint={m.chosen_late_hint()}>
         {listed.filter(isLate).map(row)}
@@ -106,6 +111,18 @@ function Gifts({ list }: { list: OwnList }) {
       </Group>
     </>
   );
+}
+
+/** Says until when guests' names are there, or why they are not there any more. */
+function Names({ list, overview }: { list: OwnList; overview: Overview[] }) {
+  if (list.closedAt === null) return null;
+  const taken = overview.flatMap((wish) => wish.taken);
+  const end = list.closedAt + KEPT_AFTER_CLOSING;
+  // The day before, because on the last one they may already be gone in the morning.
+  const text = taken.some(({ name }) => name)
+    ? m.names_until({ date: formatDay(end - DAY, regionalLocale()) })
+    : taken.length > 0 && end <= Date.now() && m.names_deleted();
+  return text && <p className="mt-4">{text}</p>;
 }
 
 function Group(props: { title: string; hint?: string; children: ReactNode[] }) {

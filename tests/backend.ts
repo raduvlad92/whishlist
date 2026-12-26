@@ -95,6 +95,7 @@ export async function openLink({ publicId, secret }: Link) {
   const session = { publicId, sessionDigest };
   const reader = { ...session, ownerDigest: null };
   return {
+    sessionDigest,
     list: body.list,
     read: () => callService<ListView>(servicePaths.list, reader),
     reserve: (wishId: string, optionId: string, view: string, requestKey = randomSecret()) =>

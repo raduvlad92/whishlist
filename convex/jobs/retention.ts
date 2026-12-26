@@ -1,0 +1,249 @@
+import type { PaginationOptions, PaginationResult } from "convex/server";
+import { type Infer, v } from "convex/values";
+import { KEPT_AFTER_CLOSING } from "../../shared/lists.ts";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
+import { internalMutation, type MutationCtx } from "../_generated/server";
+
+/**
+ * Deletes what nobody needs any more, once a day. Every sweep goes through its rows page by page,
+ * each page in a transaction of its own. If one fails, the others still run, and the next day
+ * starts over with whatever is left.
+ */
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Long after any browser has given up on repeating a request. */
+const REQUEST_LIFETIME = 7 * DAY;
+/** With a sweep every day, pasted text is gone within the seven days that we promise. */
+const PASTE_LIFETIME = 6 * DAY;
+/** An organiser who has not decided about a pasted link for this long won't any more. */
+const ABANDONED_AFTER = 30 * DAY;
+
+const task = v.union(
+  v.literal("closedLists"),
+  v.literal("guestSessions"),
+  v.literal("ownerSessions"),
+  v.literal("shareGrants"),
+  v.literal("receiptGrants"),
+  v.literal("requests"),
+  v.literal("markers"),
+  v.literal("finishedPastes"),
+  v.literal("abandonedPastes"),
+);
+type Task = Infer<typeof task>;
+
+type Page = Pick<PaginationResult<unknown>, "isDone" | "continueCursor">;
+type Sweep = (ctx: MutationCtx, now: number, options: PaginationOptions) => Promise<Page>;
+
+const sweeps: Record<Task, Sweep> = {
+  /** Guests can't look anything up on these any more, so nothing has to say who they are. */
+  closedLists: async (ctx, now, options) => {
+    const lists = await ctx.db
+      .query("lists")
+      .withIndex("by_guests_forgotten_and_closed", (q) =>
+        q
+          .eq("guestsForgotten", undefined)
+          .gt("closedAt", null)
+          .lte("closedAt", now - KEPT_AFTER_CLOSING),
+      )
+      .paginate(options);
+    for (const { _id: listId } of lists.page) {
+      await ctx.scheduler.runAfter(0, internal.jobs.retention.forgetGuests, { listId });
+    }
+    return lists;
+  },
+
+  /** A session lasts as long as the longest permission it holds, so nothing in it is valid. */
+  guestSessions: async (ctx, now, options) => {
+    const sessions = await ctx.db
+      .query("guestSessions")
+      .withIndex("by_expiry", (q) => q.lte("expiresAt", now))
+      .paginate(options);
+    for (const { _id: sessionId } of sessions.page) {
+      const shareGrants = await ctx.db
+        .query("shareGrants")
+        .withIndex("by_session_and_share", (q) => q.eq("sessionId", sessionId))
+        .collect();
+      const receiptGrants = await ctx.db
+        .query("receiptGrants")
+        .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+        .collect();
+      const requests = await ctx.db
+        .query("operations")
+        .withIndex("by_session_and_key", (q) => q.eq("sessionId", sessionId))
+        .collect();
+      for (const { _id } of shareGrants) await ctx.db.delete("shareGrants", _id);
+      for (const { _id } of receiptGrants) await ctx.db.delete("receiptGrants", _id);
+      for (const { _id } of requests) await ctx.db.delete("operations", _id);
+      await ctx.db.delete("guestSessions", sessionId);
+    }
+    return sessions;
+  },
+
+  ownerSessions: async (ctx, now, options) => {
+    const sessions = await ctx.db
+      .query("ownerSessions")
+      .withIndex("by_expiry", (q) => q.lte("expiresAt", now))
+      .paginate(options);
+    for (const { _id: ownerSessionId } of sessions.page) {
+      const reveals = await ctx.db
+        .query("reveals")
+        .withIndex("by_owner_session_and_list", (q) => q.eq("ownerSessionId", ownerSessionId))
+        .collect();
+      for (const { _id } of reveals) await ctx.db.delete("reveals", _id);
+      await ctx.db.delete("ownerSessions", ownerSessionId);
+    }
+    return sessions;
+  },
+
+  shareGrants: async (ctx, now, options) => {
+    const grants = await ctx.db
+      .query("shareGrants")
+      .withIndex("by_expiry", (q) => q.lte("expiresAt", now))
+      .paginate(options);
+    for (const { _id } of grants.page) await ctx.db.delete("shareGrants", _id);
+    return grants;
+  },
+
+  receiptGrants: async (ctx, now, options) => {
+    const grants = await ctx.db
+      .query("receiptGrants")
+      .withIndex("by_expiry", (q) => q.lte("expiresAt", now))
+      .paginate(options);
+    for (const { _id } of grants.page) await ctx.db.delete("receiptGrants", _id);
+    return grants;
+  },
+
+  requests: async (ctx, now, options) => {
+    const requests = await ctx.db
+      .query("operations")
+      .withIndex("by_creation_time", (q) => q.lte("_creationTime", now - REQUEST_LIFETIME))
+      .paginate(options);
+    for (const { _id } of requests.page) await ctx.db.delete("operations", _id);
+    return requests;
+  },
+
+  /** Guests only ever compare with the newest value of a link, however old that one is. */
+  markers: async (ctx, now, options) => {
+    const markers = await ctx.db
+      .query("shareMarkers")
+      .withIndex("by_creation_time", (q) => q.lte("_creationTime", now - DAY))
+      .paginate(options);
+    const newest = new Map<Id<"shares">, Id<"shareMarkers"> | undefined>();
+    for (const { _id, shareId } of markers.page) {
+      if (!newest.has(shareId)) {
+        const marker = await ctx.db
+          .query("shareMarkers")
+          .withIndex("by_share_and_commit", (q) => q.eq("shareId", shareId))
+          .order("desc")
+          .first();
+        newest.set(shareId, marker?._id);
+      }
+      if (newest.get(shareId) !== _id) await ctx.db.delete("shareMarkers", _id);
+    }
+    return markers;
+  },
+
+  finishedPastes: (ctx, now, options) => deletePastes(ctx, true, now - PASTE_LIFETIME, options),
+  abandonedPastes: (ctx, now, options) => deletePastes(ctx, false, now - ABANDONED_AFTER, options),
+};
+
+async function deletePastes(
+  ctx: MutationCtx,
+  done: boolean,
+  untouchedSince: number,
+  options: PaginationOptions,
+): Promise<Page> {
+  const batches = await ctx.db
+    .query("batches")
+    .withIndex("by_done_and_touched", (q) => q.eq("done", done).lte("touchedAt", untouchedSince))
+    .paginate(options);
+  for (const { _id: batchId, touchedAt } of batches.page) {
+    // One from before we kept this. Its time starts now.
+    if (touchedAt === undefined) {
+      await ctx.db.patch("batches", batchId, { touchedAt: Date.now() });
+      continue;
+    }
+    const rows = await ctx.db
+      .query("batchRows")
+      .withIndex("by_batch_and_position", (q) => q.eq("batchId", batchId))
+      .collect();
+    for (const { _id } of rows) await ctx.db.delete("batchRows", _id);
+    await ctx.db.delete("batches", batchId);
+  }
+  return batches;
+}
+
+/** Called by the clock, see convex/crons.ts. */
+export const start = internalMutation({
+  args: {},
+  handler: async (ctx): Promise<void> => {
+    const now = Date.now();
+    for (const task of Object.keys(sweeps) as Task[]) {
+      await ctx.scheduler.runAfter(0, internal.jobs.retention.sweep, { task, now, cursor: null });
+    }
+  },
+});
+
+const PAGE = 50;
+
+/** One page of a sweep, which then asks for the next one. */
+export const sweep = internalMutation({
+  args: {
+    task,
+    /** When the sweep started. A cursor only fits the same question. */
+    now: v.number(),
+    cursor: v.union(v.string(), v.null()),
+  },
+  handler: async (ctx, { task, now, cursor }): Promise<void> => {
+    const page = await sweeps[task](ctx, now, { cursor, numItems: PAGE });
+    if (page.isDone) return;
+    const next = { task, now, cursor: page.continueCursor };
+    await ctx.scheduler.runAfter(0, internal.jobs.retention.sweep, next);
+  },
+});
+
+/** Few, because a contribution can have many pledges. */
+const IDEAS_PER_PAGE = 10;
+
+/**
+ * Deletes everything that says who chose what on a list. That something was chosen stays, so that
+ * the organiser still knows what was given.
+ */
+export const forgetGuests = internalMutation({
+  args: { listId: v.id("lists"), cursor: v.optional(v.string()) },
+  handler: async (ctx, { listId, cursor = null }): Promise<void> => {
+    const wishes = await ctx.db
+      .query("wishes")
+      .withIndex("by_list_and_order", (q) => q.eq("listId", listId))
+      .paginate({ cursor, numItems: IDEAS_PER_PAGE });
+    for (const { _id: wishId } of wishes.page) {
+      const commitments = await ctx.db
+        .query("commitments")
+        .withIndex("by_wish", (q) => q.eq("wishId", wishId))
+        .collect();
+      for (const commitment of commitments) await forget(ctx, commitment);
+    }
+    if (!wishes.isDone) {
+      const next = { listId, cursor: wishes.continueCursor };
+      await ctx.scheduler.runAfter(0, internal.jobs.retention.forgetGuests, next);
+    } else if (await ctx.db.get("lists", listId)) {
+      await ctx.db.patch("lists", listId, { guestsForgotten: true });
+    }
+  },
+});
+
+async function forget(ctx: MutationCtx, { _id }: Doc<"commitments">): Promise<void> {
+  const grants = await ctx.db
+    .query("receiptGrants")
+    .withIndex("by_commitment", (q) => q.eq("commitmentId", _id))
+    .collect();
+  const links = await ctx.db
+    .query("recoveries")
+    .withIndex("by_commitment", (q) => q.eq("commitmentId", _id))
+    .collect();
+  for (const grant of grants) await ctx.db.delete("receiptGrants", grant._id);
+  for (const link of links) await ctx.db.delete("recoveries", link._id);
+  // A link is often for one person only, so it can be as good as a name.
+  await ctx.db.patch("commitments", _id, { guestName: undefined, shareId: undefined });
+}

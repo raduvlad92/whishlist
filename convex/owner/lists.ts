@@ -15,6 +15,7 @@ import { announceEdit } from "../lib/shares.ts";
 import { currency, theme } from "../lib/validators.ts";
 import { insertWish, listedWishes, optionsOf, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireAccount, requireEditableList } from "./account.ts";
+import { giveUpBatches } from "./imports.ts";
 import { check, refuse } from "./input.ts";
 import { profileFor, tidyProfiles } from "./profiles.ts";
 import { activeShares, turnOffAll } from "./shares.ts";
@@ -240,6 +241,7 @@ export const close = mutation({
     const state = archive ? "archived" : "closed";
     await ctx.db.patch("lists", list._id, { state, closedAt: Date.now() });
     await turnOffAll(ctx, list._id);
+    await giveUpBatches(ctx, list._id);
     return null;
   },
 });

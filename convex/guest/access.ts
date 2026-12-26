@@ -1,5 +1,6 @@
 import { isHeld } from "../../shared/commitments.ts";
 import type { Progress, Receipt } from "../../shared/contracts.ts";
+import { KEPT_AFTER_CLOSING } from "../../shared/lists.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { getGoal, progressOf } from "../lib/pledges.ts";
@@ -9,8 +10,6 @@ const DAY = 24 * 60 * 60 * 1000;
 export const SHARE_GRANT_LIFETIME = 30 * DAY;
 /** A guest may reserve months ahead, so managing a gift outlives browsing access. */
 export const RECEIPT_GRANT_LIFETIME = 365 * DAY;
-/** How long guests can still look up what they chose on a list that was closed. */
-const RECEIPT_AFTER_CLOSING = 30 * DAY;
 const MAX_RECEIPTS = 100;
 
 export async function findSession(
@@ -181,7 +180,7 @@ export async function findGift(
   if (!commitment) return null;
   const wish = await ctx.db.get("wishes", commitment.wishId);
   const list = wish && (await ctx.db.get("lists", wish.listId));
-  if (list && list.closedAt !== null && list.closedAt + RECEIPT_AFTER_CLOSING <= now) return null;
+  if (list && list.closedAt !== null && list.closedAt + KEPT_AFTER_CLOSING <= now) return null;
   return { commitment, wish, list };
 }
 

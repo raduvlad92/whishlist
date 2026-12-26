@@ -77,7 +77,7 @@
   "private_link_failed": "Der Link konnte nicht erstellt werden. Prüf deine Verbindung und versuch es noch einmal.",
   "name_leave": "Namen hinterlassen",
   "name_label": "Dein Name",
-  "name_hint": "Ihn sieht nur, wer die Liste führt und nachschaut, was ausgesucht wurde. Andere Gäste sehen ihn nie.",
+  "name_hint": "Ihn sieht nur, wer die Liste führt und nachschaut, was ausgesucht wurde. Andere Gäste sehen ihn nie. 30 Tage nach dem Schließen der Liste wird er gelöscht.",
   "name_left": "Du hast den Namen „{name}“ hinterlassen. Nur wer die Liste führt, kann ihn sehen.",
   "name_change": "Namen ändern",
   "name_remove": "Namen entfernen",
@@ -197,6 +197,8 @@
   "chosen_free": "Noch frei",
   "chosen_withdrawn": "Nicht mehr auf der Liste",
   "chosen_withdrawn_hint": "Das wurde ausgesucht, bevor du es entfernt hast.",
+  "names_until": "Nach dem {date} löschen wir die Namen deiner Gäste. Notiere dir vorher, bei wem du dich bedanken möchtest.",
+  "names_deleted": "Falls Gäste dir ihren Namen hinterlassen haben, haben wir ihn 30 Tage nach dem Schließen der Liste gelöscht.",
   "chosen_as": "Ausgesucht, als es noch „{title}“ hieß",
   "gift_from": "Von {name}",
   "state_reserved": "Reserviert",
@@ -217,7 +219,7 @@
   "pledge_cancelled": "Die Zusage über {amount} wurde gestrichen.",
   "close_list": "Diese Liste schließen",
   "close_question": "Diese Liste endgültig schließen?",
-  "close_consequence_shared": "Alle Links funktionieren sofort nicht mehr. Gäste können noch 30 Tage lang nachsehen, was sie ausgesucht haben, aber niemand kann mehr etwas ändern. Eine geschlossene Liste lässt sich nicht wieder öffnen.",
+  "close_consequence_shared": "Alle Links funktionieren sofort nicht mehr, und niemand kann mehr etwas ändern. Gäste können noch 30 Tage lang nachsehen, was sie ausgesucht haben. Danach löschen wir auch die Namen, die sie dir vielleicht hinterlassen haben. Eine geschlossene Liste lässt sich nicht wieder öffnen.",
   "close_consequence_draft": "Du kannst sie weiterhin lesen und kopieren, aber nicht mehr ändern. Eine geschlossene Liste lässt sich nicht wieder öffnen.",
   "close_yes": "Ja, schließen",
   "close_and_archive": "Schließen und archivieren",
@@ -336,6 +338,7 @@
   "review_done": "Hier ist alles entschieden",
   "review_next": "Weiter mit dem Rest",
   "review_later": "Später weitermachen",
+  "review_deadline": "Links, über die du nicht entscheidest, werden nach 30 Tagen gelöscht.",
   "links_waiting": [
     {
       "declarations": [

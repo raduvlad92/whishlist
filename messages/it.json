@@ -77,7 +77,7 @@
   "private_link_failed": "Non siamo riusciti a creare il link. Controlla la connessione e riprova.",
   "name_leave": "Lascia il tuo nome",
   "name_label": "Il tuo nome",
-  "name_hint": "Chi gestisce la lista lo vede se controlla che cosa è stato scelto. Gli altri invitati non lo vedono mai.",
+  "name_hint": "Chi gestisce la lista lo vede se controlla che cosa è stato scelto. Gli altri invitati non lo vedono mai. Viene cancellato 30 giorni dopo la chiusura della lista.",
   "name_left": "Hai lasciato il nome «{name}». Può vederlo solo chi gestisce la lista.",
   "name_change": "Cambia il nome",
   "name_remove": "Togli il nome",
@@ -197,6 +197,8 @@
   "chosen_free": "Ancora disponibile",
   "chosen_withdrawn": "Non più nella lista",
   "chosen_withdrawn_hint": "Qualcuno l’ha scelto prima che tu lo togliessi.",
+  "names_until": "Ultimo giorno con i nomi dei tuoi invitati: {date}. Poi li cancelliamo, quindi annota prima chi vuoi ringraziare.",
+  "names_deleted": "Se gli invitati ti avevano lasciato il loro nome, lo abbiamo cancellato 30 giorni dopo la chiusura della lista.",
   "chosen_as": "Scelto quando si chiamava «{title}»",
   "gift_from": "Da {name}",
   "state_reserved": "Prenotato",
@@ -217,7 +219,7 @@
   "pledge_cancelled": "La promessa di {amount} è stata annullata.",
   "close_list": "Chiudi questa lista",
   "close_question": "Chiudere questa lista per sempre?",
-  "close_consequence_shared": "Tutti i link smettono subito di funzionare. Per altri 30 giorni gli invitati possono rivedere che cosa hanno scelto, ma nessuno può più cambiare nulla. Una lista chiusa non si può riaprire.",
+  "close_consequence_shared": "Tutti i link smettono subito di funzionare e nessuno può più cambiare nulla. Per altri 30 giorni gli invitati possono rivedere che cosa hanno scelto. Dopo cancelliamo anche i nomi che ti hanno eventualmente lasciato. Una lista chiusa non si può riaprire.",
   "close_consequence_draft": "Puoi ancora leggerla e copiarla, ma non più cambiarla. Una lista chiusa non si può riaprire.",
   "close_yes": "Sì, chiudi",
   "close_and_archive": "Chiudi e archivia",
@@ -336,6 +338,7 @@
   "review_done": "Qui hai deciso tutto",
   "review_next": "Continua con il resto",
   "review_later": "Finisci più tardi",
+  "review_deadline": "I link su cui non decidi vengono cancellati dopo 30 giorni.",
   "links_waiting": [
     {
       "declarations": [

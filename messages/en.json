@@ -77,7 +77,7 @@
   "private_link_failed": "We couldn’t create the link. Check your connection and try again.",
   "name_leave": "Leave your name",
   "name_label": "Your name",
-  "name_hint": "The organiser sees it if they look up what was chosen. Other guests never do.",
+  "name_hint": "The organiser sees it if they look up what was chosen. Other guests never do. It is deleted 30 days after the list is closed.",
   "name_left": "You left the name “{name}”. Only the organiser can see it.",
   "name_change": "Change my name",
   "name_remove": "Remove my name",
@@ -197,6 +197,8 @@
   "chosen_free": "Still available",
   "chosen_withdrawn": "No longer on the list",
   "chosen_withdrawn_hint": "Somebody chose this before you removed it.",
+  "names_until": "We delete your guests’ names after {date}. Write down whom you want to thank before then.",
+  "names_deleted": "If guests left you their names, we deleted those 30 days after you closed the list.",
   "chosen_as": "Chosen when it was called “{title}”",
   "gift_from": "From {name}",
   "state_reserved": "Reserved",
@@ -217,7 +219,7 @@
   "pledge_cancelled": "The pledge of {amount} was cancelled.",
   "close_list": "Close this list",
   "close_question": "Close this list for good?",
-  "close_consequence_shared": "Every link stops working at once. Guests can look up what they chose for another 30 days, but nobody can change anything any more. A closed list can’t be opened again.",
+  "close_consequence_shared": "Every link stops working at once, and nobody can change anything any more. Guests can look up what they chose for another 30 days. After that, we also delete any names they left for you. A closed list can’t be opened again.",
   "close_consequence_draft": "You can still read and copy it, but not change it any more. A closed list can’t be opened again.",
   "close_yes": "Yes, close it",
   "close_and_archive": "Close and archive",
@@ -336,6 +338,7 @@
   "review_done": "Everything here is decided",
   "review_next": "Continue with the rest",
   "review_later": "Finish later",
+  "review_deadline": "Links that you leave undecided are deleted after 30 days.",
   "links_waiting": [
     {
       "declarations": [

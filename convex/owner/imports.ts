@@ -120,6 +120,7 @@ async function saveBatch(
     draftKey,
     rest: rest.map(({ text }) => text).join("\n"),
     done: false,
+    touchedAt: Date.now(),
   });
   for (const [index, row] of pasted.slice(0, LIMITS.rowsPerBatch).entries()) {
     const undecided = { price: null, accepted: false, skipped: false, wishId: null };
@@ -149,10 +150,18 @@ export const startNext = mutation({
   },
 });
 
+/** Called after every decision, because what nobody touches for long gets deleted. */
 async function updateDone(ctx: MutationCtx, batchId: Id<"batches">): Promise<void> {
   const batch = (await ctx.db.get("batches", batchId))!;
   const done = batch.rest === "" && (await rowsOf(ctx, batchId)).every(isDecided);
-  if (done !== batch.done) await ctx.db.patch("batches", batchId, { done });
+  await ctx.db.patch("batches", batchId, { done, touchedAt: Date.now() });
+}
+
+/** For a list that was just closed. Nobody can decide about anything on it any more. */
+export async function giveUpBatches(ctx: MutationCtx, listId: Id<"lists">): Promise<void> {
+  for (const { _id } of await unfinishedBatches(ctx, listId)) {
+    await ctx.db.patch("batches", _id, { done: true, touchedAt: Date.now() });
+  }
 }
 
 /**
@@ -283,8 +292,10 @@ export const edit = mutation({
 export const accept = mutation({
   args: { rowId: v.string() },
   handler: async (ctx, { rowId }): Promise<null> => {
-    const { row } = await requireRow(ctx, rowId);
-    if (!row.wishId) await ctx.db.patch("batchRows", row._id, { accepted: true });
+    const { row, batch } = await requireRow(ctx, rowId);
+    if (row.wishId) return null;
+    await ctx.db.patch("batchRows", row._id, { accepted: true });
+    await updateDone(ctx, batch._id);
     return null;
   },
 });

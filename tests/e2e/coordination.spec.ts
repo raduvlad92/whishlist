@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { guestWishes, openLink, seedLeo } from "../backend.ts";
+import { internal } from "../../convex/_generated/api.js";
+import { servicePaths } from "../../shared/contracts.ts";
+import { callService, guestWishes, openLink, runMutation, seedLeo } from "../backend.ts";
 import { type Link, withTelescope } from "../fixtures/leo.ts";
 import {
   addressOf,
@@ -15,6 +17,7 @@ test.afterEach(async ({ browser }) => {
   await Promise.all(browser.contexts().map((context) => context.close()));
 });
 
+const DAY = 24 * 60 * 60 * 1000;
 const PUZZLE = "One space puzzle";
 const FUND = "A telescope fund";
 const card = (page: Page, name: string) => page.getByRole("article", { name });
@@ -248,4 +251,30 @@ test("a guest leaves a name, changes it and takes it back", async ({ browser, pa
   await name.fill("Maria and Tom");
   await name.press("Enter");
   await expect(section(page, "Chosen")).toContainText("€70 From Maria and Tom");
+});
+
+test("the names go a month after the list was closed", async ({ page }) => {
+  const seeded = await seedLeo(withTelescope);
+  const { listId, links } = seeded;
+  const maria = await takeElsewhere(links.family);
+  const { id: receiptId } = await maria.reserveMars();
+  const { sessionDigest } = maria;
+  await callService(servicePaths.name, { sessionDigest, receiptId, name: "Maria" });
+  const closedAt = Date.now() - 29 * DAY;
+  await runMutation(internal.testing.setClosed, { listId, closedAt });
+
+  await openList(page, seeded);
+  await reveal(page);
+  await expect(section(page, "Chosen")).toContainText("From Maria");
+  await expect(page.getByText(/^We delete your guests’ names after .* 20\d\d\./)).toBeVisible();
+  await expectAccessible(page);
+
+  // Two days later, and the night after that.
+  await runMutation(internal.testing.setClosed, { listId, closedAt: closedAt - 2 * DAY });
+  const { sweep } = internal.jobs.retention;
+  await runMutation(sweep, { task: "closedLists", now: Date.now(), cursor: null });
+  await expect(page.getByText("If guests left you their names, we deleted those")).toBeVisible();
+  await expect(section(page, "Chosen")).toContainText("Mars · Reserved");
+  await expect(section(page, "Chosen")).not.toContainText("Maria");
+  await expectAccessible(page);
 });

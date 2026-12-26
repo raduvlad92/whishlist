@@ -3,6 +3,12 @@ export type ListState = "draft" | "active" | "closed" | "archived";
 /** Whether a list can still be changed and shared. Once that ends, it never comes back. */
 export const isOpen = ({ state }: { state: ListState }) => state === "draft" || state === "active";
 
+/**
+ * How long guests can still look up what they chose on a list that was closed. After that, we delete
+ * whatever says who they are.
+ */
+export const KEPT_AFTER_CLOSING = 30 * 24 * 60 * 60 * 1000;
+
 type Dated = { occasionDate: string | null };
 
 /** Dates are written like "2027-03-14", so comparing the text compares the days. */
