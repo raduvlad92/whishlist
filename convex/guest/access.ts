@@ -217,7 +217,7 @@ type Circumstances = Pick<Receipt, "readOnly" | "withdrawn"> & {
 
 /** Without the list, all that is left is what the guest agreed to and may still have to change. */
 function toReceipt(
-  { _id: id, optionId, snapshot, pledged, state, revision }: Doc<"commitments">,
+  { _id: id, optionId, snapshot, pledged, guestName, ...current }: Doc<"commitments">,
   { canOpenList, progress, ...circumstances }: Circumstances,
 ): Receipt {
   const { offers = [], listTitle = null, ...agreed } = snapshot;
@@ -226,5 +226,7 @@ function toReceipt(
     pledged !== undefined && agreed.price
       ? { amount: { ...agreed.price, amountMinor: pledged }, progress }
       : null;
-  return { id, optionId, ...agreed, ...fromList, pledge, state, revision, ...circumstances };
+  const { state, revision } = current;
+  const own = { pledge, guestName: guestName ?? null, state, revision };
+  return { id, optionId, ...agreed, ...fromList, ...own, ...circumstances };
 }

@@ -4,6 +4,7 @@ import type {
   ErrorBody,
   ErrorCode,
   ListView,
+  NameRequest,
   PledgeRequest,
   PrivateLink,
   Receipt,
@@ -54,5 +55,7 @@ export const recover = (request: RecoverRequest) =>
   call<object>("/api/recovery/exchange", request);
 export const changeReceipt = (receiptId: string, request: ChangeRequest) =>
   call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/change`, request);
+export const leaveName = (receiptId: string, request: NameRequest) =>
+  call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/name`, request);
 export const adjustPledge = (receiptId: string, request: AdjustRequest) =>
   call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/pledge`, request);

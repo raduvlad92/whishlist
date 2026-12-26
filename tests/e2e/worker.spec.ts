@@ -110,6 +110,30 @@ test("the mark of an organiser's browser is out of reach for scripts", async ({ 
   expect(await (await mark()).json()).not.toEqual({ digest });
 });
 
+test("a name is short, on one line and only for one's own gift", async ({ playwright }) => {
+  const { links } = await seedLeo();
+  const open = () => playwright.request.newContext({ baseURL: origin });
+  const phone = await open();
+  const list = await (await send(phone, "/api/guest/exchange", links.class)).json();
+  const [{ id: wishId, view, options }] = list.wishes;
+  const { publicId } = links.class;
+  const choice = { publicId, wishId, view, optionId: options[0].id, requestKey: randomSecret() };
+  const { receipt } = await (await send(phone, "/api/guest/reservations", choice)).json();
+  const leave = async (name: unknown, context = phone) =>
+    (await send(context, `/api/receipts/${receipt.id}/name`, { name })).status();
+  for (const name of ["", "  ", "x".repeat(41), "Maria\nBuy this", 7]) {
+    expect(await leave(name)).toBe(400);
+  }
+  expect(await leave("  Zoë & Tom 🎁 ")).toBe(200);
+  const { receipts } = await (await phone.get("/api/receipts")).json();
+  expect(receipts).toEqual([expect.objectContaining({ guestName: "Zoë & Tom 🎁" })]);
+
+  const stranger = await open();
+  expect(await leave("Eve", stranger)).toBe(404);
+  await send(stranger, "/api/guest/exchange", links.class);
+  expect(await leave("Eve", stranger)).toBe(404);
+});
+
 test("a private link gives a browser a session of its own, out of reach for scripts", async ({
   playwright,
 }) => {

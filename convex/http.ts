@@ -6,6 +6,7 @@ import {
   exchangeCall,
   issueCall,
   listCall,
+  nameCall,
   pledgeCall,
   receiptsCall,
   recoverCall,
@@ -112,6 +113,11 @@ serviceRoute(servicePaths.change, changeCall, async (ctx, input) =>
 serviceRoute(servicePaths.adjust, adjustCall, async (ctx, input) =>
   answerOf(await ctx.runMutation(internal.guest.pledges.adjust, input)),
 );
+
+serviceRoute(servicePaths.name, nameCall, async (ctx, input) => {
+  const receipt = await ctx.runMutation(internal.guest.receipts.name, input);
+  return receipt ? ok({ receipt }) : unavailable;
+});
 
 serviceRoute(servicePaths.issue, issueCall, async (ctx, input) => {
   const issued = await ctx.runMutation(internal.guest.recovery.issue, input);

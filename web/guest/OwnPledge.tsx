@@ -8,6 +8,7 @@ import { Question, useQuestion } from "../ui/Question.tsx";
 import { priceText } from "../ui/words.ts";
 import { adjustPledge, changeReceipt } from "./api.ts";
 import type { OwnProps } from "./Commitment.tsx";
+import { GuestName } from "./GuestName.tsx";
 import { PledgeForm } from "./PledgeForm.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
@@ -107,6 +108,9 @@ export function OwnPledge({ receipt, pledge, disabled = false, ...props }: Props
             {m.release()}
           </Button>
         </div>
+      )}
+      {!receipt.readOnly && (
+        <GuestName receipt={receipt} disabled={busy} {...{ onChanged, onOutdated }} />
       )}
       {!receipt.readOnly && <WayBack receiptId={receipt.id} />}
     </div>

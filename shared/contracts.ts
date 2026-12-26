@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COMMITMENT_ACTIONS, type CommitmentState } from "./commitments.ts";
+import { COMMITMENT_ACTIONS, type CommitmentState, GUEST_NAME_LENGTH } from "./commitments.ts";
 import type { PublicKind, Term } from "./kinds.ts";
 import type { Language } from "./languages.ts";
 import type { Price } from "./money.ts";
@@ -56,6 +56,21 @@ export const changeRequest = z.strictObject({
 });
 export type ChangeRequest = z.infer<typeof changeRequest>;
 
+/**
+ * Tells the organiser who a gift is from. Null takes the name back. Doing it twice changes nothing
+ * more, so unlike other changes it needs no request key.
+ */
+export const nameRequest = z.strictObject({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(GUEST_NAME_LENGTH)
+    .regex(/^\P{Cc}+$/u)
+    .nullable(),
+});
+export type NameRequest = z.infer<typeof nameRequest>;
+
 /** Lets this browser manage the gift that a private link is for. */
 export const recoverRequest = z.strictObject({ secret: digest, requestKey });
 export type RecoverRequest = z.infer<typeof recoverRequest>;
@@ -83,6 +98,7 @@ export const receiptsCall = z.strictObject({ sessionDigest: digest });
 export const changeCall = changeRequest.extend({ receiptId: opaque, sessionDigest: digest });
 export const pledgeCall = pledgeRequest.extend({ sessionDigest: digest });
 export const adjustCall = adjustRequest.extend({ receiptId: opaque, sessionDigest: digest });
+export const nameCall = nameRequest.extend({ receiptId: opaque, sessionDigest: digest });
 export const issueCall = z.strictObject({
   receiptId: opaque,
   sessionDigest: digest,
@@ -100,6 +116,7 @@ export const servicePaths = {
   change: "/service/guest/change",
   pledge: "/service/guest/pledge",
   adjust: "/service/guest/adjust",
+  name: "/service/guest/name",
   issue: "/service/guest/issue",
   recover: "/service/guest/recover",
 } as const;
@@ -133,6 +150,8 @@ export type Receipt = {
    * the guest can't open the list any more.
    */
   pledge: { amount: Price; progress: Progress | null } | null;
+  /** What this guest wants to be called. Only they see it, and the organiser after a warning. */
+  guestName: string | null;
   state: CommitmentState;
   revision: number;
   /** The organiser closed the list, so this can no longer be changed. */

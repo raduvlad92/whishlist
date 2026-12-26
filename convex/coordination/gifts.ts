@@ -29,6 +29,8 @@ type Taken = {
   optionLabel: string;
   /** Only for a contribution. */
   amount: Price | null;
+  /** Null unless the guest left one. */
+  name: string | null;
   state: CommitmentState;
   isLate: boolean;
 };
@@ -40,17 +42,17 @@ type Overview = {
   withdrawn: boolean;
   /** Only for a contribution. */
   progress: Progress | null;
-  /** At most one for a gift. Says what was chosen and never who did, which nobody asked them. */
+  /** At most one for a gift. Says who chose it only if they wanted that. */
   taken: Taken[];
 };
 
 function describe({ _id, ...commitment }: Doc<"commitments">, now: number): Taken {
-  const { revision, snapshot, pledged, state, _creationTime } = commitment;
+  const { revision, snapshot, pledged, guestName: name = null, state, _creationTime } = commitment;
   const { wishTitle, optionLabel, price } = snapshot;
   const amount = pledged !== undefined && price ? { ...price, amountMinor: pledged } : null;
   // Whether a pledge was paid is not for this app to know, so it can't be late either.
   const isLate = !amount && state === "reserved" && _creationTime + LATE <= now;
-  return { id: _id, revision, wishTitle, optionLabel, amount, state, isLate };
+  return { id: _id, revision, wishTitle, optionLabel, amount, name, state, isLate };
 }
 
 async function takenOf(ctx: QueryCtx, wish: Doc<"wishes">): Promise<Doc<"commitments">[]> {

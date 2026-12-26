@@ -142,6 +142,7 @@ function Row({ wish, canCancel, onNews }: RowProps) {
       <div className="min-w-0 flex-1">
         <h3 className="text-lg leading-snug font-bold long-words">{title}</h3>
         {details && <p className="wrap-anywhere">{details.filter(Boolean).join(" · ")}</p>}
+        {gift?.name && <p className="wrap-anywhere">{m.gift_from({ name: gift.name })}</p>}
         {gift && gift.wishTitle !== title && (
           <p className="text-muted wrap-anywhere">{m.chosen_as({ title: gift.wishTitle })}</p>
         )}
@@ -151,7 +152,9 @@ function Row({ wish, canCancel, onNews }: RowProps) {
             title={title}
             action={m.free_it()}
             question={m.free_question()}
-            consequence={m.free_consequence()}
+            consequence={
+              gift.name ? m.free_consequence_named({ name: gift.name }) : m.free_consequence()
+            }
             yes={m.free_yes()}
             no={m.free_no()}
             done={m.freed({ title })}
@@ -175,13 +178,16 @@ type PledgeProps = Omit<RowProps, "wish"> & { pledge: Taken; title: string };
 
 function Pledge({ pledge, title, canCancel, onNews }: PledgeProps) {
   const amount = amountOf(pledge.amount!);
+  const from = pledge.name && m.gift_from({ name: pledge.name });
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 py-1 has-[[role=group]]:pb-4">
-      <p className="py-2 font-bold">{amount}</p>
+      <p className="py-2 wrap-anywhere">
+        <span className="font-bold">{amount}</span> {from}
+      </p>
       {canCancel && (
         <Cancel
           gift={pledge}
-          title={`${title}, ${amount}`}
+          title={[title, amount, pledge.name].filter(Boolean).join(", ")}
           action={m.cancel_pledge()}
           question={m.cancel_pledge_question({ amount })}
           consequence={m.cancel_pledge_consequence()}

@@ -54,13 +54,66 @@ test("the organiser can look up what was chosen, but not by whom", async () => {
     taken: [{ amount: { amountMinor: 20_00, currency: "EUR" }, isLate: false }],
   });
   // Neither which link they had, nor when exactly, because that could give them away.
-  const fields = ["amount", "id", "isLate", "optionLabel", "revision", "state", "wishTitle"];
+  const fields = ["amount", "id", "isLate", "name", "optionLabel", "revision", "state", "wishTitle"];
   expect(Object.keys(puzzle!.taken[0]!).sort()).toEqual(fields);
+  expect(puzzle!.taken[0]!.name).toBeNull();
 
   await change(parent, receipt, "confirm");
   expect((await review())![0]!.taken).toMatchObject([{ state: "bought" }]);
   expect(await review(stranger)).toBeNull();
   await expect(t.query(api.coordination.gifts.review, { listId: "x" })).rejects.toThrow();
+});
+
+test("a guest can leave a name, which only the organiser sees", async () => {
+  const context = await withMarsReserved();
+  const { review, pledge, leaveName, view, read, mine, links, parent, grandma, receipt } = context;
+  const { tablesUpdatedBy } = context;
+  const nameOf = async (index: number) => (await review())![index]!.taken[0]?.name;
+  const before = await view(links.family, grandma);
+
+  const signed = await leaveName(parent, receipt, "Maria's mum");
+  // Still the same version, so that a page which is open elsewhere can go on.
+  expect(signed).toEqual({ ...receipt, guestName: "Maria's mum" });
+  expect(await mine(parent)).toEqual([signed]);
+  expect(await nameOf(0)).toBe("Maria's mum");
+  // Nobody else can tell, not even that something changed.
+  expect(await view(links.family, grandma)).toEqual(before);
+  expect(JSON.stringify(await read(links.leo, (await context.exchange(links.leo))!))).not.toContain(
+    "Maria",
+  );
+
+  await leaveName(grandma, await pledge(grandma, 20), "Grandma");
+  expect(await nameOf(1)).toBe("Grandma");
+  expect(await tablesUpdatedBy(() => leaveName(parent, receipt, null))).toEqual(["commitments"]);
+  expect(await nameOf(0)).toBeNull();
+});
+
+test("a name belongs to whoever has the gift, for as long as they have it", async () => {
+  const context = await withMarsReserved();
+  const { t, change, cancel, reserve, leaveName, closeList, links, parent, grandma } = context;
+  const { receipt } = context;
+  expect(await leaveName(grandma, receipt, "Grandma")).toBeNull();
+  expect(await leaveName("nobody", receipt, "Nobody")).toBeNull();
+
+  const names = async () =>
+    (await t.run((ctx) => ctx.db.query("commitments").collect())).map(({ guestName }) => guestName);
+  await leaveName(parent, receipt, "Maria");
+  await change(parent, receipt, "release");
+  expect(await names()).toEqual([undefined]);
+  expect(await leaveName(parent, receipt, "Maria")).toBeNull();
+
+  const second = await reserve(links.class, parent, "Moon");
+  if (second.outcome !== "reserved") throw new Error("Could not reserve");
+  expect(second.receipt.guestName).toBeNull();
+  await cancel(second.receipt);
+  expect(await leaveName(parent, second.receipt, "Maria")).toBeNull();
+
+  const third = await reserve(links.family, grandma, "Galaxy");
+  if (third.outcome !== "reserved") throw new Error("Could not reserve");
+  await leaveName(grandma, third.receipt, "Grandma");
+  await closeList();
+  expect(await leaveName(grandma, third.receipt, null)).toBeNull();
+  expect((await context.review())![0]!.taken).toMatchObject([{ name: "Grandma" }]);
 });
 
 test("only what was reserved a week ago and not bought is worth asking about", async () => {

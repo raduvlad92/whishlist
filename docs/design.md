@@ -33,7 +33,8 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 5. Your own gifts come first when you return.
 6. A gift belongs to one browser, so its card says what to do before leaving that browser, and offers a private link. It never insists.
 7. Tools appear when they help. Searching starts at nine ideas, "Available" once something is taken, and a price limit has to leave at least three ideas.
-8. If the organiser cancels something, it stays where it was and says so until the guest has pressed **Got it**.
+8. Leaving a name for the organiser is a quiet offer on a gift that is already chosen, never a question on the way there. It says who will see it before anything is typed.
+9. If the organiser cancels something, it stays where it was and says so until the guest has pressed **Got it**.
 
 **For organisers**
 

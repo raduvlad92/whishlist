@@ -248,6 +248,8 @@ export default defineSchema({
     ),
     /** Only for a contribution, in the minor units of its target. The guest can change it. */
     pledged: v.optional(v.number()),
+    /** Only if the guest left one for the organiser. Goes when they let go of the gift. */
+    guestName: v.optional(v.string()),
     revision: v.number(),
     /** What the guest agreed to. Later edits by the owner never change it. */
     snapshot: v.object({

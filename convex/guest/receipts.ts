@@ -4,7 +4,7 @@ import type { Receipt } from "../../shared/contracts.ts";
 import { internalMutation, internalQuery } from "../_generated/server";
 import { changeTotal, getGoal } from "../lib/pledges.ts";
 import { freeSlot } from "../lib/slots.ts";
-import { findSession, heldGifts } from "./access.ts";
+import { findSession, heldGifts, openReceipt } from "./access.ts";
 import {
   amend,
   amended,
@@ -40,7 +40,8 @@ export const change = internalMutation({
     const isPossible = pledged === undefined || action === "release";
     if (!state || !isPossible) return conflict("receipt_changed");
 
-    await amend(ctx, begun.edit, { state });
+    // Whose it was is nobody's business any more.
+    await amend(ctx, begun.edit, state === "released" ? { state, guestName: undefined } : { state });
     // Other guests see "covered" for a bought gift and a reserved one alike, so only a release is
     // news to them. Telling them about the rest would give away that something happened.
     if (state === "released" && isHeld(receipt.state)) {
@@ -48,5 +49,23 @@ export const change = internalMutation({
       else await changeTotal(ctx, await getGoal(ctx, wishId), -pledged);
     }
     return amended(ctx, begun.edit);
+  },
+});
+
+/**
+ * Leaves a name for the organiser, or takes it back. Other guests never see it, so nothing changes
+ * for them. It does not count as a new version of the receipt either, because the gift is the same.
+ */
+export const name = internalMutation({
+  args: { sessionDigest: v.string(), receiptId: v.string(), name: v.union(v.string(), v.null()) },
+  handler: async (ctx, { sessionDigest, receiptId, name }): Promise<Receipt | null> => {
+    const now = Date.now();
+    const session = await findSession(ctx, sessionDigest, now);
+    const commitmentId = ctx.db.normalizeId("commitments", receiptId);
+    if (!session || !commitmentId) return null;
+    const receipt = await openReceipt(ctx, session, commitmentId, now);
+    if (!receipt || receipt.readOnly || !isHeld(receipt.state)) return null;
+    await ctx.db.patch("commitments", commitmentId, { guestName: name ?? undefined });
+    return { ...receipt, guestName: name };
   },
 });
