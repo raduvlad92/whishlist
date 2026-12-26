@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
-
-export const CONVEX_DEPLOYMENT = "terrific-guanaco-333";
+import { CONVEX_DEPLOYMENT } from "./online.ts";
 
 /**
  * What the free plan includes every month, see https://docs.convex.dev/production/state/limits.

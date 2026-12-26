@@ -13,6 +13,8 @@ export default defineConfig({
       },
       // Needs a running backend. Use `npm run test:race`.
       { test: { name: "race", include: ["tests/race/**/*.test.ts"], testTimeout: 60_000 } },
+      // Replaces everything in that backend, so nothing else can run. Use `npm run test:restore`.
+      { test: { name: "restore", include: ["tests/restore/**/*.test.ts"], testTimeout: 300_000 } },
     ],
   },
 });

@@ -93,7 +93,11 @@ export const seedList = internalMutation({
         };
       });
       const shown = selected.filter(({ optionIds }) => optionIds.length > 0);
-      await insertShare(ctx, { listId, draftKey: newOpaqueValue(), expiresAt: null, ...share }, shown);
+      await insertShare(
+        ctx,
+        { listId, draftKey: newOpaqueValue(), expiresAt: null, ...share },
+        shown,
+      );
     }
     return {
       listId,
@@ -189,5 +193,19 @@ export const inspectPicture = internalQuery({
   handler: (ctx, { pictureId }) => {
     assertNotProduction();
     return ctx.db.get("pictures", pictureId);
+  },
+});
+
+/** So that it is time for it again. */
+export const forgetJob = internalMutation({
+  args: { job: v.string() },
+  handler: async (ctx, { job }): Promise<null> => {
+    assertNotProduction();
+    const run = await ctx.db
+      .query("jobRuns")
+      .withIndex("by_job", (q) => q.eq("job", job))
+      .unique();
+    if (run) await ctx.db.delete("jobRuns", run._id);
+    return null;
   },
 });

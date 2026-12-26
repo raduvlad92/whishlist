@@ -18,6 +18,7 @@ const settings = Object.fromEntries(
     .split("\n")
     .flatMap((line) => (/^\w+=/.test(line) ? [line.trim().split(/=(.*)/s).slice(0, 2)] : [])),
 ) as Record<string, string>;
+export const siteUrl = settings.VITE_CONVEX_SITE_URL!;
 const { adminKey } = JSON.parse(readFileSync(".convex/local/default/config.json", "utf8"));
 
 const admin = new ConvexHttpClient(settings.VITE_CONVEX_URL!);
@@ -88,7 +89,7 @@ export async function post<T = unknown>(
   body: string,
   headers: Record<string, string> = {},
 ): Promise<Reply<T>> {
-  const url = settings.VITE_CONVEX_SITE_URL + path;
+  const url = siteUrl + path;
   const response = await fetch(url, { method: "POST", body, headers });
   const text = await response.text();
   try {

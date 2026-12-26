@@ -24,6 +24,7 @@ import { randomSecret, sha256 } from "../shared/crypto.ts";
 import type { Health } from "../shared/health.ts";
 import { isPictureSize, type Picture } from "../shared/pictures.ts";
 import { networkOf } from "./address.ts";
+import { backUp } from "./backup.ts";
 import { readBytes } from "./body.ts";
 import { callConvex, type ConvexReply } from "./convex.ts";
 import type { Env } from "./env.ts";
@@ -434,5 +435,9 @@ app.onError((error, c) => {
 export default {
   fetch: app.fetch,
   /** Several times a day, see cloudflare.config.ts. */
-  scheduled: (_: unknown, env: Env) => sweep(env),
+  scheduled: async (_: unknown, env: Env): Promise<void> => {
+    // Whatever goes wrong with one of them must not end the other.
+    const results = await Promise.allSettled([sweep(env), backUp(env)]);
+    for (const result of results) if (result.status === "rejected") throw result.reason;
+  },
 };

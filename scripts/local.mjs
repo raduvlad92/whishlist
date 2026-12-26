@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { exportJWK, generateKeyPair } from "jose";
 import { randomSecret } from "../shared/crypto.ts";
+import { createBackupKey, publicHalf } from "./backupKey.ts";
 import { SHOPS } from "../shared/shops.ts";
 import { MAILBOX, startMailbox } from "./mailbox.mjs";
 import { SHOP_PROXY, startShops } from "./shops.mjs";
@@ -17,14 +18,17 @@ if (!command) throw new Error("Usage: node scripts/local.mjs <command>");
 /** Every clone makes its own keys, so none ever needs to be committed or shared. */
 async function localKeys() {
   const saved = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, "utf8")) : {};
-  if (saved.linkKey) return saved;
+  if (saved.backupKey) return saved;
   const { privateKey, publicKey } = await generateKeyPair("ES256", { extractable: true });
   const kid = "local-test-issuer";
   const keys = {
+    backupKey: await createBackupKey(),
     serviceKey: { id: "local", secret: randomSecret() },
     linkKey: { id: "local", secret: randomSecret() },
     ownerPrivateJwk: { ...(await exportJWK(privateKey)), kid, alg: "ES256" },
     ownerJwks: { keys: [{ ...(await exportJWK(publicKey)), kid, alg: "ES256", use: "sig" }] },
+    // What is there already stays, because the database was made with it.
+    ...saved,
   };
   mkdirSync(".local", { recursive: true });
   writeFileSync(KEYS_FILE, JSON.stringify(keys, null, 2));
@@ -66,6 +70,7 @@ writeFileSync(
     // Where the tests run. `npm run dev` has another port, which it shows in the terminal.
     "APP_URL=http://127.0.0.1:4173",
     `RESEND_URL=${MAILBOX}`,
+    `BACKUP_KEY='${JSON.stringify(publicHalf(keys.backupKey))}'`,
     // Set SHOPS=none in the terminal to see the app without any.
     `SHOPS=${process.env.SHOPS || Object.keys(SHOPS).join(" ")}`,
     `SHOP_PROXY=${SHOP_PROXY}`,

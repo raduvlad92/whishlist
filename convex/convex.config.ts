@@ -25,6 +25,8 @@ export default defineApp({
     SHOPS: v.optional(v.string()),
     /** Only on machines of our own, which have small shops instead. See scripts/shops.mjs. */
     SHOP_PROXY: v.optional(v.string()),
+    /** The public half of the key for backups, as a JSON Web Key. There are none without it. */
+    BACKUP_KEY: v.optional(v.string()),
     /** Public keys of the test sign-in issuer. Ignored in production. */
     TEST_AUTH_JWKS: v.optional(v.string()),
   },

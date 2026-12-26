@@ -18,6 +18,7 @@ It uses the sign-ins of two command-line tools. Check them with `npx convex logi
 | Data and functions | Convex project `wishlist`, production deployment `terrific-guanaco-333` in the EU (Ireland). The region cannot be changed later |
 | Files of pictures | Cloudflare R2 bucket `wishlist-pictures`, private and with EU jurisdiction. That cannot be changed later. Only the Worker can reach it |
 | Files of the app, also of earlier versions | Cloudflare R2 bucket `wishlist-releases`, private and with EU jurisdiction. A rule of the bucket deletes each file 90 days after a deployment last stored it. The Worker only looks there for files that the current version does not have, see [the plan](implementation-plan.md#414-when-something-fails) |
+| Backups | Cloudflare R2 bucket `wishlist-backups`, private and with EU jurisdiction. They are encrypted, and the key is not online. A rule of the bucket deletes each one after 30 days, see [below](#restoring-a-backup) |
 | Copies of uploaded pictures | Cloudflare Images, through the Worker. No plan is needed for up to 5,000 copies a month, which is 2,500 pictures. After that, uploads fail until the next month, and nothing is charged |
 | Emails to guests | Resend, sent from the EU (`eu-west-1`) and stored in the USA. **Not set up yet**, see [below](#emails-to-guests) |
 | Organisers' sign-in | Clerk application `Wishlist`, with an email code or Google and no passwords |
@@ -37,7 +38,7 @@ This one is on by default and has to stay on: organisers may delete their own si
 
 ## Settings and secrets
 
-Nobody needs a copy of the secrets. They exist only where they are used.
+Nobody needs a copy of these. The secrets exist only where they are used. The only one to keep yourself is the key for [backups](#restoring-a-backup).
 
 | Name | Where | What it does |
 | --- | --- | --- |
@@ -49,10 +50,11 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | `LINK_KEYS` | Convex | JSON array of `{id, secret}`. Encrypts the copy of each link that organisers can fetch again, and the email addresses of guests |
 | `RESEND_KEY`, `MAIL_FROM`, `APP_URL` | Convex | See [Emails to guests](#emails-to-guests). While one of them is missing, nobody is offered an email |
 | `SHOPS` | Convex | Shops whose pages we may look at, such as `tchibo ikea_de`, see [shops.md](shops.md). Not set means none |
+| `BACKUP_KEY` | Convex | The half of the key that encrypts backups. It is not secret, and can't open them. Not set means no backups |
 | `CONVEX_URL`, `CONVEX_SITE_URL` | Worker | Addresses of the Convex deployment |
 | `SERVICE_KEY_ID`, `SERVICE_KEY_SECRET` | Worker | The entry of `SERVICE_KEYS` that the Worker signs with |
 
-**Do not lose `LINK_KEYS`.** Links keep working without it, but organisers could no longer copy their existing ones, and we could no longer write to guests who left an address.
+**Do not lose `LINK_KEYS`.** No backup contains it. Links keep working without it, but organisers could no longer copy their existing ones, and we could no longer write to guests who left an address.
 
 **To replace it:** put a new entry in front of the old one and leave the old one there. The first encrypts, and all of them decrypt. Emails that are waiting at that moment may be given up, because their text changes with the key.
 
@@ -69,7 +71,7 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | `exposure` | An idea is on a link of another list. It can't be chosen for now | Revoke that link first (`shares`, `state`). Then as above |
 | `open_report` | A guest reported a link, and nobody has decided about it yet | See [Reports](#reports) |
 | `guest_errors` | At least five requests by guests got no answer within an hour | The table `failures` says which kind and when. The reason is in the logs of Convex and of the Worker |
-| `overdue_jobs` | A scheduled job did not finish within a day, or guests are still known more than 32 days after a list was closed | The table `jobRuns` says which. The reason is in the Convex logs, and for `pictures` in those of the Worker. To start it again, see below |
+| `overdue_jobs` | A scheduled job did not finish within a day, or guests are still known more than 32 days after a list was closed | The table `jobRuns` says which. The reason is in the Convex logs, and for `pictures` and `backup` in those of the Worker. To start it again, see below |
 | `deletion_stuck` | An account was deleted two days ago and still has data | The reason is in the Convex logs, under `jobs/deletion:erase`. To go on, run `jobs/deletion:resume`. If only rows in `pictures` are left, the clean-up below does not work |
 | `sign_in_left` | An account was deleted two weeks ago, and its email address is still at Clerk | See [Sign-ins that were left behind](#sign-ins-that-were-left-behind) |
 | `mail_failing` | Within a day, an email did not get through four times, three addresses were refused, or there were as many as we send in a day | The table `outbox` says which by its `problem`. See [Emails to guests](#emails-to-guests) |
@@ -77,7 +79,7 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 
 The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume`, `jobs/consistency:start`, `jobs/figures:start` or `jobs/lookups:dispatch`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
 
-The job `pictures` deletes files that nothing shows any more. The Worker starts it every four hours, at 37 minutes past, and nobody can start it by hand. If it fails, the next run goes on with whatever is left.
+The job `pictures` deletes files that nothing shows any more. The Worker starts it every four hours, at 37 minutes past, and nobody can start it by hand. If it fails, the next run goes on with whatever is left. The job `backup` starts at the same times, but does nothing if the last one that finished is less than 22 hours old.
 
 ## What Convex includes for free
 
@@ -173,16 +175,48 @@ When organisers delete their account, their own browser deletes the sign-in at C
 
 ## Restoring a backup
 
-There are no scheduled backups yet. They come before the pilot, and this has to be rehearsed then. A backup brings back accounts that were deleted since, so they have to be deleted again before anyone can use the app:
+Once a day, the Worker stores a copy of all data in the bucket `wishlist-backups`. The bucket deletes each one after 30 days. If there was none for a day, `/healthz` says `overdue_jobs`. See [the plan](implementation-plan.md#418-backups) for how they are made and what is left out.
 
-1. Keep organisers and guests out: `npx convex env set --prod PAUSED everything`. The support page still works.
-2. Save the current data with `npx convex export --prod`. Its `deletionLedger` knows every deletion up to now. The one in the backup does not.
-3. Restore the backup.
-4. Replace its `deletionLedger` with the one from step 2.
-5. Run `npx convex run --prod jobs/deletion:reapply`. It answers how many accounts it is deleting again.
-6. Links that were stopped after the backup was made work again. The `auditEvents` from step 2 name them. Stop them on the support page.
-7. Empty the tables `contacts` and `outbox`. Email addresses that guests have deleted since then would be back otherwise, and they can leave them again.
-8. Pictures are not part of the backup. Ideas can name some that were deleted since, and then show none. Files that were added since stay in the bucket without anything that names them. A script that finds and deletes those is still missing.
-9. Let everyone in again: `npx convex env remove --prod PAUSED`.
+**The key that opens them is in `.local/backup-key.json` on the machine that set this up, and nowhere online.** Without it, all backups are worthless, so keep a copy in a password manager. To replace it, give the file another name and make a new one as in [Setting backups up](#setting-backups-up). Backups from before still need the old one.
 
-Never keep a backup for more than 90 days. The ledger forgets a deletion after that.
+```sh
+npm run restore                          # downloads the newest one, opens it, and says what is in it
+npm run restore -- 2027-03-14T01-37      # the same for another one
+```
+
+Neither of them changes anything. The bucket's page in the Cloudflare dashboard has the names of all backups.
+
+To put a backup in the place of what is online:
+
+1. Keep everyone out: `npx convex env set --prod PAUSED everything`. The support page still works.
+2. Find out since when the data is damaged, and choose the newest backup from before that. Whatever people did since then will be gone. That includes gifts that somebody has bought, so tell the families.
+3. Decide how much of what is online now can still be believed:
+
+   | | When | What is taken from there |
+   | --- | --- | --- |
+   | `links` | Links and lists are in order, and only ideas or gifts are damaged | Which accounts were deleted, which links were stopped or replaced, which lists were closed, and which guests removed their name |
+   | `deletions` | Links or lists are damaged as well | Only which accounts were deleted |
+   | `nothing` | All data is gone, or nobody can say | Nothing |
+
+4. `npm run restore -- 2027-03-14T01-37 --believe links`. It first saves what is online now as `.local/before-….zip`, then replaces all of it, and deletes the accounts again that were deleted since.
+5. After `deletions` or `nothing`, links that were stopped since the backup work again, and closed lists are open again. The `auditEvents` and `shares` in `before-….zip` name them. Stop those links on the support page.
+6. After `nothing`, accounts that were deleted since are back as well. They have a `tokenIdentifier` in the table `accounts` whose user no longer exists at Clerk. Delete each of those before anyone gets in, with `npx convex run --prod jobs/deletion:begin '{"tokenIdentifier": "…"}'`.
+7. Look at `/healthz` a minute later. It says `paused`. If it says `allocation` too, somebody chose a gift while the backup was made, see [above](#when-something-needs-attention).
+8. Let everyone in again: `npx convex env remove --prod PAUSED`.
+9. Delete `.local/before-….zip`. It is not encrypted.
+
+Guests who left an email address have to do so again, because the backup has none. Pictures are not in the backup either: an idea whose picture was deleted since then shows none. Pictures that came later are deleted by the next clean-up.
+
+**If Convex has lost the whole deployment,** create a new one in the same region, put its name into [scripts/online.ts](../scripts/online.ts), and set everything from [Settings and secrets](#settings-and-secrets) again, with `PAUSED` as `everything` and with new keys. After `npm run deploy`, go on with step 4 and `nothing`. Links that people already have go on working. Organisers can't copy those again, only replace them.
+
+A backup must never be older than 90 days. The ledger forgets a deletion after that.
+
+### Setting backups up
+
+This has to happen once, before the Worker is deployed for the first time:
+
+```sh
+npx wrangler@latest r2 bucket create wishlist-backups --jurisdiction eu
+npx wrangler@latest r2 bucket lifecycle add wishlist-backups expire --expire-days 30 --jurisdiction eu
+node scripts/newBackupKey.ts     # writes .local/backup-key.json, and gives Convex the other half
+```

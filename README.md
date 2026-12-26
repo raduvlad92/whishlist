@@ -38,6 +38,7 @@ npm run check
 | --- | --- |
 | `npm test` | Domain logic and access rules |
 | `npm run test:race` | 50 guests competing for one gift, against a real Convex backend |
+| `npm run test:restore` | Making a backup and restoring it, against the same kind of backend |
 | `npm run test:e2e` | Whole journeys on phone and desktop browsers, against the built Worker |
 
-`test:race` and `test:e2e` start their own backend, so stop `npm run dev` first.
+`test:race`, `test:restore` and `test:e2e` start their own backend, so stop `npm run dev` first.

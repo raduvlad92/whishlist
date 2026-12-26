@@ -5,12 +5,12 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomSecret } from "../shared/crypto.ts";
-import { CONVEX_DEPLOYMENT, readUsage } from "./convexUsage.ts";
+import { readUsage } from "./convexUsage.ts";
+import { CONVEX_DEPLOYMENT, WRANGLER } from "./online.ts";
 
 const DOMAIN = "wishlist.deletecookies.dev";
 const CONVEX_URL = `https://${CONVEX_DEPLOYMENT}.eu-west-1.convex.cloud`;
 const CLERK_KEY = "pk_test_aG9seS1yYWNjb29uLTEzMDcuY2xlcmsuYWNjb3VudHMuZGV2JA";
-const WRANGLER = "npx --yes wrangler@4.177.0";
 
 const OUTPUT = ".cloudflare/output/v1/workers/default";
 

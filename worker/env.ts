@@ -20,7 +20,7 @@ type Input = {
 /** Files that nobody can reach except through this Worker. */
 type Bucket = {
   get(name: string): Promise<{ body: File } | null>;
-  put(name: string, file: Uint8Array<ArrayBuffer>): Promise<unknown>;
+  put(name: string, file: Uint8Array<ArrayBuffer> | string): Promise<unknown>;
   delete(names: string[]): Promise<void>;
 };
 
@@ -37,6 +37,8 @@ export type Env = {
   PICTURE_LIMIT: RateLimit;
   IMAGES: Images;
   PICTURES: Bucket;
+  /** See worker/backup.ts. */
+  BACKUPS: Pick<Bucket, "put">;
   /** The files of every version of the app, see worker/releases.ts. */
   RELEASES: Pick<Bucket, "get">;
 };

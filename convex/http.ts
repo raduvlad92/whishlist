@@ -1,12 +1,15 @@
 import { httpRouter } from "convex/server";
 import type { z } from "zod";
+import type { BackupReply } from "../shared/backup.ts";
 import {
   adjustCall,
   askCall,
+  backupCall,
   beginPictureCall,
   changeCall,
   exchangeCall,
   failureCall,
+  finishBackupCall,
   finishPictureCall,
   guestPictureCall,
   healthCall,
@@ -29,6 +32,7 @@ import { internal } from "./_generated/api";
 import { type ActionCtx, env, httpAction } from "./_generated/server";
 import type { ChangeResult, TakeResult } from "./guest/attempts.ts";
 import { changeMail } from "./guest/contacts.ts";
+import { seal } from "./jobs/backup.ts";
 import { isPaused } from "./lib/pauses.ts";
 import { mailSettings } from "./mail/settings.ts";
 
@@ -202,6 +206,18 @@ serviceRoute(servicePaths.ownPicture, ownPictureCall, async (ctx, input) => {
 
 serviceRoute(servicePaths.sweepPictures, sweepPicturesCall, async (ctx, input) =>
   ok({ pictures: await ctx.runMutation(internal.jobs.pictures.sweep, input) }),
+);
+
+serviceRoute(servicePaths.backup, backupCall, async (ctx, { at }) => {
+  const nothing: BackupReply = { part: null };
+  if (!at && !(await ctx.runMutation(internal.jobs.backup.begin, {}))) return ok(nothing);
+  const { part, next } = await ctx.runQuery(internal.jobs.backup.read, { at });
+  const reply: BackupReply = { part: await seal(part), next };
+  return ok(reply);
+});
+
+serviceRoute(servicePaths.finishBackup, finishBackupCall, async (ctx) =>
+  ok(await ctx.runMutation(internal.jobs.backup.finish, {})),
 );
 
 serviceRoute(servicePaths.health, healthCall, async (ctx) =>

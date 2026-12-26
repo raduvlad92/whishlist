@@ -181,6 +181,12 @@ export const ownPictureCall = z.strictObject({ pictureId: opaque });
 /** Names the pictures whose files are gone, and asks which ones are next. */
 export const sweepPicturesCall = z.strictObject({ gone: z.array(opaque).max(100) });
 
+/** Asks for one part of a backup. The first one is at null. */
+export const backupCall = z.strictObject({
+  at: z.strictObject({ table: z.string(), cursor: z.string().nullable() }).nullable(),
+});
+export const finishBackupCall = z.strictObject({});
+
 export const healthCall = z.strictObject({});
 /** A guest got no answer. Says where, but not from whom or about what. */
 export const failureCall = z.strictObject({
@@ -209,6 +215,8 @@ export const servicePaths = {
   finishPicture: "/service/owner/picture/finish",
   ownPicture: "/service/owner/picture",
   sweepPictures: "/service/pictures/sweep",
+  backup: "/service/backup",
+  finishBackup: "/service/backup/finish",
   health: "/service/health",
   failure: "/service/failure",
 } as const;

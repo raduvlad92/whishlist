@@ -13,11 +13,13 @@ type Options = {
   answer: (call: Call) => Response | Promise<Response>;
   images?: Env["IMAGES"];
   files?: Map<string, Uint8Array<ArrayBuffer>>;
+  backups?: Map<string, string>;
   releases?: Map<string, string>;
 };
 
 /** Our Worker with a Convex, an image service and a bucket that do what a test wants. */
-export function startWorker({ answer, images, files = new Map(), releases }: Options) {
+export function startWorker(options: Options) {
+  const { answer, images, files = new Map(), backups = new Map(), releases } = options;
   const calls: Call[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const body: unknown = JSON.parse(String(init.body));
@@ -48,9 +50,10 @@ export function startWorker({ answer, images, files = new Map(), releases }: Opt
         const file = files.get(name);
         return file ? { body: new Response(file).body! } : null;
       },
-      put: async (name, file) => files.set(name, file),
+      put: async (name, file) => files.set(name, file as Uint8Array<ArrayBuffer>),
       delete: async (names) => names.forEach((name) => files.delete(name)),
     },
+    BACKUPS: { put: async (name, text) => backups.set(name, text as string) },
     RELEASES: {
       get: async (name) => {
         const file = releases?.get(name);
@@ -75,6 +78,7 @@ export function startWorker({ answer, images, files = new Map(), releases }: Opt
       body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) },
     );
   const failures = () => calls.filter(({ path }) => path === servicePaths.failure);
-  const sweep = () => worker.scheduled(null, env);
-  return { env, calls, files, send, headers, request, failures, sweep };
+  /** What the clock starts several times a day. */
+  const tick = () => worker.scheduled(null, env);
+  return { env, calls, files, backups, send, headers, request, failures, tick };
 }
