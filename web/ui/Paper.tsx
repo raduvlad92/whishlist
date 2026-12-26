@@ -9,7 +9,7 @@ export function Paper({ scale = 1 }: { scale?: number }) {
   const id = useId();
   const { size, Print } = tiles[useTheme()];
   return (
-    <svg aria-hidden className="absolute inset-0 size-full bg-paper">
+    <svg aria-hidden className="only-colour absolute inset-0 size-full bg-paper">
       <pattern
         id={id}
         width={size}

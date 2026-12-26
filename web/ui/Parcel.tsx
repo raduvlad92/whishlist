@@ -9,7 +9,10 @@ import { Paper } from "./Paper.tsx";
  */
 export function Parcel({ className = "size-14" }: { className?: string }) {
   return (
-    <span aria-hidden className={`relative block shrink-0 overflow-hidden rounded-sm ${className}`}>
+    <span
+      aria-hidden
+      className={`only-colour relative block shrink-0 overflow-hidden rounded-sm ${className}`}
+    >
       <Paper scale={0.4} />
       <span className="absolute inset-y-0 left-[28%] w-[17%] bg-ribbon" />
       <span className="absolute inset-x-0 top-[32%] h-[17%] bg-ribbon" />
@@ -20,7 +23,7 @@ export function Parcel({ className = "size-14" }: { className?: string }) {
 /** Small enough to count at a glance, where a pattern would only be noise. */
 export function Dot() {
   return (
-    <span className="relative block aspect-square overflow-hidden rounded-xs bg-paper">
+    <span className="only-colour relative block aspect-square overflow-hidden rounded-xs bg-paper">
       <span className="absolute inset-y-0 left-[30%] w-[20%] bg-ribbon" />
       <span className="absolute inset-x-0 top-[34%] h-[20%] bg-ribbon" />
     </span>
@@ -32,7 +35,7 @@ export function Wrapping({ isNew }: { isNew: boolean }) {
   return (
     <div
       aria-hidden
-      className={`relative h-15 shrink-0 overflow-hidden ${isNew ? "motion-safe:animate-unroll" : ""}`}
+      className={`only-colour relative h-15 shrink-0 overflow-hidden ${isNew ? "motion-safe:animate-unroll" : ""}`}
     >
       <Paper scale={0.6} />
       <div
@@ -54,7 +57,7 @@ type PresentProps = {
 /** A wrapped gift that takes up one side of a card. */
 export function Present({ className, picture }: PresentProps) {
   return (
-    <div aria-hidden className={`relative shrink-0 overflow-hidden ${className}`}>
+    <div aria-hidden className={`only-colour relative shrink-0 overflow-hidden ${className}`}>
       <Paper scale={0.6} />
       <div className="absolute inset-y-0 left-1/2 w-5 -translate-x-1/2 border-x-2 border-ribbon-fold bg-ribbon" />
       <div className="absolute inset-x-0 top-1/2 h-5 -translate-y-1/2 border-y-2 border-ribbon-fold bg-ribbon" />

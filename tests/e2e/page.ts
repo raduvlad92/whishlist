@@ -15,19 +15,78 @@ const setSticky = (page: Page, isSticky: boolean) =>
     isSticky ? "" : "static",
   );
 
-/** No accessibility violations, and nothing that scrolls sideways. */
+/** Whatever is less than 44 pixels wide or high, although it is there to be pressed. */
+const tooSmall = (page: Page) =>
+  page.evaluate(() => {
+    const pressable = "a[href], button, input, select, textarea";
+    return [...document.querySelectorAll<HTMLElement>(pressable)].flatMap((element) => {
+      const { labels, type } = element as HTMLInputElement;
+      let area: Element = element;
+      if (/^(checkbox|radio|file)$/.test(type)) area = labels?.[0] ?? element;
+      // The link in a row is as large as the whole row.
+      else if (getComputedStyle(element, "::after").position === "absolute") {
+        area = element.closest(".relative") ?? element;
+      }
+      const { width, height } = area.getBoundingClientRect();
+      // Rounded, because a browser may lay out 43.99 pixels. Without any width, it is not shown.
+      const isLarge = width === 0 || Math.round(Math.min(width, height)) >= 44;
+      return isLarge ? [] : [`${element.outerHTML.slice(0, 150)}: ${width} × ${height}`];
+    });
+  });
+
+/** What disappears or sticks out once someone sets text further apart, as WCAG 1.4.12 allows. */
+const lostWithSpacing = (page: Page) =>
+  page.evaluate(() => {
+    const wider = new CSSStyleSheet();
+    wider.replaceSync(`
+      * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }
+      p { margin-bottom: 2em !important }
+    `);
+    document.adoptedStyleSheets = [wider];
+    const root = document.documentElement;
+    const lost = root.scrollWidth > root.clientWidth ? ["the page scrolls sideways"] : [];
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const text = texts.currentNode as Text;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const { right, bottom, width } = range.getBoundingClientRect();
+      // A few texts end with an ellipsis on purpose, because all of it is behind the link.
+      if (width === 0 || text.parentElement!.closest(".line-clamp-2, select")) continue;
+      for (let around = text.parentElement; around; around = around.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(around);
+        const edge = around.getBoundingClientRect();
+        // Only for screen readers.
+        if (edge.width <= 1) break;
+        const isCut =
+          (/hidden|clip/.test(overflowX) && right > edge.right + 1) ||
+          (/hidden|clip/.test(overflowY) && bottom > edge.bottom + 4);
+        if (isCut) lost.push(text.data);
+        if (/auto|scroll/.test(overflowX + overflowY)) break;
+      }
+    }
+    document.adoptedStyleSheets = [];
+    return lost;
+  });
+
+/**
+ * No accessibility violations, nothing too small to press and nothing that scrolls sideways, not
+ * even with more space between letters and lines.
+ */
 export async function expectAccessible(page: Page) {
   // Something is always half behind such a bar. People scroll, but the check does not know that.
   await setSticky(page, false);
   const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
   await setSticky(page, true);
   expect(violations).toEqual([]);
+  expect(await tooSmall(page)).toEqual([]);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBe(0);
+  expect(await lostWithSpacing(page)).toEqual([]);
 }
 
 /** Coming back to the tab makes a guest page check for changes. */

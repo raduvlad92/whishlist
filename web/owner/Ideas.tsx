@@ -198,7 +198,7 @@ function Row({ wish, hasPictures, isHidden, isSaved, hint }: RowProps) {
             </>
           )}
         </h3>
-        {line && <p className="truncate text-muted">{line}</p>}
+        {line && <p className="line-clamp-2 text-muted wrap-anywhere">{line}</p>}
         {hint && (
           <p className="flex items-center gap-1 text-sm font-semibold text-muted">
             <Icon name="hidden" className="size-4" />

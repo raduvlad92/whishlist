@@ -2,7 +2,7 @@
 export function Bar({ part, className }: { part: number; className: string }) {
   return (
     <div aria-hidden className={`border-2 border-dashed border-edge ${className}`}>
-      <div className="h-3.5 bg-ribbon" style={{ width: `${100 * part}%` }} />
+      <div className="only-colour h-3.5 bg-ribbon" style={{ width: `${100 * part}%` }} />
     </div>
   );
 }

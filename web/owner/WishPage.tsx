@@ -408,7 +408,7 @@ function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind)
         {kinds.map(({ kind, name }) => (
           <label
             key={kind}
-            className="relative flex min-h-11 cursor-pointer items-center rounded-md border-2 border-edge bg-surface px-3.5 font-bold hover:border-accent has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-not-allowed has-[:disabled:not(:checked)]:hidden"
+            className="relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border-2 border-edge bg-surface px-3.5 font-bold hover:border-accent has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-not-allowed has-[:disabled:not(:checked)]:hidden"
           >
             <input
               type="radio"
@@ -418,6 +418,7 @@ function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind)
               checked={props.value === kind}
               onChange={() => props.onChange(kind)}
             />
+            {props.value === kind && <Icon name="check" className="-ml-1 size-4" />}
             {name}
           </label>
         ))}

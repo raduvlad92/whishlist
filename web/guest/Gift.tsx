@@ -6,8 +6,8 @@ import { Commitment, ideaOf, lookOf, Progress } from "./Commitment.tsx";
 
 type Props = {
   receipt: Receipt;
-  /** Away from the list, where someone may have gifts from several. */
-  showList?: boolean;
+  /** On a page of its own and not on the list, because someone may have gifts from several. */
+  isAway?: boolean;
   disabled?: boolean;
   onChanged: (receipt: Receipt) => void;
   onOutdated: () => Promise<void>;
@@ -17,7 +17,7 @@ type Props = {
 /** A chosen gift on its own, without the idea it came from. */
 export function Gift({
   receipt,
-  showList = false,
+  isAway = false,
   disabled,
   onChanged,
   onOutdated,
@@ -30,8 +30,9 @@ export function Gift({
       look={lookOf(receipt)}
       status={<Progress receipt={receipt} />}
       answers={answers}
+      level={isAway ? 2 : 3}
     >
-      {showList && receipt.listTitle && (
+      {isAway && receipt.listTitle && (
         <p className="mt-1 text-muted wrap-anywhere">{m.from_list({ list: receipt.listTitle })}</p>
       )}
       <Commitment

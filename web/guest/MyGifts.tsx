@@ -110,7 +110,7 @@ export function MyGifts() {
                   <Gift
                     key={receipt.id}
                     receipt={receipt}
-                    showList
+                    isAway
                     onChanged={replace}
                     onOutdated={load}
                     announce={setAnnouncement}

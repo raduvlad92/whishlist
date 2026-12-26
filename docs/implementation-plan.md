@@ -369,7 +369,7 @@ The two tracks are independent and can run in parallel.
 | 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Guests' addresses join with ticket 7. Alerts for deletions that got stuck came with ticket 11* | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts. *Done, see 4.8 and 4.9* | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches. *Done, see 4.10 and 4.11. R2 and email join with B2 and ticket 7* | §9.5, §11 |
-| 13 | Hardening: failure injection, accessibility, performance, security review. *The review and what it found are done, see 4.13. So are failures, including the few seconds after a deployment in which new visitors could get an empty page, see 4.14. Accessibility and performance are left* | T10, T15, §8 |
+| 13 | Hardening: failure injection, accessibility, performance, security review. *The review and what it found are done, see 4.13. So are failures, including the few seconds after a deployment in which new visitors could get an empty page, see 4.14. So is accessibility, see [design.md](design.md#accessibility). Performance is left* | T10, T15, §8 |
 
 Tickets 1, 4, 5 and 6 are independent. Ticket 9 needs 2, ticket 10 needs 7 and 8, ticket 13 comes last.
 
@@ -415,7 +415,7 @@ Two standing checks run in CI on every change:
 | T12 language and currency | M3 | Browser |
 | T13 close, archive, copy | M2 | Function, browser |
 | T14 deletion during import | M3 | Function |
-| T15 accessible controls | M3, axe from M1 | Browser, manual |
+| T15 accessible controls | M3, axe from M1 | Browser, on every screen and in `keyboard.spec.ts`. Screen readers on real phones are left |
 | T16 lost connection | M1 | Browser |
 
 ## 7. Cost model
