@@ -42,6 +42,9 @@ function policy(...extras: Sources[]) {
     .join("; ");
 }
 
+/** The page about privacy only shows text. */
+export const privacyPolicy = policy();
+
 /** Guests load nothing from anyone else. */
 export const guestPolicy = policy({ "script-src": [`'${EARLY_HASH}'`] });
 

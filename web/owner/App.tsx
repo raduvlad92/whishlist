@@ -6,6 +6,7 @@ import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { LanguagePicker } from "../ui/LanguagePicker.tsx";
 import { Parcel } from "../ui/Parcel.tsx";
+import { PrivacyLink } from "../ui/PrivacyLink.tsx";
 import { SignInForm, useSignOut } from "./auth.tsx";
 import { recogniseBrowser } from "./browser.ts";
 import { AccountPage } from "./AccountPage.tsx";
@@ -143,6 +144,7 @@ function Footer() {
           {m.account_title()}
         </Link>
       )}
+      <PrivacyLink />
     </footer>
   );
 }

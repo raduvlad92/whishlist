@@ -79,7 +79,11 @@ export default defineConfig({
   ],
   environments: {
     client: {
-      build: { rolldownOptions: { input: { owner: "index.html", guest: "guest.html" } } },
+      build: {
+        rolldownOptions: {
+          input: { owner: "index.html", guest: "guest.html", privacy: "privacy.html" },
+        },
+      },
     },
   },
 });

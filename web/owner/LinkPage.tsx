@@ -9,6 +9,7 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { AddressField, addressToShare } from "../ui/AddressField.tsx";
 import { Button, buttonStyle } from "../ui/Button.tsx";
+import { contact } from "../ui/contact.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { amountOf } from "../ui/words.ts";
@@ -66,6 +67,7 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
           <div className="rounded-md bg-surface p-5 shadow-sheet">
             <p className="text-xl font-extrabold">{m.link_stopped_title()}</p>
             <p className="mt-1">{m.link_stopped_body()}</p>
+            {contact && <p className="mt-3">{m.link_stopped_contact({ email: contact.email })}</p>}
           </div>
         ) : ended ? (
           <div className="rounded-md bg-surface p-5 shadow-sheet">

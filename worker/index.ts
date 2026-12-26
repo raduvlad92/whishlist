@@ -1,5 +1,6 @@
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import type { z } from "zod";
+import { readContact } from "../shared/contact.ts";
 import {
   adjustRequest,
   askRequest,
@@ -29,7 +30,7 @@ import { readBytes } from "./body.ts";
 import { callConvex, type ConvexReply } from "./convex.ts";
 import type { Env } from "./env.ts";
 import { load, makeCopies, readFile, type Refusal, store, sweep } from "./pictures.ts";
-import { guestPolicy, ownerPolicy } from "./policy.ts";
+import { guestPolicy, ownerPolicy, privacyPolicy } from "./policy.ts";
 import { addPreview } from "./preview.ts";
 import { findReleased } from "./releases.ts";
 import {
@@ -105,6 +106,12 @@ app.on("GET", ["/g/:publicId", "/my-gifts"], async (c) => {
   const response = await servePage(c, "/guest", guestPolicy);
   response.headers.set("X-Robots-Tag", "noindex");
   return response;
+});
+
+/** What happens to people's data, once it is known who runs the app. */
+app.get("/privacy", async (c) => {
+  if (!readContact(import.meta.env.VITE_CONTACT)) return c.notFound();
+  return servePage(c, "/privacy", privacyPolicy);
 });
 
 /** The organiser app. */

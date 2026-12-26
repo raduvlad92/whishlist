@@ -23,6 +23,27 @@ It uses the sign-ins of two command-line tools. Check them with `npx convex logi
 | Emails to guests | Resend, sent from the EU (`eu-west-1`) and stored in the USA. **Not set up yet**, see [below](#emails-to-guests) |
 | Organisers' sign-in | Clerk application `Wishlist`, with an email code or Google and no passwords |
 
+## Who runs the app
+
+The page `/privacy` says what happens to people's data and who is responsible for it. The law wants a name, a postal address and an email address there. They are not in the repository, because that is public. They are in `.local/contact.json` on the machine that deploys:
+
+```json
+{ "name": "…", "address": "Street 1\n12345 Town", "email": "…" }
+```
+
+The build puts them into the page. **As long as this file is missing, there is no such page, and nothing links to it.** Deploying says so at the end. Nobody may be invited before that. If the file is lost, the next deployment takes the page away, so keep a copy.
+
+The texts are in `messages/`, under `privacy_`. They describe what the app does, and have not been checked by a lawyer. Whoever changes what is stored, for how long or by whom also has to change them, and the date in [Privacy.tsx](../web/privacy/Privacy.tsx).
+
+What the page says about our providers comes from their own terms, as of 26 December 2026:
+
+| | Agreement about data | For the USA |
+| --- | --- | --- |
+| [Convex](https://www.convex.dev/legal/dpa) | Part of the terms of service | Standard contractual clauses |
+| [Cloudflare](https://www.cloudflare.com/trust-hub/gdpr/) | Part of the self-serve agreement. Its dashboard may ask to accept it, under Configurations | Data Privacy Framework and standard contractual clauses |
+| [Clerk](https://clerk.com/legal/dpa) | Part of its agreement | [Data Privacy Framework](https://clerk.com/legal/dpf), otherwise standard contractual clauses |
+| [Resend](https://resend.com/security/gdpr) | Applies to every account | Data Privacy Framework and standard contractual clauses |
+
 ## Clerk still runs in development mode
 
 Its form says "Development mode", it allows at most 100 accounts, and Clerk advises against it for real use. Before the pilot, Clerk needs a production instance. That takes DNS records on `deletecookies.dev` and our own Google sign-in credentials. Accounts do not move over by themselves, so lists saved before the change would lose their owner.

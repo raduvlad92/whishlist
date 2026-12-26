@@ -3,7 +3,8 @@
 // Needs the Convex and Wrangler command-line tools to be signed in. Everything below is public.
 // docs/deployment.md lists the secrets, which only Convex and Cloudflare hold.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readContact } from "../shared/contact.ts";
 import { randomSecret } from "../shared/crypto.ts";
 import { readUsage } from "./convexUsage.ts";
 import { CONVEX_DEPLOYMENT, WRANGLER } from "./online.ts";
@@ -11,6 +12,8 @@ import { CONVEX_DEPLOYMENT, WRANGLER } from "./online.ts";
 const DOMAIN = "wishlist.deletecookies.dev";
 const CONVEX_URL = `https://${CONVEX_DEPLOYMENT}.eu-west-1.convex.cloud`;
 const CLERK_KEY = "pk_test_aG9seS1yYWNjb29uLTEzMDcuY2xlcmsuYWNjb3VudHMuZGV2JA";
+/** Who runs the app: a name, an address and an email address. */
+const CONTACT_FILE = ".local/contact.json";
 
 const OUTPUT = ".cloudflare/output/v1/workers/default";
 
@@ -33,7 +36,13 @@ if (git("rev-parse HEAD") !== git("rev-parse origin/master")) {
 }
 const commit = git("rev-parse --short HEAD");
 
-run("npm run build", { VITE_CONVEX_URL: CONVEX_URL, VITE_CLERK_PUBLISHABLE_KEY: CLERK_KEY });
+const contact = existsSync(CONTACT_FILE) ? readFileSync(CONTACT_FILE, "utf8") : "";
+readContact(contact);
+run("npm run build", {
+  VITE_CONVEX_URL: CONVEX_URL,
+  VITE_CLERK_PUBLISHABLE_KEY: CLERK_KEY,
+  VITE_CONTACT: contact,
+});
 const files = readdirSync(`${OUTPUT}/assets/assets`);
 for (const file of files.filter((name) => name.endsWith(".js"))) {
   const code = readFileSync(`${OUTPUT}/assets/assets/${file}`, "utf8");
@@ -91,8 +100,10 @@ run(`${WRANGLER} deploy --config .local/wrangler.json --message ${commit} ${extr
 
 /** Asks the app itself, because a deploy that succeeds can still leave a broken page. */
 async function check() {
-  const page = await fetch(`https://${DOMAIN}/sign-in`);
-  if ((await page.text()) !== readFileSync(`${OUTPUT}/assets/index.html`, "utf8")) {
+  const page = await (await fetch(`https://${DOMAIN}/sign-in`)).text();
+  // The Worker adds the domain, see worker/preview.ts.
+  const file = page.replace(`"https://${DOMAIN}/preview.png"`, '"/preview.png"');
+  if (file !== readFileSync(`${OUTPUT}/assets/index.html`, "utf8")) {
     return "An older version is still online.";
   }
   // A link that never existed. Only a Worker and a backend that trust each other can say so.
@@ -112,6 +123,7 @@ for (let attempt = 0; attempt < 30; attempt++) {
 }
 if (problem) throw new Error(problem);
 console.log(`Online: ${commit}`);
+if (!contact) console.log(`Without the page about privacy, because there is no ${CONTACT_FILE}.`);
 const { attention } = await (await fetch(`https://${DOMAIN}/healthz`)).json();
 if (attention.length > 0) console.log(`Needs attention, see docs/deployment.md: ${attention}`);
 console.log(`\n${readUsage()}`);
