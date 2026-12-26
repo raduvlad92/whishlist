@@ -98,12 +98,28 @@ function answerOf(result: TakeResult | ChangeResult): Reply {
   return ok(answer);
 }
 
+/** An attempt that comes too late writes nothing itself, so that it is never in anyone's way. */
+async function counted(
+  ctx: ActionCtx,
+  { publicId }: { publicId: string },
+  result: TakeResult,
+): Promise<TakeResult> {
+  if (result.outcome === "conflict") {
+    const count = ctx.runMutation(internal.jobs.figures.recordConflict, { publicId });
+    // Whatever goes wrong with that is not the guest's problem.
+    await count.catch((error) => console.error(error));
+  }
+  return result;
+}
+
 serviceRoute(servicePaths.reserve, reserveCall, async (ctx, input) =>
-  answerOf(await ctx.runMutation(internal.guest.reservations.reserve, input)),
+  answerOf(
+    await counted(ctx, input, await ctx.runMutation(internal.guest.reservations.reserve, input)),
+  ),
 );
 
 serviceRoute(servicePaths.pledge, pledgeCall, async (ctx, input) =>
-  answerOf(await ctx.runMutation(internal.guest.pledges.make, input)),
+  answerOf(await counted(ctx, input, await ctx.runMutation(internal.guest.pledges.make, input))),
 );
 
 serviceRoute(servicePaths.receipts, receiptsCall, async (ctx, input) => {

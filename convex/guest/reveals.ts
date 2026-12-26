@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation } from "../_generated/server";
+import { happened } from "../lib/happened.ts";
 import { findOwnerSession, findReveal, findUsableShare } from "./access.ts";
 
 /**
@@ -14,7 +15,10 @@ export const confirm = internalMutation({
     const session = await findOwnerSession(ctx, ownerDigest, now);
     if (!open || session?.accountId !== open.list.accountId) return false;
     const reveal = { ownerSessionId: session._id, listId: open.list._id };
-    if (!(await findReveal(ctx, reveal))) await ctx.db.insert("reveals", reveal);
+    if (!(await findReveal(ctx, reveal))) {
+      await ctx.db.insert("reveals", reveal);
+      await happened(ctx, "reveals", open.list._id);
+    }
     return true;
   },
 });

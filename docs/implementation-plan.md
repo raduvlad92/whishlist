@@ -111,7 +111,7 @@ Every place where a reservation could show itself to the owner or recipient:
 | Live query refreshes when a gift is reserved | Owner queries never read `wishSlots`, `commitments` or `shareMarkers`, so nothing re-runs |
 | Reserving changes a wish's revision or timestamp | Reservations never write to `wishes`, `options` or `lists` |
 | Withdrawing or editing a reserved wish shows a different warning | The same wording always appears, whether or not someone chose it |
-| Changing a contribution target fails only when pledges exist | The ordinary form never changes a shared target. A page of its own always warns first, then shows the total, even if it is zero. It asks every time and records nothing, just like the page with everything that was chosen |
+| Changing a contribution target fails only when pledges exist | The ordinary form never changes a shared target. A page of its own always warns first, then shows the total, even if it is zero. It asks every time, just like the page with everything that was chosen |
 | The way to what was chosen only appears, or looks different, once something was | It is on every list that has had a link, always with the same words. Nothing is fetched before the organiser agrees |
 | The type of an idea can be changed unless somebody pledged | It is locked for good as soon as the idea was on any link (`wishes.wasShared`) |
 | Export, usage page or error text mentions commitments | Export states only that coordination data is excluded. Errors use generic codes |
@@ -158,6 +158,7 @@ These are added:
 | `quotas` | Import, upload and email counters per owner |
 | `reports`, `auditEvents` | What was reported about links, and what operators did (4.9) |
 | `jobRuns`, `failures` | When nightly jobs last ran, and requests by guests that got no answer (4.8) |
+| `dailyFigures`, `happenings` | How the app was used on each day, in numbers only, and what is needed to count it (4.11) |
 | `deletionLedger` | Which accounts were deleted, what is still left to do for each, and what to delete again after a backup was restored (4.7) |
 
 ### 4.7 What is deleted, and when
@@ -175,6 +176,7 @@ These are added:
 | Requests that got no answer | After 14 days |
 | Reports about links, and what operators did | 90 days after the decision. Reports also go with the account. Open ones stay until somebody has decided |
 | Values in `shareMarkers` | After a day, except for the newest of each share |
+| What was only kept to be counted, see 4.11 | After 7 days. The daily figures stay, because they are only numbers |
 | A deleted account's entry in `deletionLedger` | 90 days after the last of its data was gone, which is also the longest that any backup may be kept. Not before its sign-in is gone as well |
 
 Private links also have a timer of their own, which deletes them after 24 hours.
@@ -216,6 +218,16 @@ Missing until M4: a contact address, for organisers whose link was stopped and f
 - **`everything`** stops guests at `convex/http.ts` and organisers at `findAccount`, which all of their functions go through. Nothing is written any more, not even that a request failed. Pages that are open notice within ten seconds. A link that was opened meanwhile keeps its secret in the address, so trying again works. Only `/healthz` and the support page go on.
 - **`links` and `accounts`** never touch what exists: links go on working and can be changed, and whoever has an account can do everything else. Someone new keeps the list they have started on their device, and can delete the email address they signed in with.
 - **Limits** are in `LIMITS` in `shared/wishes.ts`. A refusal names the limit and what helps. For the last few of anything, the page says beforehand how many more fit. No limit applies to guests, receipts or the export.
+
+### 4.11 Figures and usage
+
+- **Every night, `convex/jobs/figures.ts` counts the days that are over** and keeps one row of plain numbers for each, in UTC. It counts what is stored anyway: new accounts, lists, ideas and links, browsers that opened one, gifts, pledges, and what became of them. So these events cannot be lost or counted twice, and using the app costs nothing extra.
+- **Four things leave no other trace:** an attempt that came too late, a private link that was used, a link that was turned off, and an organiser who looked at what was chosen. For these, a row in `happenings` says what happened and nothing else. An attempt still writes nothing in its own transaction, so it is never in anyone's way.
+- **The most important figure** is how many newly shared lists had something chosen from them within a week. It is worked out for each day once that week is over. A gift that was given up does not count.
+- **Operators' own lists are left out of all of it.** They are often for trying something out. Above all, whoever reads the figures may be waiting for a surprise of their own.
+- The support page shows sums over 7 and 28 days, and no single days.
+- Counting catches up on the last six days. Before that, the requests it needs are deleted.
+- **What Convex counts towards its limits** can't be asked from inside the app. `npm run usage` and the end of every deployment compare it with what is free. Convex sends an email at a quarter of the function calls, which is about when half of the database traffic should be used. See [deployment.md](deployment.md#what-convex-includes-for-free).
 
 ## 5. Milestones and tickets
 
@@ -294,7 +306,7 @@ The two tracks are independent and can run in parallel.
 | 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, with the optional name that a guest can leave for the organiser* | SHR-02, RSV-01 |
 | 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Pictures join with B2 and guests' addresses with ticket 7. Alerts for deletions that got stuck came with ticket 11* | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts. *Done, see 4.8 and 4.9* | §10.2 |
-| 12 | Product events, usage meter, limits, feature switches. *Limits and switches are done, see 4.10* | §9.5, §11 |
+| 12 | Product events, usage meter, limits, feature switches. *Done, see 4.10 and 4.11. R2 and email join with B2 and ticket 7* | §9.5, §11 |
 | 13 | Hardening: failure injection, accessibility, performance, security review. Also the few seconds after a deployment in which new visitors can get an empty page, because the files of the new page are not everywhere yet | T10, T15, §8 |
 
 Tickets 1, 4, 5 and 6 are independent. Ticket 9 needs 2, ticket 10 needs 7 and 8, ticket 13 comes last.
@@ -357,7 +369,8 @@ Two standing checks run in CI on every change:
 
 A pilot of 30 lists with 30 guests each, visiting three times, is about 2,700 visits. That fits the free Convex allowance. Database traffic is the first limit reached.
 
-- **Convex Free has hard caps**, and writes may fail once they are reached. The usage meter must alert well before that, because the failing write could be a reservation.
+- **Convex Free has hard caps**, and writes may fail once they are reached. The failing write could be a reservation, so there has to be a warning well before that, see 4.11. All projects of a Convex team share them.
+- **Convex also counts what it sends**, with 1 GB a month for free. That was not part of the estimate above. Compare it with real visits in the pilot.
 - **The EU region costs 30% more** than US prices once usage is billed.
 - **Convex Free has no daily backups.** M4 needs a scheduled export to a private EU bucket and a rehearsed restore.
 - **Image requests dominate.** The PRD requires a permission check for each one. If this becomes the bottleneck, options are lazy loading, then smaller pages. Signed image links would weaken immediate revocation, so they are a last resort.
@@ -400,11 +413,15 @@ Resolved as described.
 | New ideas stay off existing links until selected, and nothing says how an organiser notices | The list names the ideas that came during this visit and that no link shows, and puts them on a link with one press. Every idea says when nobody else, or only part of it, can be seen |
 | Two pledges for one contribution can meet in one browser through a private link, although each browser makes only one | Both stay, and both can be changed. The list shows one with the idea and the other among the guest's own gifts |
 | Voiding is described for stale reservations only | An organiser can cancel any reservation that is not marked as bought. A guest who lost their browser on the first day would otherwise block a gift for a week. The app says to ask around first, and flags only those older than seven days |
-| The reveal has to be confirmed "again on a new session" | It is confirmed on every visit to the page, and nothing about it is stored. The organiser sees the option and the amount, but neither the link nor the exact time, because in a small group those would say who it was |
+| The reveal has to be confirmed "again on a new session" | It is confirmed on every visit to the page. What is stored is that it happened, without who or on which list, and only to be counted. The organiser sees the option and the amount, but neither the link nor the exact time, because in a small group those would say who it was |
 | A display name is optional, but nothing says when a guest is asked, or how long it is kept | On the gift, after it was chosen, so that it never stands in the way. Each gift has its own name of at most 40 characters, which the guest can change or remove. It is deleted as soon as they let go of the gift, and otherwise 30 days after the list was closed. The organiser is told that date, to have time for thank-you notes |
 | "Reservation cancelled" does not say how long a guest sees it, or where | In the place of the idea, on the list and in the guest's own gifts, until they say that they know. Then they can choose it again. If somebody else has it by then, the notice is among their own gifts |
 | "An authorised holder can issue another" does not say what happens to the links before it | They keep working until used or expired, up to five. Otherwise asking twice would break the link that someone has already sent to themselves |
 | A cap is per link, but nothing says how it treats contributions, ideas without a price or a shop that is cheaper than the others | Contributions pass, but have to be ticked one by one. Without a price in the currency of the list, an idea stays off, and its page says that it needs one. Of several shops, only those that fit are shown |
 | A price can rise above the cap after publication | The option leaves the link at once and comes back when it fits again. The list, the idea and the link all say so to the organiser. Saving the link again approves only what it shows at that moment |
 | Rate limits are described as if global | Cloudflare's limiter counts per location. Use it for traffic spikes, and enforce exact limits for email and imports in Convex |
+| Of the events in section 11.2, several happen only in the browser: starting a draft, the preview, opening a shop, corrections of a pasted row, and all durations | They are not recorded. A page that reports what somebody looks at is what this app promises not to be. Durations are measured in the timed sessions of the pilot, which section 11.1 wants to keep apart anyway |
+| "Guest-to-organiser conversion" needs guests who agree to being followed from one visit to the next | Not measured. It would take a question on the guest page, where nothing should stand between a guest and a gift. The pilot can simply ask people |
+| "Repeat usefulness" needs 30 days after a list was first of use | Not counted yet. It follows from what is stored, so it can be worked out during the pilot, also for the time before |
+| The primary outcome excludes commitments "immediately reversed in the same session" and lists that needed the organiser's help | Whatever was given up by the end of the week is excluded, because how long somebody had it is not kept. Help outside the app can't be seen, and is asked about in the pilot |
 | Resend remembers email keys for only 24 hours | Never automatically resend a message of uncertain delivery after that. Mark it for review |

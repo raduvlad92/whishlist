@@ -4,6 +4,7 @@ import {
   auditAction,
   currency,
   fault,
+  happening,
   kind,
   language,
   offer,
@@ -331,6 +332,19 @@ export default defineSchema({
     payload: v.string(),
     commitmentId: v.id("commitments"),
   }).index("by_session_and_key", ["sessionId", "requestKey"]),
+
+  /** How the app was used on each day. Nothing in it says who or which list, so it can stay. */
+  dailyFigures: defineTable({
+    /** Such as "2027-03-14", in UTC. */
+    day: v.string(),
+    /** By the names in shared/figures.ts. */
+    counts: v.record(v.string(), v.number()),
+    /** About the lists that were first shared on this day. Missing until that was a week ago. */
+    outcome: v.optional(v.object({ shared: v.number(), chosen: v.number() })),
+  }).index("by_day", ["day"]),
+
+  /** Things to count that no other table shows. Deleted after a week. */
+  happenings: defineTable({ figure: happening }),
 
   /** When each nightly job last ran. */
   jobRuns: defineTable({

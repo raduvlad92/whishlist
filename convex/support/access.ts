@@ -1,5 +1,6 @@
 import type { Infer } from "convex/values";
-import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { allOperators } from "../lib/operators.ts";
 import type { auditAction } from "../lib/validators.ts";
 import { refuse } from "../owner/input.ts";
 
@@ -9,8 +10,7 @@ import { refuse } from "../owner/input.ts";
  */
 export async function findOperator(ctx: QueryCtx): Promise<string | null> {
   const identity = await ctx.auth.getUserIdentity();
-  const operators = JSON.parse(env.SUPPORT_OPERATORS ?? "[]") as string[];
-  return identity && operators.includes(identity.subject) ? identity.subject : null;
+  return identity && allOperators().includes(identity.subject) ? identity.subject : null;
 }
 
 /** Everyone else learns no more than that there is nothing here. */

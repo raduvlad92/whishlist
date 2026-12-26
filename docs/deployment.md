@@ -65,7 +65,33 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | `deletion_stuck` | An account was deleted two days ago and still has data | The reason is in the Convex logs, under `jobs/deletion:erase`. To go on, run `jobs/deletion:resume` |
 | `sign_in_left` | An account was deleted two weeks ago, and its email address is still at Clerk | See the next section |
 
-The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume` or `jobs/consistency:start`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
+The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume`, `jobs/consistency:start` or `jobs/figures:start`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
+
+## What Convex includes for free
+
+The free plan of Convex has hard limits. Once one is reached, saving may fail, and that could be somebody's reservation. All projects of the same Convex team share what is included.
+
+```sh
+npm run usage     # what this app has used this month. Every deployment ends with it, too
+```
+
+Convex sends an email to everyone in the team when this app reaches one of these. They only warn and never stop anything:
+
+| | Included in a month | Warning |
+| --- | --- | --- |
+| Function calls | 1,000,000 | 250,000 in a month, or 50,000 in a day |
+| GB read and written | 1 | 1 in a month |
+| GB sent | 1 | 1 in a month |
+
+Convex only takes whole numbers, so it can't warn at half a gigabyte. Function calls have to give the early sign instead. By the estimate in the [plan](implementation-plan.md#7-cost-model), the gigabyte that is read and written lasts for about 500,000 calls, so 250,000 of them are half of it.
+
+When the warning about function calls comes, look at `npm run usage`:
+
+1. **Less than half of everything is used:** move the warning up, such as to 500,000. `npx convex deployment usage-limits set --deployment terrific-guanaco-333 --metric functionCalls --window month --type warning --limit 500000`
+2. **More than half of something:** find out what uses so much, on the usage page of the Convex dashboard. Look again every few days.
+3. **More than 80%:** let nobody new in, and no new links: `PAUSED` with `links accounts`, see below. Whoever is already there can go on. Then decide whether to pay for Convex.
+
+Never set a limit of the type `disable`. It would stop the whole app, with every reservation in it.
 
 ## Switching things off
 
@@ -92,7 +118,7 @@ To try it on this machine, set it before starting the app: `PAUSED=links npm run
 npx convex env set --prod SUPPORT_OPERATORS '["user_…"]'
 ```
 
-The ID is on their page in the Clerk dashboard. The list replaces the one before, so name everyone who should stay.
+The ID is on their page in the Clerk dashboard. The list replaces the one before, so name everyone who should stay. What happens on their own lists is not counted from then on, so that the figures on that page can't spoil a surprise. Days before that are not corrected, so do this before they share a list.
 
 For each reported link, decide between **Stop this link** and **Nothing is wrong**. What is on the list is not shown, on purpose. For a shop link, look up the names of the shops without opening them. For anything offensive or private, stop the link if in doubt: that can be undone, other links of the list still work, and no gift is lost. **Stopped links** also takes the address of a link that somebody told you about.
 

@@ -164,6 +164,16 @@ test("an operator stops a link that somebody told them about", async ({ page }) 
   await expect(page.getByText("No request with this ID failed")).toBeVisible();
 });
 
+test("operators see how much the app is used", async ({ page }) => {
+  await openSupport(page);
+  // Usually, that happens at night.
+  await button(page, "Count missing days").press("Enter");
+  await expect(page.getByText("The job has started.")).toBeFocused();
+  const usage = section(page, "How the app is used");
+  await expect(usage.getByRole("row", { name: "Gifts chosen" })).toHaveText(/^Gifts chosen[\d,]+$/);
+  await expectAccessible(page);
+});
+
 test("for everyone else, the support page doesn't exist", async ({ page }) => {
   const { owner } = await seedLeo();
   await page.goto("/support");

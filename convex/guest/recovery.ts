@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { isHeld } from "../../shared/commitments.ts";
 import { internal } from "../_generated/api";
 import { internalMutation } from "../_generated/server";
+import { happened } from "../lib/happened.ts";
 import { findGift, findSession, openReceipt, RECEIPT_GRANT_LIFETIME } from "./access.ts";
 import { type Entry, enter, visitor } from "./sessions.ts";
 
@@ -80,6 +81,7 @@ export const recover = internalMutation({
     if (expired) await ctx.db.delete("receiptGrants", expired._id);
     const { wishId } = gift.commitment;
     await ctx.db.insert("receiptGrants", { sessionId, commitmentId, wishId, expiresAt });
+    if (gift.list) await happened(ctx, "recovered", gift.list._id);
     return entry;
   },
 });

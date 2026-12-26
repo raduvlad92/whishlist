@@ -1,4 +1,5 @@
 import { type Infer, v } from "convex/values";
+import { type Counts, type Outcome, sumOf } from "../../shared/figures.ts";
 import type { Attention } from "../../shared/health.ts";
 import type { Pause } from "../../shared/pauses.ts";
 import type { ReportReason } from "../../shared/reports.ts";
@@ -26,6 +27,16 @@ type Report = {
 };
 type Failure = { requestId: string; route: string; at: number };
 
+/** How the app was used. At first, there are fewer days than a month has. */
+type Figures = {
+  firstDay: string;
+  lastDay: string;
+  week: Counts;
+  month: Counts;
+  /** About four weeks as well, but the ones that ended a week earlier. */
+  outcome: Outcome;
+};
+
 type Desk = {
   /** What is switched off. */
   pauses: Pause[];
@@ -37,6 +48,7 @@ type Desk = {
   /** Deleted accounts of which something is left. */
   removals: { id: Id<"deletionLedger">; user: string; requestedAt: number; isErased: boolean }[];
   failures: Failure[];
+  figures: Figures | null;
   log: {
     action: Infer<typeof auditAction>;
     subject: string | null;
@@ -66,12 +78,39 @@ export const overview = query({
       jobs: jobs.map(({ job, startedAt, finishedAt }) => ({ job, startedAt, finishedAt })),
       removals: await unfinishedRemovals(ctx),
       failures: failures.map(describeFailure),
+      figures: await figures(ctx),
       log: events.map(({ action, subject, operator, _creationTime: at }) => {
         return { action, subject, operator, at };
       }),
     };
   },
 });
+
+const WEEK = 7;
+const MONTH = 28;
+
+async function figures(ctx: QueryCtx): Promise<Figures | null> {
+  const days = await ctx.db
+    .query("dailyFigures")
+    .withIndex("by_day")
+    .order("desc")
+    .take(MONTH + WEEK);
+  const [last] = days;
+  if (!last) return null;
+  const counted = days.slice(0, MONTH);
+  const counts = counted.map((day) => day.counts);
+  const outcomes = days.flatMap(({ outcome }) => outcome ?? []);
+  return {
+    firstDay: counted.at(-1)!.day,
+    lastDay: last.day,
+    week: sumOf(counts.slice(0, WEEK)),
+    month: sumOf(counts),
+    outcome: {
+      shared: outcomes.reduce((sum, { shared }) => sum + shared, 0),
+      chosen: outcomes.reduce((sum, { chosen }) => sum + chosen, 0),
+    },
+  };
+}
 
 const describeFailure = ({ requestId, route, _creationTime: at }: Doc<"failures">): Failure => ({
   requestId,
@@ -190,11 +229,19 @@ const jobs = {
   retention: internal.jobs.retention.start,
   deletion: internal.jobs.deletion.resume,
   consistency: internal.jobs.consistency.start,
+  figures: internal.jobs.figures.start,
 };
 
 /** Starts a nightly job now. All of them only do what is left to do. */
 export const retry = mutation({
-  args: { job: v.union(v.literal("retention"), v.literal("deletion"), v.literal("consistency")) },
+  args: {
+    job: v.union(
+      v.literal("retention"),
+      v.literal("deletion"),
+      v.literal("consistency"),
+      v.literal("figures"),
+    ),
+  },
   handler: async (ctx, { job }): Promise<null> => {
     await actAsOperator(ctx, "retried", job);
     await ctx.scheduler.runAfter(0, jobs[job], {});

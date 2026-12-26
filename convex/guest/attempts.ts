@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { COMMITMENT_ACTIONS, type CommitmentAction } from "../../shared/commitments.ts";
 import type { ConflictCode, Receipt } from "../../shared/contracts.ts";
 import { publicKind } from "../../shared/kinds.ts";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -178,6 +179,13 @@ export async function beginChange(
   if (receipt.readOnly) return { answer: conflict("read_only") };
   if (receipt.revision !== args.revision) return { answer: conflict("receipt_changed") };
   return { edit: { session, receipt, commitment, requestKey, payload, now } };
+}
+
+/** What a request did to something that the guest already had. Null if it took something new. */
+export function changeIn(payload: string): CommitmentAction | "amount" | null {
+  const [first] = JSON.parse(payload) as [string | number];
+  if (typeof first === "number") return "amount";
+  return COMMITMENT_ACTIONS.find((action) => action === first) ?? null;
 }
 
 export async function amend(

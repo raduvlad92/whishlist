@@ -5,6 +5,7 @@ import type { Kind } from "../../shared/kinds.ts";
 import type { Price } from "../../shared/money.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query, type QueryCtx } from "../_generated/server";
+import { happened } from "../lib/happened.ts";
 import { changeTotal, getGoal, progressOf } from "../lib/pledges.ts";
 import { freeSlot, getSlot } from "../lib/slots.ts";
 import { listedWishes } from "../lib/wishes.ts";
@@ -74,6 +75,16 @@ async function overview(ctx: QueryCtx, wish: Doc<"wishes">, now: number): Promis
   const taken = (await takenOf(ctx, wish)).map((commitment) => describe(commitment, now));
   return { id, title, kind, withdrawn: state === "withdrawn", progress, taken };
 }
+
+/** Counts that an organiser agreed to see it, without keeping who, or on which list. */
+export const reveal = mutation({
+  args: { listId: v.string() },
+  handler: async (ctx, { listId }): Promise<null> => {
+    const list = await findOwnList(ctx, listId);
+    if (list) await happened(ctx, "reveals", list._id);
+    return null;
+  },
+});
 
 /** Every idea on the list, and removed ones that somebody still has. */
 export const review = query({

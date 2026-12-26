@@ -13,7 +13,7 @@ import { jobFinished, jobStarted } from "../lib/jobRuns.ts";
  */
 
 const DAY = 24 * 60 * 60 * 1000;
-/** Long after any browser has given up on repeating a request. */
+/** Long after any browser has given up on repeating a request, and after it was counted. */
 const REQUEST_LIFETIME = 7 * DAY;
 /** With a sweep every day, pasted text is gone within the seven days that we promise. */
 const PASTE_LIFETIME = 6 * DAY;
@@ -33,6 +33,7 @@ const task = v.union(
   v.literal("shareGrants"),
   v.literal("receiptGrants"),
   v.literal("requests"),
+  v.literal("happenings"),
   v.literal("markers"),
   v.literal("finishedPastes"),
   v.literal("abandonedPastes"),
@@ -132,6 +133,15 @@ const sweeps: Record<Task, Sweep> = {
       .paginate(options);
     for (const { _id } of requests.page) await ctx.db.delete("operations", _id);
     return requests;
+  },
+
+  happenings: async (ctx, now, options) => {
+    const happenings = await ctx.db
+      .query("happenings")
+      .withIndex("by_creation_time", (q) => q.lte("_creationTime", now - REQUEST_LIFETIME))
+      .paginate(options);
+    for (const { _id } of happenings.page) await ctx.db.delete("happenings", _id);
+    return happenings;
   },
 
   /** Guests only ever compare with the newest value of a link, however old that one is. */

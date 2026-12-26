@@ -31,6 +31,7 @@ import {
   type SelectedWish,
   selectWish,
 } from "../lib/shares.ts";
+import { happened } from "../lib/happened.ts";
 import { isPaused } from "../lib/pauses.ts";
 import { language, price } from "../lib/validators.ts";
 import { optionsOf, selectionsOf } from "../lib/wishes.ts";
@@ -355,6 +356,7 @@ export const revoke = mutation({
   handler: async (ctx, { shareId }): Promise<null> => {
     const share = await findOwnShare(ctx, shareId);
     if (!share) throw refuse("not_found");
+    if (share.state === "active") await happened(ctx, "linksOff", share.listId);
     await turnOff(ctx, share._id);
     return null;
   },
