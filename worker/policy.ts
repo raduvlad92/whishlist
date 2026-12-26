@@ -1,8 +1,11 @@
 type Sources = Record<string, string[]>;
 
+/** Of web/start.js, the only script that is part of a page and not a file of its own. */
+const START_HASH = "sha256-xvtH0uzAlCIO30gf4w+49/mOZooVMaPDYqDCwE0Iupc=";
+
 const base: Sources = {
   "default-src": ["'none'"],
-  "script-src": ["'self'"],
+  "script-src": ["'self'", `'${START_HASH}'`],
   "style-src": ["'self'"],
   "font-src": ["'self'"],
   "img-src": ["'self'"],

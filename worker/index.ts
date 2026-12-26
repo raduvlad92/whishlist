@@ -25,6 +25,7 @@ import { callConvex, type ConvexReply } from "./convex.ts";
 import type { Env } from "./env.ts";
 import { load, makeCopies, readFile, type Refusal, store, sweep } from "./pictures.ts";
 import { guestPolicy, ownerPolicy } from "./policy.ts";
+import { findReleased } from "./releases.ts";
 import {
   extendSession,
   forgetOwner,
@@ -139,6 +140,17 @@ const limitAddress: MiddlewareHandler<App> = async (c, next) => {
 };
 app.use("/api/*", limitAddress);
 app.use("/healthz", limitAddress);
+app.use("/assets/*", limitAddress);
+
+/** Only for files that are not in this version. Cloudflare serves all others by itself. */
+app.get("/assets/:name", async (c) => {
+  const file = await findReleased(c.env, c.req.param("name"));
+  if (!file) return c.notFound();
+  return c.body(file.body, 200, {
+    "Content-Type": file.type,
+    "Cache-Control": "public, max-age=31536000, immutable",
+  });
+});
 
 /**
  * For whoever watches the app from outside, see .github/workflows/watch.yml. Anyone can ask, and

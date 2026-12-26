@@ -277,6 +277,20 @@ An independent review of the code in December 2026 found no way to read or chang
 
 What stays open is in [8 Risks](#8-risks).
 
+### 4.14 When something fails
+
+| What fails | What happens | Tested in |
+| --- | --- | --- |
+| **An update is on its way.** For some seconds, one place at Cloudflare has the new version and another one the old. A page can then ask for files that are not there | The files of every version are in a bucket before anything else changes. Whatever a version doesn't have, the Worker takes from there (`worker/releases.ts`). So a page that was opened days ago can still load its other parts as well | `worker.test.ts` |
+| **A file of the app gets lost on the way**, or never arrives | The page loads itself again, once. If that doesn't help, or nothing has happened for ten seconds, it says so and has a button to try again. This is in the page itself (`web/start.js`), because nothing else is certain to be there. Its text is the only one that the content policy allows by its hash. The part of the address that opens a list stays | `start.spec.ts` |
+| **A page breaks** because of a mistake of ours | A message instead of white, for guests and organisers (`Boundary.tsx`) | `start.spec.ts`, `account.spec.ts` |
+| **Convex does not answer the Worker** | The Worker repeats a change once, with the same request key. If that fails too, the guest is told that we don't know, and can check. Nothing ever says "reserved" without an answer | `worker.test.ts`, `guest.spec.ts` |
+| **The answer to a guest gets lost** | Checking again sends the same request key, so the first attempt counts and there is no second one | `guest.spec.ts`, `reservation.test.ts` |
+| **An upload breaks off,** the image service refuses, or the files can't be stored | The idea can be saved without a picture. Convex never calls the picture ready, and the next clean-up deletes what is left. An upload that ends after that is refused | `pictures.test.ts`, `photos.spec.ts` |
+| **A clean-up or a nightly job stops half-way** | The next run goes on, and `/healthz` says so if none gets to its end | `retention.test.ts`, `health.test.ts` |
+
+Email and shop pages join this list as soon as they exist.
+
 ## 5. Milestones and tickets
 
 Each ticket lists what proves it done. IDs in brackets refer to the PRD.
@@ -355,7 +369,7 @@ The two tracks are independent and can run in parallel.
 | 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Guests' addresses join with ticket 7. Alerts for deletions that got stuck came with ticket 11* | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts. *Done, see 4.8 and 4.9* | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches. *Done, see 4.10 and 4.11. R2 and email join with B2 and ticket 7* | §9.5, §11 |
-| 13 | Hardening: failure injection, accessibility, performance, security review. Also the few seconds after a deployment in which new visitors can get an empty page, because the files of the new page are not everywhere yet | T10, T15, §8 |
+| 13 | Hardening: failure injection, accessibility, performance, security review. *The review and what it found are done, see 4.13. So are failures, including the few seconds after a deployment in which new visitors could get an empty page, see 4.14. Accessibility and performance are left* | T10, T15, §8 |
 
 Tickets 1, 4, 5 and 6 are independent. Ticket 9 needs 2, ticket 10 needs 7 and 8, ticket 13 comes last.
 

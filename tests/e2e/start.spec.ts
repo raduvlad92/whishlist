@@ -1,0 +1,106 @@
+import { expect, type Page, test } from "@playwright/test";
+import { seedLeo } from "../backend.ts";
+import { addressOf, button, expectAccessible, heading } from "./page.ts";
+
+/** What people see if the app itself, or a part of it, does not arrive. See web/start.js. */
+
+const LATE = "This is taking longer than usual";
+
+/** Loses files whose names match, as often as it says. Returns how many were lost so far. */
+async function lose(page: Page, files: RegExp, times = Infinity) {
+  let lost = 0;
+  await page.route(files, (route) => {
+    if (lost >= times) return route.fallback();
+    lost++;
+    return route.abort();
+  });
+  return () => lost;
+}
+
+/** Anything that the content policy of a page has blocked. */
+function watchPolicy(page: Page) {
+  const blocked: string[] = [];
+  page.on("console", (message) => {
+    if (/content.security.policy/i.test(message.text())) blocked.push(message.text());
+  });
+  return blocked;
+}
+
+for (const [what, files] of [
+  ["the app", /\/assets\/guest-[^/]+\.js$/],
+  ["a part of the app", /\/assets\/(?!guest-)[^/]+\.js$/],
+  ["the styles", /\/assets\/[^/]+\.css$/],
+] as const) {
+  test(`a link opens even if ${what} is lost on the way`, async ({ page }) => {
+    const { links } = await seedLeo();
+    const lost = await lose(page, files, 1);
+    await page.goto(addressOf(links.class));
+    await expect(heading(page, "Leo's birthday")).toBeVisible();
+    await expect.poll(lost).toBe(1);
+    await expect(heading(page, "Leo's birthday")).toHaveCSS("font-family", /Gabarito/);
+    // The list may have been there before its styles were asked for again.
+    await expect(heading(page, "One space puzzle")).toBeVisible();
+  });
+}
+
+test("without a connection, a guest is told so and can try the same link again", async ({
+  page,
+}) => {
+  const { links } = await seedLeo();
+  const blocked = watchPolicy(page);
+  await lose(page, /\/assets\//);
+  await page.goto(addressOf(links.class));
+  await expect(heading(page, LATE)).toBeVisible();
+  await expect(page.getByText("Check your connection and try again.")).toBeVisible();
+  await expect(page.locator("main")).toHaveCSS("text-align", "center");
+  await expectAccessible(page);
+  await page.unroute(/\/assets\//);
+  await button(page, "Try again").click();
+  await expect(heading(page, "One space puzzle")).toBeVisible();
+  expect(blocked).toEqual([]);
+});
+
+test("an organiser is told the same, in their own language", async ({ browser }) => {
+  const page = await (await browser.newContext({ locale: "de-AT" })).newPage();
+  await lose(page, /\/assets\//);
+  await page.goto("/");
+  await expect(heading(page, "Das dauert länger als sonst")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await page.unroute(/\/assets\//);
+  await button(page, "Noch einmal versuchen").click();
+  await expect(page.getByLabel("Für wen ist das?")).toBeVisible();
+  await page.context().close();
+});
+
+test("an app that arrives very late still starts", async ({ page }) => {
+  const { links } = await seedLeo();
+  await page.clock.install();
+  let arrive = () => {};
+  const late = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(/\/assets\/guest-[^/]+\.js$/, async (route) => {
+    await late;
+    await route.continue();
+  });
+  await page.goto(addressOf(links.class), { waitUntil: "commit" });
+  await expect(page.locator("#root")).toBeAttached();
+  await expect(heading(page, LATE)).toHaveCount(0);
+  await page.clock.fastForward(11_000);
+  await expect(heading(page, LATE)).toBeVisible();
+  arrive();
+  await expect(heading(page, "One space puzzle")).toBeVisible();
+  await expect(heading(page, LATE)).toHaveCount(0);
+});
+
+test("a page that breaks says so instead of staying white", async ({ page }) => {
+  const { links } = await seedLeo();
+  // No version of our server answers like this. It stands for any mistake in the page itself.
+  await page.route("**/api/guest/exchange", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), wishes: [null] } });
+  });
+  await page.goto(addressOf(links.class));
+  await expect(heading(page, "This page can’t be shown")).toBeVisible();
+  await expectAccessible(page);
+  await button(page, "Load again").click();
+  await expect(heading(page, "One space puzzle")).toBeVisible();
+});

@@ -7,6 +7,13 @@ import { startWorker } from "../fixtures/worker.ts";
 
 const setup = (answer: (path: string) => Response) =>
   startWorker({ answer: ({ path }) => answer(path) });
+const attempt = {
+  publicId: "some-public-id",
+  wishId: "wish",
+  optionId: "option",
+  view: "view",
+  requestKey: "k".repeat(20),
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -106,4 +113,59 @@ test("requests are counted by who has the connection", () => {
   expect(networkOf("2001:db8:12:35::1")).not.toBe(home);
   expect(networkOf("2001:db8::1")).toBe("2001:db8:0:0");
   expect(networkOf("::1")).toBe("0:0:0:0");
+});
+
+test("an attempt without an answer is repeated once, as the same attempt", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const receipt = { id: "receipt" };
+  let isFirst = true;
+  const { request, calls, failures } = setup(() => {
+    if (!isFirst) return Response.json({ receipt, sessionExpiresAt: Date.now() + 1_000_000 });
+    isFirst = false;
+    // It may have been carried out all the same.
+    throw new TypeError("Connection lost");
+  });
+  const response = await request("/api/guest/reservations", attempt);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ receipt });
+  expect(calls).toHaveLength(2);
+  expect(calls[0]!.body).toEqual(calls[1]!.body);
+  expect(calls[0]!.body).toMatchObject(attempt);
+  expect(failures()).toEqual([]);
+});
+
+test("nobody hears that they have a gift unless that is certain", async () => {
+  const { request, calls } = setup(() => {
+    throw new TypeError("Connection lost");
+  });
+  const response = await request("/api/guest/reservations", attempt);
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ error: { code: "temporary" } });
+  // The third one records that a guest got no answer.
+  expect(calls.map(({ path }) => path)).toEqual([
+    servicePaths.reserve,
+    servicePaths.reserve,
+    servicePaths.failure,
+  ]);
+});
+
+test("during an update, files of other versions are still there", async () => {
+  const releases = new Map([
+    ["guest-older.js", "export {}"],
+    ["styles-older.css", "body {}"],
+    ["secret.txt", "not a file of a page"],
+  ]);
+  const { request } = startWorker({ answer: () => Response.json({}), releases });
+  const script = await request("/assets/guest-older.js");
+  expect(await script.text()).toBe("export {}");
+  expect(script.headers.get("Content-Type")).toBe("text/javascript; charset=utf-8");
+  expect(script.headers.get("Cache-Control")).toContain("immutable");
+  expect((await request("/assets/styles-older.css")).headers.get("Content-Type")).toContain(
+    "text/css",
+  );
+  for (const name of ["never.js", "secret.txt", "guest-older.js/more", "toString"]) {
+    const missing = await request(`/assets/${name}`);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("Cache-Control")).toBe("no-store");
+  }
 });

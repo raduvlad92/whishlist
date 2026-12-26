@@ -190,6 +190,25 @@ test("if the service fails, that is not the picture's fault, and we hear about i
   expect(failures()).toHaveLength(1);
 });
 
+test("a picture whose files were not kept is never called ready", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const { env, upload, paths } = withPictures();
+  env.PICTURES.put = async () => {
+    throw new Error("Storage is down");
+  };
+  expect(await upload()).toEqual(refused(503, "temporary"));
+  // The clean-up finds whatever is left of it, because Convex has known about it all along.
+  expect(paths()).toEqual([servicePaths.beginPicture, servicePaths.failure]);
+});
+
+test("an upload that could not be finished is one that failed", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const { answers, upload, files } = withPictures();
+  answers[servicePaths.finishPicture] = () => new Response("no", { status: 500 });
+  expect(await upload()).toEqual(refused(503, "temporary"));
+  expect(files.size).toBe(2);
+});
+
 test("a picture is shown only if Convex says so, every time", async () => {
   const { upload, send, request, answers, paths } = withPictures();
   await upload();
