@@ -1,0 +1,389 @@
+import { useConvex, useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { api } from "../../convex/_generated/api.js";
+import type { Attention } from "../../shared/health.ts";
+import type { ReportReason } from "../../shared/reports.ts";
+import { Button } from "../ui/Button.tsx";
+import { Field } from "../ui/Field.tsx";
+import { Question, useQuestion } from "../ui/Question.tsx";
+import { explain } from "./refusals.ts";
+import { Loading, NotFound, Notice, Screen } from "./Screen.tsx";
+
+/**
+ * For whoever looks after the app. Only in English, because these are not the people the app is
+ * for. It never shows what is on a list, which the server does not even send.
+ */
+export default function SupportPage() {
+  const desk = useQuery(api.support.desk.overview);
+  if (desk === undefined) return <Loading />;
+  return desk ? <Desk {...desk} /> : <NotFound />;
+}
+
+type DeskView = NonNullable<FunctionReturnType<typeof api.support.desk.overview>>;
+
+const attentions: Record<Attention, string> = {
+  allocation: "An idea may have been given to two people",
+  exposure: "Something of one list is on a link of another",
+  open_report: "Somebody reported a link",
+  guest_errors: "Several requests failed within the last hour",
+  overdue_jobs: "A nightly job did not finish",
+  deletion_stuck: "A deleted account still has data",
+  sign_in_left: "A deleted account still has a sign-in",
+};
+
+const reasons: Record<ReportReason, string> = {
+  shop_link: "A shop link looks fake or unsafe",
+  content: "Something is offensive or against the law",
+  private: "It shows something private",
+};
+
+const actions: Record<DeskView["log"][number]["action"], string> = {
+  suspended: "Stopped a link",
+  restored: "Opened a link again",
+  dismissed: "Found nothing wrong with a link",
+  retried: "Started a job",
+  sign_in_removed: "Removed a left-over sign-in",
+};
+
+const JOBS = [
+  { job: "retention", name: "Start the clean-up" },
+  { job: "deletion", name: "Continue deletions" },
+  { job: "consistency", name: "Check for contradictions" },
+] as const;
+
+const timeFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+const time = (moment: number) => timeFormat.format(moment);
+
+function Desk({ attention, reported, suspended, jobs, removals, failures, log }: DeskView) {
+  const suspend = useMutation(api.support.desk.suspend);
+  const dismiss = useMutation(api.support.desk.dismiss);
+  const restore = useMutation(api.support.desk.restore);
+  const retry = useMutation(api.support.desk.retry);
+  const signInRemoved = useMutation(api.support.desk.signInRemoved);
+  const [done, setDone] = useState("");
+  const news = useRef<HTMLParagraphElement>(null);
+
+  /** What was acted on is usually gone afterwards, so the focus goes to what happened. */
+  const finish = (message: string) => {
+    setDone(message);
+    news.current?.focus();
+  };
+
+  return (
+    <div lang="en">
+      <Screen title="Support" intro="What is on people’s lists is never shown here.">
+        <p ref={news} role="status" tabIndex={-1} className="font-bold text-accent not-empty:mt-3">
+          {done}
+        </p>
+
+        <Section title="Needs attention" isEmpty={attention.length === 0} empty="Nothing.">
+          {attention.map((name) => (
+            <Row key={name}>{attentions[name]}</Row>
+          ))}
+        </Section>
+
+        <Section title="Reported links" isEmpty={reported.length === 0} empty="None are waiting.">
+          {reported.map(({ publicId, reports }) => (
+            <Row key={publicId}>
+              <Code>{publicId}</Code>
+              <ul className="mt-1">
+                {reports.map(({ reason, hosts, times, firstAt, lastAt }) => (
+                  <li key={`${reason} ${firstAt}`} className="mt-1.5">
+                    <span className="font-bold">{reasons[reason]}</span>
+                    {hosts.length > 0 && <span> · {hosts.join(", ")}</span>}
+                    <span className="block text-muted">
+                      {times === 1 ? time(lastAt) : `${times} times, last ${time(lastAt)}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <Action
+                name="Stop this link"
+                question="Stop this link?"
+                consequence="Nobody can open it until you allow it again. Its organiser sees that it was stopped after a report."
+                onConfirm={() => suspend({ publicId })}
+                onDone={() => finish("The link is stopped.")}
+              />
+              <Action
+                name="Nothing is wrong"
+                onConfirm={() => dismiss({ publicId })}
+                onDone={() => finish("The reports are closed, and the link still works.")}
+              />
+            </Row>
+          ))}
+        </Section>
+
+        <Section
+          title="Stopped links"
+          isEmpty={suspended.length === 0}
+          empty="None."
+          footer={
+            <StopByAddress
+              onStop={(publicId) => suspend({ publicId })}
+              onDone={() => finish("The link is stopped.")}
+            />
+          }
+        >
+          {suspended.map((publicId) => (
+            <Row key={publicId}>
+              <Code>{publicId}</Code>
+              <Action
+                name="Open it again"
+                question="Let people open this link again?"
+                consequence="It shows everything that its organiser has selected by now."
+                onConfirm={() => restore({ publicId })}
+                onDone={() => finish("The link works again.")}
+              />
+            </Row>
+          ))}
+        </Section>
+
+        <Section
+          title="Deleted accounts with something left"
+          isEmpty={removals.length === 0}
+          empty="None."
+        >
+          {removals.map(({ id, user, requestedAt, isErased }) => (
+            <Row key={id}>
+              <Code>{user}</Code>
+              <p className="text-muted">Deleted on {time(requestedAt)}</p>
+              {isErased ? (
+                <Action
+                  name="I removed the sign-in"
+                  question="Is this user gone from Clerk?"
+                  consequence="Afterwards, nothing here says any more that they have to be removed."
+                  onConfirm={() => signInRemoved({ id })}
+                  onDone={() => finish("The deletion is complete.")}
+                />
+              ) : (
+                <p>Its data is still being deleted.</p>
+              )}
+            </Row>
+          ))}
+        </Section>
+
+        <Section
+          title="Nightly jobs"
+          isEmpty={jobs.length === 0}
+          empty="None have run yet."
+          footer={JOBS.map(({ job, name }) => (
+            <Action
+              key={job}
+              name={name}
+              onConfirm={() => retry({ job })}
+              onDone={() => finish("The job has started.")}
+            />
+          ))}
+        >
+          {jobs.map(({ job, startedAt, finishedAt }) => (
+            <Row key={job}>
+              <span className="font-bold">{job}</span>
+              <span className="block text-muted">
+                Started {time(startedAt)}
+                {finishedAt !== null && ` · last finished ${time(finishedAt)}`}
+              </span>
+            </Row>
+          ))}
+        </Section>
+
+        <Section
+          title="Failed requests"
+          isEmpty={failures.length === 0}
+          empty="None in the last two weeks."
+          footer={<FindFailure />}
+        >
+          {failures.map((failure) => (
+            <Row key={failure.requestId}>
+              <FailedRequest {...failure} />
+            </Row>
+          ))}
+        </Section>
+
+        <Section title="What was done here" isEmpty={log.length === 0} empty="Nothing yet.">
+          {log.map(({ action, subject, operator, at }) => (
+            <Row key={at}>
+              <span className="font-bold">{actions[action]}</span>
+              {subject && <Code>{subject}</Code>}
+              <span className="block text-muted wrap-anywhere">
+                {time(at)} · {operator}
+              </span>
+            </Row>
+          ))}
+        </Section>
+      </Screen>
+    </div>
+  );
+}
+
+type SectionProps = {
+  title: string;
+  isEmpty: boolean;
+  empty: string;
+  footer?: ReactNode;
+  children: ReactNode;
+};
+
+function Section({ title, isEmpty, empty, footer, children }: SectionProps) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="mt-6 rounded-md bg-surface shadow-sheet">
+      <h2 id={id} className="px-5 pt-3 pb-2 text-xl font-extrabold">
+        {title}
+      </h2>
+      {isEmpty ? (
+        <p className="px-5 pb-4">{empty}</p>
+      ) : (
+        <ul className="divide-y divide-line border-t border-line">{children}</ul>
+      )}
+      {footer && <div className="border-t border-line px-5 py-2">{footer}</div>}
+    </section>
+  );
+}
+
+const Row = ({ children }: { children: ReactNode }) => <li className="px-5 py-2.5">{children}</li>;
+const Code = ({ children }: { children: string }) => (
+  <code className="block text-sm wrap-anywhere">{children}</code>
+);
+
+type ActionProps = {
+  name: string;
+  /** Asked first, if there is one. */
+  question?: string;
+  consequence?: string;
+  onConfirm: () => Promise<unknown>;
+  onDone: () => void;
+};
+
+function Action({ name, question, consequence, onConfirm, onDone }: ActionProps) {
+  const { asking, opener, ask, close } = useQuestion();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function confirm() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await onConfirm();
+      close();
+      onDone();
+    } catch (error) {
+      setProblem(explain(error));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      {asking && question ? (
+        <Question
+          question={question}
+          consequence={consequence}
+          yes="Yes"
+          no="No"
+          busy={busy}
+          onYes={() => void confirm()}
+          onNo={close}
+        />
+      ) : (
+        <Button
+          ref={opener}
+          look="quiet"
+          className="mr-3 -ml-2"
+          busy={busy}
+          onClick={question ? ask : () => void confirm()}
+        >
+          {name}
+        </Button>
+      )}
+      {problem && <Notice>{problem}</Notice>}
+    </>
+  );
+}
+
+/** Only the part that says which link it is. Whatever opens the link is dropped right away. */
+const publicIdIn = (text: string) =>
+  /\/g\/([^/#?\s]+)/.exec(text)?.[1] ?? text.trim().split("#")[0]!;
+
+type StopProps = { onStop: (publicId: string) => Promise<unknown>; onDone: () => void };
+
+function StopByAddress({ onStop, onDone }: StopProps) {
+  const [publicId, setPublicId] = useState("");
+  return (
+    <div className="py-2">
+      <Field label="Address of a link" hint="To stop one that nobody has reported here.">
+        {(control) => (
+          <input
+            {...control}
+            value={publicId}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setPublicId(publicIdIn(event.target.value))}
+          />
+        )}
+      </Field>
+      {publicId && (
+        <Action
+          name="Stop it"
+          question="Stop this link?"
+          consequence="Nobody can open it until you allow it again. Its organiser sees that it was stopped after a report."
+          onConfirm={() => onStop(publicId)}
+          onDone={() => {
+            setPublicId("");
+            onDone();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+type Failure = DeskView["failures"][number];
+
+const FailedRequest = ({ requestId, route, at }: Failure) => (
+  <>
+    <span className="font-bold wrap-anywhere">{route}</span>
+    <Code>{requestId}</Code>
+    <span className="text-muted">{time(at)}</span>
+  </>
+);
+
+/** Looks up the ID that a failed request was answered with. */
+function FindFailure() {
+  const convex = useConvex();
+  const [requestId, setRequestId] = useState("");
+  const [found, setFound] = useState<Failure | string | null>(null);
+
+  async function find(event: FormEvent) {
+    event.preventDefault();
+    if (!requestId) return;
+    try {
+      const failure = await convex.query(api.support.desk.failure, { requestId });
+      setFound(failure ?? "No request with this ID failed within the last two weeks.");
+    } catch (error) {
+      setFound(explain(error));
+    }
+  }
+
+  return (
+    <form className="py-2" onSubmit={(event) => void find(event)}>
+      <Field label="ID of a request">
+        {(control) => (
+          <input
+            {...control}
+            value={requestId}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setRequestId(event.target.value.trim())}
+          />
+        )}
+      </Field>
+      <Button type="submit" look="secondary" className="mt-3">
+        Look it up
+      </Button>
+      <div role="status" className="not-empty:mt-3">
+        {typeof found === "string" ? found : found && <FailedRequest {...found} />}
+      </div>
+    </form>
+  );
+}

@@ -12,6 +12,7 @@ import {
   type PrivateLink,
   type Receipt,
   recoverRequest,
+  reportRequest,
   reserveRequest,
   servicePaths,
 } from "../shared/contracts.ts";
@@ -101,6 +102,7 @@ const ownerPages = [
   "/account",
   "/account/*",
   "/sign-in",
+  "/support",
 ];
 app.on("GET", ownerPages, serveOwner);
 
@@ -294,6 +296,12 @@ app.post("/api/receipts/:receiptId/recovery", async (c) => {
     input,
     ({ expiresAt }): PrivateLink => ({ secret, expiresAt }),
   );
+});
+
+app.post("/api/reports", async (c) => {
+  const input = await readBody(c, reportRequest);
+  if (!input) return fail(c, 400, "invalid");
+  return write<object>(c, servicePaths.report, input, () => ({}));
 });
 
 app.notFound(async (c) => {

@@ -34,6 +34,7 @@ type Env = {
   readonly CLERK_JWT_ISSUER_DOMAIN: string | undefined;
   readonly LINK_KEYS: string;
   readonly SERVICE_KEYS: string;
+  readonly SUPPORT_OPERATORS: string | undefined;
   readonly TEST_AUTH_JWKS: string | undefined;
 };
 

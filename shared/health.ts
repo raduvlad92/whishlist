@@ -7,6 +7,8 @@ export type Attention =
   | "allocation"
   /** Something of one list turned up on a link of another. */
   | "exposure"
+  /** A guest reported a link, and nobody has looked at it yet. */
+  | "open_report"
   /** Several requests by guests failed within the last hour. */
   | "guest_errors"
   /** A nightly job did not finish. */

@@ -40,11 +40,15 @@ export async function announceEdit(ctx: MutationCtx, listId: Id<"lists">): Promi
   for (const share of shares) await changeMarker(ctx, share._id);
 }
 
-/** What a link shows for one wish. */
-/** Whether guests can open it. */
-export const isWorking = ({ state, expiresAt }: Doc<"shares">, now: number) =>
+/** Whether its organiser wants people to open it. */
+export const isCurrent = ({ state, expiresAt }: Doc<"shares">, now: number) =>
   state === "active" && (expiresAt === null || expiresAt > now);
 
+/** Whether guests can open it. */
+export const isWorking = (share: Doc<"shares">, now: number) =>
+  isCurrent(share, now) && !share.suspended;
+
+/** What a link shows for one wish. */
 export type Selected = Pick<Doc<"shareSelections">, "optionIds" | "offerIds">;
 export type SelectedWish = Selected & { wishId: Id<"wishes"> };
 

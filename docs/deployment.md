@@ -39,6 +39,7 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | --- | --- | --- |
 | `APP_ENV` | Convex | `production` refuses the test sign-in and the test data functions |
 | `CLERK_JWT_ISSUER_DOMAIN` | Convex | The Clerk application whose sign-ins count |
+| `SUPPORT_OPERATORS` | Convex | JSON array of the Clerk user IDs that may open `/support`. Not set means nobody |
 | `SERVICE_KEYS` | Convex | JSON object of key ID to secret. Proves that a request comes from the Worker |
 | `LINK_KEYS` | Convex | JSON array of `{id, secret}`. Encrypts the copy of each link that organisers can fetch again |
 | `CONVEX_URL`, `CONVEX_SITE_URL` | Worker | Addresses of the Convex deployment |
@@ -56,19 +57,32 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | --- | --- | --- |
 | `allocation` | We contradict ourselves about who has an idea. Nobody can choose it for now, and whoever has it keeps it | Find it in the table `wishSlots` by its `fault`, and compare it with `commitments`. Correct the wrong one by hand, after asking the organiser if two people have it. Never empty all of them. Then check again, as below. This is always a bug, so find out how it came about |
 | `exposure` | An idea is on a link of another list. It can't be chosen for now | Revoke that link first (`shares`, `state`). Then as above |
+| `open_report` | A guest reported a link, and nobody has decided about it yet | See [Reports](#reports) |
 | `guest_errors` | At least five requests by guests got no answer within an hour | The table `failures` says which kind and when. The reason is in the logs of Convex and of the Worker |
 | `overdue_jobs` | A nightly job did not finish within a day, or guests are still known more than 32 days after a list was closed | The table `jobRuns` says which. The reason is in the Convex logs. To start it again, see below |
 | `deletion_stuck` | An account was deleted two days ago and still has data | The reason is in the Convex logs, under `jobs/deletion:erase`. To go on, run `jobs/deletion:resume` |
 | `sign_in_left` | An account was deleted two weeks ago, and its email address is still at Clerk | See the next section |
 
-To start a job again: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume` or `jobs/consistency:start`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
+The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume` or `jobs/consistency:start`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
+
+## Reports
+
+<https://wishlist.deletecookies.dev/support> lists the links that guests reported. Only operators can open it. To make somebody an operator, they sign in to the app once, and then:
+
+```sh
+npx convex env set --prod SUPPORT_OPERATORS '["user_…"]'
+```
+
+The ID is on their page in the Clerk dashboard. The list replaces the one before, so name everyone who should stay.
+
+For each reported link, decide between **Stop this link** and **Nothing is wrong**. What is on the list is not shown, on purpose. For a shop link, look up the names of the shops without opening them. For anything offensive or private, stop the link if in doubt: that can be undone, other links of the list still work, and no gift is lost. **Stopped links** also takes the address of a link that somebody told you about.
 
 ## Sign-ins that were left behind
 
 When organisers delete their account, their own browser deletes the sign-in at Clerk at the end. If that failed and they never came back, their email address is still at Clerk. The table `deletionLedger` shows these: `receipt` is not null, and `requestedAt` was a while ago. PRD section 10.2 allows 30 days.
 
 1. The part of `tokenIdentifier` after `|` is the user at Clerk. Delete that user in the Clerk dashboard.
-2. Say that it is done: `npx convex run --prod owner/removal:signInDeleted '{"receipt": "…"}'`
+2. Say that it is done, with **I removed the sign-in** on the support page or `npx convex run --prod owner/removal:signInDeleted '{"receipt": "…"}'`.
 
 ## Restoring a backup
 
@@ -79,5 +93,6 @@ There are no scheduled backups yet. They come before the pilot, and this has to 
 3. Restore the backup.
 4. Replace its `deletionLedger` with the one from step 1.
 5. Run `npx convex run --prod jobs/deletion:reapply`. It answers how many accounts it is deleting again.
+6. Links that were stopped after the backup was made work again. The `auditEvents` from step 1 name them. Stop them on the support page.
 
 Never keep a backup for more than 90 days. The ledger forgets a deletion after that.

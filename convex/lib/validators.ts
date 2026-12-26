@@ -17,6 +17,22 @@ export const language = v.union(
 /** What can be wrong with the records about a wish. See convex/lib/faults.ts. */
 export const fault = v.union(v.literal("allocation"), v.literal("exposure"));
 
+/** See shared/reports.ts. */
+export const reportReason = v.union(
+  v.literal("shop_link"),
+  v.literal("content"),
+  v.literal("private"),
+);
+
+/** What an operator did. See convex/support/desk.ts. */
+export const auditAction = v.union(
+  v.literal("suspended"),
+  v.literal("restored"),
+  v.literal("dismissed"),
+  v.literal("retried"),
+  v.literal("sign_in_removed"),
+);
+
 export const theme = v.union(v.literal("calm"), v.literal("warm"), v.literal("bright"));
 
 export const price = v.object({ amountMinor: v.number(), currency });

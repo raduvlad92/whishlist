@@ -85,6 +85,7 @@ test("the organiser app may only talk to Convex", async ({ request }) => {
     "/private/new",
     "/account",
     "/account/deleted",
+    "/support",
   ]) {
     const page = await request.get(path);
     expect(page.status()).toBe(200);
@@ -134,6 +135,24 @@ test("a name is short, on one line and only for one's own gift", async ({ playwr
   expect(await leave("Eve", stranger)).toBe(404);
   await send(stranger, "/api/guest/exchange", links.class);
   expect(await leave("Eve", stranger)).toBe(404);
+});
+
+test("a report needs a link of one's own and a reason that we know", async ({ playwright }) => {
+  const { links, wish } = await seedLeo();
+  const open = () => playwright.request.newContext({ baseURL: origin });
+  const phone = await open();
+  await send(phone, "/api/guest/exchange", links.class);
+  const complete = { publicId: links.class.publicId, reason: "shop_link", wishId: wish.id };
+  const report = async (change: object, context = phone) =>
+    (await send(context, "/api/reports", { ...complete, ...change })).status();
+  expect(await report({ reason: "boring" })).toBe(400);
+  expect(await report({ wishId: undefined })).toBe(400);
+  // There is no room for a message that would have to be kept from the organiser.
+  expect(await report({ message: "It was Maria" })).toBe(400);
+  expect(await report({ wishId: "nonsense" })).toBe(404);
+  expect(await report({ publicId: links.family.publicId })).toBe(404);
+  expect(await report({}, await open())).toBe(404);
+  expect(await report({})).toBe(200);
 });
 
 test("a private link gives a browser a session of its own, out of reach for scripts", async ({

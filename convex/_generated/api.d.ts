@@ -17,6 +17,7 @@ import type * as guest_lists from "../guest/lists.js";
 import type * as guest_pledges from "../guest/pledges.js";
 import type * as guest_receipts from "../guest/receipts.js";
 import type * as guest_recovery from "../guest/recovery.js";
+import type * as guest_reports from "../guest/reports.js";
 import type * as guest_reservations from "../guest/reservations.js";
 import type * as guest_reveals from "../guest/reveals.js";
 import type * as guest_sessions from "../guest/sessions.js";
@@ -43,6 +44,8 @@ import type * as owner_profiles from "../owner/profiles.js";
 import type * as owner_removal from "../owner/removal.js";
 import type * as owner_shares from "../owner/shares.js";
 import type * as owner_wishes from "../owner/wishes.js";
+import type * as support_access from "../support/access.js";
+import type * as support_desk from "../support/desk.js";
 import type * as testing from "../testing.js";
 
 import type {
@@ -61,6 +64,7 @@ declare const fullApi: ApiFromModules<{
   "guest/pledges": typeof guest_pledges;
   "guest/receipts": typeof guest_receipts;
   "guest/recovery": typeof guest_recovery;
+  "guest/reports": typeof guest_reports;
   "guest/reservations": typeof guest_reservations;
   "guest/reveals": typeof guest_reveals;
   "guest/sessions": typeof guest_sessions;
@@ -87,6 +91,8 @@ declare const fullApi: ApiFromModules<{
   "owner/removal": typeof owner_removal;
   "owner/shares": typeof owner_shares;
   "owner/wishes": typeof owner_wishes;
+  "support/access": typeof support_access;
+  "support/desk": typeof support_desk;
   testing: typeof testing;
 }>;
 

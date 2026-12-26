@@ -12,6 +12,7 @@ import {
   pledgeCall,
   receiptsCall,
   recoverCall,
+  reportCall,
   reserveCall,
   revealCall,
   servicePaths,
@@ -130,6 +131,10 @@ serviceRoute(servicePaths.recover, recoverCall, async (ctx, input) => {
   const entry = await ctx.runMutation(internal.guest.recovery.recover, input);
   return entry ? ok(entry) : unavailable;
 });
+
+serviceRoute(servicePaths.report, reportCall, async (ctx, input) =>
+  (await ctx.runMutation(internal.guest.reports.file, input)) ? ok({}) : unavailable,
+);
 
 serviceRoute(servicePaths.health, healthCall, async (ctx) =>
   ok({ attention: await ctx.runQuery(internal.health.attention, { now: Date.now() }) }),

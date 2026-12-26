@@ -156,6 +156,7 @@ These are added:
 | `reveals` | Which owner session confirmed the spoiler warning, for which list |
 | `batchRows` | The pasted entries of a batch, until the organiser has decided about each. What a row still needs is worked out from the current list on every read and never stored, so it cannot be out of date |
 | `quotas` | Import, upload and email counters per owner |
+| `reports`, `auditEvents` | What was reported about links, and what operators did (4.9) |
 | `jobRuns`, `failures` | When nightly jobs last ran, and requests by guests that got no answer (4.8) |
 | `deletionLedger` | Which accounts were deleted, what is still left to do for each, and what to delete again after a backup was restored (4.7) |
 
@@ -172,6 +173,7 @@ These are added:
 | Request keys | After 7 days |
 | Pasted links | Six days after the last decision, so that the seven days in the PRD are never exceeded. Undecided ones 30 days after the last decision. Closing the list counts as the last decision |
 | Requests that got no answer | After 14 days |
+| Reports about links, and what operators did | 90 days after the decision. Reports also go with the account. Open ones stay until somebody has decided |
 | Values in `shareMarkers` | After a day, except for the newest of each share |
 | A deleted account's entry in `deletionLedger` | 90 days after the last of its data was gone, which is also the longest that any backup may be kept. Not before its sign-in is gone as well |
 
@@ -194,6 +196,18 @@ They are warned that guests lose their links and receipts, always in the same wo
 - **Double allocations and mix-ups between links** should be impossible. `convex/jobs/consistency.ts` still compares every idea on an open list with what is recorded about it, every night. If something doesn't add up, nobody can choose that idea until it does. It never repairs anything by itself, because it can't know who has bought what.
 - **Requests without an answer** are kept for 14 days with their request ID and kind, and without anything about the guest or the list. An answer that says no is not a failure.
 - **Nightly jobs** keep when they last started and finished.
+
+### 4.9 Reports and the support page
+
+Whoever has a link can press **Report a problem** at the end of the page and choose what is wrong: a shop link looks fake or unsafe, something is offensive or against the law, or something private is visible.
+
+- We keep the reason, the time, and for a shop link the idea and the names of its shops. We never keep who reported it, and there is no room for a message, because either could end up telling the organiser something about a guest. The same report again only counts up. The organiser learns of it only if the link is stopped.
+- An open report shows up as `open_report` at `/healthz`, so it reaches somebody within hours.
+- `/support` is for operators, whose user IDs are in `SUPPORT_OPERATORS`. For everyone else the page does not exist. They can stop a link and allow it again, close reports, start nightly jobs, look up a failed request by its ID and finish left-over deletions. Each of these is recorded in `auditEvents`.
+- **It never shows what is on a list**, who it belongs to or who chose something. So an operator can judge a shop by its name, but for the other two reasons has to decide with nothing but the reason and how often it was given.
+- A stopped link is closed for everyone at once. Other links of the same list still work, and gifts that were chosen stay reserved. The organiser sees that it was stopped after a report, can still change or turn it off, and is still asked about material edits, because the link may come back.
+
+Missing until M4: a contact address, for organisers whose link was stopped and for guests with the ID of a failed request.
 
 ## 5. Milestones and tickets
 
@@ -271,7 +285,7 @@ The two tracks are independent and can run in parallel.
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5. Guests' data is deleted with ticket 10* | T13 |
 | 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, with the optional name that a guest can leave for the organiser* | SHR-02, RSV-01 |
 | 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Pictures join with B2 and guests' addresses with ticket 7. Alerts for deletions that got stuck came with ticket 11* | §10.2, T14 |
-| 11 | Reports, restricted support view, `/healthz`, alerts. *`/healthz` and alerts are done (4.8)* | §10.2 |
+| 11 | Reports, restricted support view, `/healthz`, alerts. *Done, see 4.8 and 4.9* | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches | §9.5, §11 |
 | 13 | Hardening: failure injection, accessibility, performance, security review | T10, T15, §8 |
 
@@ -361,6 +375,7 @@ Resolved as described.
 | The interface table has no way to check the outcome of a timed-out request, which T16 needs | None is needed. Sending the same request key again looks for an earlier result first, in the same transaction, so it can only confirm the first try or complete it. A separate check could miss a request that is still on its way |
 | A bought gift has no direct way back to available | The guest first undoes the purchase, then releases. A single slip can never reopen a gift that someone already has |
 | Also missing: version check, my gifts, issue recovery link, remove contact, report | Add `GET /api/guest/lists/{id}/version`, `GET /api/receipts`, `POST /api/receipts/{id}/recovery`, `DELETE /api/receipts/{id}/contact`, `POST /api/reports` |
+| "Broken or suspicious shop link … allow reporting" does not say who gets a report about a link that is merely broken | Nobody. Telling the organiser would hint that somebody is interested in that gift, and support can't repair it. Guests can report links that look fake or unsafe, and still choose the gift without a shop link |
 | "Material change" is undefined | Title, budget of a surprise, size, colour, edition, condition, required characteristics, and option or offer destination. Notes, tags, order, priority and images are not material. Price changes only re-run the cap. Removing something is not material either, because nobody has to agree to less. The target of a contribution has a page of its own that says who sees the new one, so it does not ask again |
 | The egress policy asks to exclude private addresses, but a Worker cannot inspect the resolved address before connecting | Rely on the strict host allowlist, HTTPS on port 443 only, no IP addresses, and a check on every redirect |
 | Section 9.3 keeps tags with the published parts of a wish, but nothing says whether guests see them | Only the organiser does. A tag like "maybe from Grandma" is a note to oneself. Priority is a single mark, **Most wanted**, and everyone who sees the idea sees it |

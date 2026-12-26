@@ -9,6 +9,8 @@ export default defineApp({
     /** JSON array of { id, secret }. See shared/linkCopy.ts. */
     LINK_KEYS: v.string(),
     CLERK_JWT_ISSUER_DOMAIN: v.optional(v.string()),
+    /** JSON array of the user IDs of those who may use the support page. */
+    SUPPORT_OPERATORS: v.optional(v.string()),
     /** Public keys of the test sign-in issuer. Ignored in production. */
     TEST_AUTH_JWKS: v.optional(v.string()),
   },

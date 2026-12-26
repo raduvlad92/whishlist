@@ -12,19 +12,29 @@ const TOO_MANY_FAILURES = 5;
 
 export const attention = internalQuery({
   args: { now: v.number() },
-  handler: async (ctx, { now }): Promise<Attention[]> => {
-    const found = await Promise.all(
-      Object.entries(checks).map(async ([name, isWrong]) =>
-        (await isWrong(ctx, now)) ? [name as Attention] : [],
-      ),
-    );
-    return found.flat();
-  },
+  handler: (ctx, { now }) => findAttention(ctx, now),
 });
+
+export async function findAttention(ctx: QueryCtx, now: number): Promise<Attention[]> {
+  const found = await Promise.all(
+    Object.entries(checks).map(async ([name, isWrong]) =>
+      (await isWrong(ctx, now)) ? [name as Attention] : [],
+    ),
+  );
+  return found.flat();
+}
 
 const checks: Record<Attention, (ctx: QueryCtx, now: number) => Promise<boolean>> = {
   allocation: (ctx) => hasFault(ctx, "allocation"),
   exposure: (ctx) => hasFault(ctx, "exposure"),
+
+  open_report: async (ctx) => {
+    const report = await ctx.db
+      .query("reports")
+      .withIndex("by_resolution_and_last", (q) => q.eq("resolution", null))
+      .first();
+    return report !== null;
+  },
 
   guest_errors: async (ctx, now) => {
     const recent = await ctx.db

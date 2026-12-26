@@ -36,6 +36,8 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 8. Leaving a name for the organiser is a quiet offer on a gift that is already chosen, never a question on the way there. It says who will see it before anything is typed.
 9. If the organiser cancels something, it stays where it was and says so until the guest has pressed **Got it**.
 
+10. Reporting a problem is the last thing on the page and opens in place. It says that nobody keeps who sent it.
+
 **For organisers**
 
 1. New ideas are private until they are shown. The page says which ones nobody can see yet and offers to show them with one press. It asks once per visit and does not insist.
@@ -47,6 +49,7 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 7. Never hint at a reservation. Warnings use the same words whether or not a gift was chosen, and the way to **What was chosen** always looks the same.
 8. What belongs to no list, such as downloading all data or deleting the account, is on **Your account**. The way there is at the bottom of every page, beside the language.
 9. Cancelling what a guest took on says what to do first and what the guest will see. The app never does it by itself.
+10. If we stop a link after a report, its page says so in place of the address, and what that means for gifts and other links.
 
 ## Buttons
 
