@@ -21,6 +21,8 @@ export function explain(error: unknown): string {
       return m.links_changed();
     case "other_currency":
       return m.other_currency();
+    case "account_deleted":
+      return m.gone();
     default:
       return m.save_failed();
   }

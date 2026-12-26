@@ -24,8 +24,9 @@ test("nothing but the organiser's own screens knows about private ideas", () => 
     .filter((file) => /privateIdea/i.test(readFileSync(file, "utf8")))
     .map((file) => file.replaceAll("\\", "/"))
     .filter((file) => !/^(convex|web)\/owner\//.test(file));
-  // The table itself, and what may be entered.
-  expect(aware.sort()).toEqual(["convex/schema.ts", "shared/wishes.ts"]);
+  // The table itself, what may be entered, and the job that deletes a whole account.
+  const known = ["convex/jobs/deletion.ts", "convex/schema.ts", "shared/wishes.ts"];
+  expect(aware.sort()).toEqual(known);
 });
 
 test.each(files("convex/guest"))("%s exposes no public function", (file) => {

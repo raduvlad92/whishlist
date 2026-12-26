@@ -5,5 +5,6 @@ const crons = cronJobs();
 
 // While most of Europe sleeps.
 crons.daily("retention", { hourUTC: 2, minuteUTC: 17 }, internal.jobs.retention.start);
+crons.daily("deletion", { hourUTC: 2, minuteUTC: 47 }, internal.jobs.deletion.resume);
 
 export default crons;

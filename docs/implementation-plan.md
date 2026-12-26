@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 to 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1, 4, 5 and 6 are done: ideas can also be *Something like this*, *Surprise me* or an experience, a link can have a greeting, a last day and a QR code, and a list can have one of three looks. Everything is available in English, German, Italian and Romanian, and a link can have a language of its own. The translations still need a native speaker. Covers with pictures of your own wait for image storage (B2). A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 to 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1, 4, 5, 6, 8 and 10 are done: ideas can also be *Something like this*, *Surprise me* or an experience, a link can have a greeting, a last day and a QR code, and a list can have one of three looks. Organisers can download their data and delete their account, and what is no longer needed is deleted every night. Everything is available in English, German, Italian and Romanian, and a link can have a language of its own. The translations still need a native speaker. Covers with pictures of your own wait for image storage (B2). A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -156,7 +156,7 @@ These are added:
 | `reveals` | Which owner session confirmed the spoiler warning, for which list |
 | `batchRows` | The pasted entries of a batch, until the organiser has decided about each. What a row still needs is worked out from the current list on every read and never stored, so it cannot be out of date |
 | `quotas` | Import, upload and email counters per owner |
-| `deletionLedger` | Deleted account references, reapplied after any restore |
+| `deletionLedger` | Which accounts were deleted, what is still left to do for each, and what to delete again after a backup was restored (4.7) |
 
 ### 4.7 What is deleted, and when
 
@@ -171,10 +171,20 @@ These are added:
 | Request keys | After 7 days |
 | Pasted links | Six days after the last decision, so that the seven days in the PRD are never exceeded. Undecided ones 30 days after the last decision. Closing the list counts as the last decision |
 | Values in `shareMarkers` | After a day, except for the newest of each share |
+| A deleted account's entry in `deletionLedger` | 90 days after the last of its data was gone, which is also the longest that any backup may be kept. Not before its sign-in is gone as well |
 
 Private links also have a timer of their own, which deletes them after 24 hours.
 
 Organisers can download what they entered as a JSON file on the page **Your account**. The browser asks `convex/owner/data.ts` for one list after the other and puts the file together, so the size of an account does not matter. The file has the lists with removed ideas and all links, private ideas, and pasted links that still wait for a decision. It leaves out what guests chose and the addresses of links, and says so in its first line. Pictures join it with B2.
+
+On the same page, they can delete their account. This is how it goes:
+
+1. **Is it really them?** They must have proved it in the last ten minutes. Clerk writes the time into every session token, but Convex does not pass it on. So the browser sends its token once more to `convex/owner/removal.ts`, which checks the signature and reads the time. If it was too long ago, Clerk asks them for a code.
+2. **Access ends in one transaction.** The account no longer belongs to any sign-in, and every list is closed as if that had been long ago. Links, receipts and private links stop working at that moment. A guest who reserves at the same time either gets in before it, and the reservation is deleted with the rest, or is refused.
+3. **The data goes in small steps**, each of which starts the next. If one fails, `resume` goes on the next night. The ledger remembers what is not finished.
+4. **The browser deletes the sign-in at Clerk.** Our server could only do that with a key that can act as every organiser, so it has none. If this step fails or the page is closed, they see it as the one step that is left when they come back. Until then, that sign-in cannot start a new account. [deployment.md](deployment.md#sign-ins-that-were-left-behind) says how to remove the ones that nobody comes back for.
+
+They are warned that guests lose their links and receipts, always in the same words, whether or not anything was chosen.
 
 ## 5. Milestones and tickets
 
@@ -251,7 +261,7 @@ The two tracks are independent and can run in parallel.
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details. *Links are done and are called private links in the app. Everything with email needs a Resend account* | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5. Guests' data is deleted with ticket 10* | T13 |
 | 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, with the optional name that a guest can leave for the organiser* | SHR-02, RSV-01 |
-| 10 | Account export and deletion, retention sweeps, including batches that are finished. *The sweeps (4.7) and the export are done* | §10.2, T14 |
+| 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Pictures join with B2 and guests' addresses with ticket 7. The alert for deletions that got stuck comes with ticket 11* | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches | §9.5, §11 |
 | 13 | Hardening: failure injection, accessibility, performance, security review | T10, T15, §8 |

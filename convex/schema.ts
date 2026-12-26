@@ -7,6 +7,24 @@ export default defineSchema({
     tokenIdentifier: v.string(),
   }).index("by_token", ["tokenIdentifier"]),
 
+  /**
+   * Accounts that were deleted. It says what is still left to do, and keeps a restored backup from
+   * bringing them back.
+   */
+  deletionLedger: defineTable({
+    tokenIdentifier: v.string(),
+    accountId: v.id("accounts"),
+    requestedAt: v.number(),
+    /** When the last of its data was gone. */
+    erasedAt: v.union(v.number(), v.null()),
+    /** Lets the browser say that the sign-in at Clerk is gone as well. Null once it is. */
+    receipt: v.union(v.string(), v.null()),
+  })
+    .index("by_token", ["tokenIdentifier"])
+    .index("by_account", ["accountId"])
+    .index("by_erased", ["erasedAt"])
+    .index("by_receipt", ["receipt"]),
+
   /** People that lists or private ideas are for. A profile goes once nothing is for them any more. */
   profiles: defineTable({
     accountId: v.id("accounts"),
@@ -194,6 +212,7 @@ export default defineSchema({
     expiresAt: v.number(),
   })
     .index("by_digest", ["digest"])
+    .index("by_account", ["accountId"])
     .index("by_expiry", ["expiresAt"]),
 
   /** Lists whose organiser chose to see what is covered, until they sign out. */
@@ -209,6 +228,7 @@ export default defineSchema({
     expiresAt: v.number(),
   })
     .index("by_session_and_share", ["sessionId", "shareId"])
+    .index("by_share", ["shareId"])
     .index("by_expiry", ["expiresAt"]),
 
   /** Permission to manage one commitment. Survives rotation and revocation of the link. */
