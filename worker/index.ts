@@ -83,7 +83,16 @@ app.on("GET", ["/g/:publicId", "/my-gifts"], async (c) => {
 /** The organiser app. */
 const serveOwner = (c: Ctx) =>
   servePage(c, "/", ownerPolicy(c.env.CONVEX_URL, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY));
-const ownerPages = ["/", "/lists", "/lists/*", "/private", "/private/*", "/account", "/sign-in"];
+const ownerPages = [
+  "/",
+  "/lists",
+  "/lists/*",
+  "/private",
+  "/private/*",
+  "/account",
+  "/account/*",
+  "/sign-in",
+];
 app.on("GET", ownerPages, serveOwner);
 
 /**
@@ -155,7 +164,13 @@ app.post("/api/guest/exchange", async (c) => {
   const input = await readBody(c, exchangeRequest);
   if (!input) return fail(c, 400, "invalid");
   const visit = { publicId: input.publicId, ownerDigest: await ownerDigest(c) };
-  return admit<{ list: ListView }>(c, servicePaths.exchange, input.secret, visit, ({ list }) => list);
+  return admit<{ list: ListView }>(
+    c,
+    servicePaths.exchange,
+    input.secret,
+    visit,
+    ({ list }) => list,
+  );
 });
 
 app.post("/api/recovery/exchange", async (c) => {
@@ -166,7 +181,9 @@ app.post("/api/recovery/exchange", async (c) => {
 });
 
 app.get("/api/guest/lists/:publicId", (c) => read<ListView>(c, servicePaths.list));
-app.get("/api/guest/lists/:publicId/version", (c) => read<{ marker: string }>(c, servicePaths.version));
+app.get("/api/guest/lists/:publicId/version", (c) =>
+  read<{ marker: string }>(c, servicePaths.version),
+);
 
 async function read<T extends object>(c: Ctx, path: string) {
   const digest = await sessionDigest(c);
@@ -269,7 +286,9 @@ app.notFound(async (c) => {
 });
 app.onError((error, c) => {
   // The message could quote guest input, so log only the kind of error.
-  console.error(JSON.stringify({ event: "unhandled", name: error.name, requestId: c.get("requestId") }));
+  console.error(
+    JSON.stringify({ event: "unhandled", name: error.name, requestId: c.get("requestId") }),
+  );
   return fail(c, 503, "temporary");
 });
 

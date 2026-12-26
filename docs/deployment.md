@@ -29,6 +29,8 @@ These settings differ from a new Clerk application. A production instance needs 
 - `session.claims` is `{"aud": "convex"}`. Convex refuses tokens without it.
 - `auth_password.enabled` and `auth_password.required` are `false`.
 
+This one is on by default and has to stay on: organisers may delete their own sign-in (`delete_self`). Deleting an account ends with it.
+
 ## Settings and secrets
 
 Nobody needs a copy of the secrets. They exist only where they are used.
@@ -45,3 +47,24 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 **Do not lose `LINK_KEYS`.** Links keep working without it, but organisers could no longer copy their existing ones.
 
 **To replace the service key:** add a second entry to `SERVICE_KEYS`, give the Worker the new ID and secret, then remove the old entry. Guests notice nothing.
+
+## Sign-ins that were left behind
+
+When organisers delete their account, their own browser deletes the sign-in at Clerk at the end. If that failed and they never came back, their email address is still at Clerk. The table `deletionLedger` shows these: `receipt` is not null, and `requestedAt` was a while ago. PRD section 10.2 allows 30 days.
+
+1. The part of `tokenIdentifier` after `|` is the user at Clerk. Delete that user in the Clerk dashboard.
+2. Say that it is done: `npx convex run --prod owner/removal:signInDeleted '{"receipt": "…"}'`
+
+If `erasedAt` is still null after a night, the data itself is not gone yet. The reason is in the Convex logs, under `jobs/deletion:erase`.
+
+## Restoring a backup
+
+There are no scheduled backups yet. They come before the pilot, and this has to be rehearsed then. A backup brings back accounts that were deleted since, so they have to be deleted again before anyone can use the app:
+
+1. Save the current data with `npx convex export --prod`. Its `deletionLedger` knows every deletion up to now. The one in the backup does not.
+2. Keep organisers and guests out until the last step is done. There is no switch for that yet, see M3 ticket 12.
+3. Restore the backup.
+4. Replace its `deletionLedger` with the one from step 1.
+5. Run `npx convex run --prod jobs/deletion:reapply`. It answers how many accounts it is deleting again.
+
+Never keep a backup for more than 90 days. The ledger forgets a deletion after that.

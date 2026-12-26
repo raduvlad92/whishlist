@@ -219,4 +219,6 @@ export type Refusal =
   | "target_locked"
   | "other_currency"
   /** A link shows the idea by now, and nobody said whether it should also show the change. */
-  | "links_changed";
+  | "links_changed"
+  /** They deleted their account, and their sign-in is still there. */
+  | "account_deleted";

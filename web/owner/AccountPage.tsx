@@ -3,16 +3,24 @@ import { useState } from "react";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
+import { useWho } from "./auth.tsx";
 import { today } from "./dates.ts";
+import { DeleteAccount } from "./DeleteAccount.tsx";
 import { download } from "./download.ts";
 import { explain } from "./refusals.ts";
 import { Notice, Screen } from "./Screen.tsx";
 
 /** What belongs to the organiser and to none of their lists. */
 export function AccountPage() {
+  const name = useWho();
   return (
-    <Screen title={m.account_title()} back={{ to: "/lists", label: m.my_lists() }}>
+    <Screen
+      title={m.account_title()}
+      intro={name && <span className="wrap-anywhere">{m.signed_in_as({ name })}</span>}
+      back={{ to: "/lists", label: m.my_lists() }}
+    >
       <YourData />
+      <DeleteAccount />
     </Screen>
   );
 }

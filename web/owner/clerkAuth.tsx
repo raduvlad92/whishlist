@@ -1,8 +1,19 @@
-import { ClerkFailed, ClerkProvider, SignIn, useAuth, useClerk } from "@clerk/react";
+import {
+  ClerkFailed,
+  ClerkProvider,
+  SignIn,
+  useAuth,
+  useClerk,
+  useReverification,
+  useUser,
+} from "@clerk/react";
+import { isReverificationCancelledError } from "@clerk/react/errors";
 import { useConvexAuth } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { type ComponentProps, type ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { api } from "../../convex/_generated/api.js";
+import { FRESH_MINUTES } from "../../shared/freshSignIn.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { Button } from "../ui/Button.tsx";
@@ -76,6 +87,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useSignOut() {
   const { signOut } = useClerk();
   return useCallback(() => signOut(), [signOut]);
+}
+
+/** The address of whoever is signed in. */
+export function useWho(): string | undefined {
+  return useUser().user?.primaryEmailAddress?.emailAddress;
+}
+
+/** What Clerk's own servers say if somebody has to prove again who they are. */
+const confirmFirst = {
+  clerk_error: {
+    type: "forbidden",
+    reason: "reverification-error",
+    metadata: { reverification: { level: "first_factor", afterMinutes: FRESH_MINUTES } },
+  },
+} as const;
+
+/**
+ * Deletes the account's data. If they signed in a while ago, Clerk first asks for a code that it
+ * sends to their address, and then this starts over. Answers false if they did not confirm.
+ */
+export function useRemoveAccount(): () => Promise<boolean> {
+  const { getToken } = useAuth();
+  const remove = useReverification(async () => {
+    // A new one, because it says how long ago they last confirmed who they are.
+    const token = await getToken({ skipCache: true });
+    if (!token) throw new Error("Not signed in");
+    return (await convex.action(api.owner.removal.remove, { token })) || confirmFirst;
+  });
+  return async () => {
+    try {
+      return (await remove()) === true;
+    } catch (error) {
+      if (isReverificationCancelledError(error)) return false;
+      throw error;
+    }
+  };
+}
+
+/** Deletes the person at Clerk, which also signs them out everywhere. */
+export function useDeleteSignIn(): () => Promise<void> {
+  const { user } = useUser();
+  const remove = useReverification(async () => {
+    if (!user) throw new Error("Not signed in");
+    await user.delete();
+    return true;
+  });
+  return async () => {
+    if ((await remove()) !== true) throw new Error("Not confirmed");
+  };
 }
 
 /** Signing in with Google leaves the page, so Clerk has to know where to go afterwards. */

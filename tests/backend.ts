@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { ConvexHttpClient } from "convex/browser";
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
-import { internal } from "../convex/_generated/api.js";
+import { api, internal } from "../convex/_generated/api.js";
 import { signOwnerToken } from "../scripts/ownerToken.ts";
 import { TEST_ISSUER } from "../shared/authProviders.ts";
 import type { CommitmentAction } from "../shared/commitments.ts";
@@ -32,11 +32,20 @@ export const runMutation = <F extends Internal<"mutation">>(fn: F, args: Functio
 export const runQuery = <F extends Internal<"query">>(fn: F, args: FunctionArgs<F>) =>
   admin.query(fn as never, args as never) as Promise<FunctionReturnType<F>>;
 
+export const ownerToken = (subject: string): Promise<string> =>
+  signOwnerToken(keys.ownerPrivateJwk, subject);
+
 /** A Convex client signed in as an owner through the test issuer. */
 export async function ownerClient(subject: string): Promise<ConvexHttpClient> {
   const client = new ConvexHttpClient(settings.VITE_CONVEX_URL!);
-  client.setAuth(await signOwnerToken(keys.ownerPrivateJwk, subject));
+  client.setAuth(await ownerToken(subject));
   return client;
+}
+
+/** Deletes everything of an owner. Their sign-in stays, because only a browser deletes that. */
+export async function deleteAccount(subject: string): Promise<boolean> {
+  const client = await ownerClient(subject);
+  return client.action(api.owner.removal.remove, { token: await ownerToken(subject) });
 }
 
 /** A new copy of Leo's list with its own links, so tests never affect each other. */
@@ -106,12 +115,7 @@ export async function openLink({ publicId, secret }: Link) {
         view,
         requestKey,
       }),
-    pledge: (
-      wishId: string,
-      amountMinor: number,
-      view: string,
-      requestKey = randomSecret(),
-    ) =>
+    pledge: (wishId: string, amountMinor: number, view: string, requestKey = randomSecret()) =>
       callService<{ receipt?: Receipt; error?: { code: string } }>(servicePaths.pledge, {
         ...session,
         wishId,

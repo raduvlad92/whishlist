@@ -13,7 +13,8 @@ export function localSignIn(): Plugin {
     const { ownerPrivateJwk } = JSON.parse(readFileSync(".local/keys.json", "utf8"));
     const name = url.searchParams.get("name") ?? "";
     response.setHeader("Cache-Control", "no-store");
-    response.end(await signOwnerToken(ownerPrivateJwk, name));
+    const minutesAgo = Number(url.searchParams.get("minutesAgo"));
+    response.end(await signOwnerToken(ownerPrivateJwk, name, minutesAgo));
   };
   return {
     name: "local-sign-in",

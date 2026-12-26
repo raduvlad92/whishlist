@@ -2,7 +2,7 @@ import type { PaginationOptions, PaginationResult } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { KEPT_AFTER_CLOSING } from "../../shared/lists.ts";
 import { internal } from "../_generated/api";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 
 /**
@@ -18,6 +18,8 @@ const REQUEST_LIFETIME = 7 * DAY;
 const PASTE_LIFETIME = 6 * DAY;
 /** An organiser who has not decided about a pasted link for this long won't any more. */
 const ABANDONED_AFTER = 30 * DAY;
+/** No backup may be older than this. Restoring one needs to know who has left since. */
+const BACKUP_LIFETIME = 90 * DAY;
 
 const task = v.union(
   v.literal("closedLists"),
@@ -29,6 +31,7 @@ const task = v.union(
   v.literal("markers"),
   v.literal("finishedPastes"),
   v.literal("abandonedPastes"),
+  v.literal("removals"),
 );
 type Task = Infer<typeof task>;
 
@@ -146,6 +149,18 @@ const sweeps: Record<Task, Sweep> = {
 
   finishedPastes: (ctx, now, options) => deletePastes(ctx, true, now - PASTE_LIFETIME, options),
   abandonedPastes: (ctx, now, options) => deletePastes(ctx, false, now - ABANDONED_AFTER, options),
+
+  /** What says that an account was deleted. Unless something about it still has to be done. */
+  removals: async (ctx, now, options) => {
+    const removals = await ctx.db
+      .query("deletionLedger")
+      .withIndex("by_erased", (q) => q.gt("erasedAt", null).lte("erasedAt", now - BACKUP_LIFETIME))
+      .paginate(options);
+    for (const { _id, receipt } of removals.page) {
+      if (receipt === null) await ctx.db.delete("deletionLedger", _id);
+    }
+    return removals;
+  },
 };
 
 async function deletePastes(
@@ -164,14 +179,18 @@ async function deletePastes(
       await ctx.db.patch("batches", batchId, { touchedAt: Date.now() });
       continue;
     }
-    const rows = await ctx.db
-      .query("batchRows")
-      .withIndex("by_batch_and_position", (q) => q.eq("batchId", batchId))
-      .collect();
-    for (const { _id } of rows) await ctx.db.delete("batchRows", _id);
-    await ctx.db.delete("batches", batchId);
+    await deleteBatch(ctx, batchId);
   }
   return batches;
+}
+
+export async function deleteBatch(ctx: MutationCtx, batchId: Id<"batches">): Promise<void> {
+  const rows = await ctx.db
+    .query("batchRows")
+    .withIndex("by_batch_and_position", (q) => q.eq("batchId", batchId))
+    .collect();
+  for (const { _id } of rows) await ctx.db.delete("batchRows", _id);
+  await ctx.db.delete("batches", batchId);
 }
 
 /** Called by the clock, see convex/crons.ts. */
@@ -222,7 +241,11 @@ export const forgetGuests = internalMutation({
         .query("commitments")
         .withIndex("by_wish", (q) => q.eq("wishId", wishId))
         .collect();
-      for (const commitment of commitments) await forget(ctx, commitment);
+      for (const { _id } of commitments) {
+        await dropAccess(ctx, _id);
+        // A link is often for one person only, so it can be as good as a name.
+        await ctx.db.patch("commitments", _id, { guestName: undefined, shareId: undefined });
+      }
     }
     if (!wishes.isDone) {
       const next = { listId, cursor: wishes.continueCursor };
@@ -233,17 +256,16 @@ export const forgetGuests = internalMutation({
   },
 });
 
-async function forget(ctx: MutationCtx, { _id }: Doc<"commitments">): Promise<void> {
+/** Takes away every way to look up or change what somebody chose. */
+export async function dropAccess(ctx: MutationCtx, commitmentId: Id<"commitments">): Promise<void> {
   const grants = await ctx.db
     .query("receiptGrants")
-    .withIndex("by_commitment", (q) => q.eq("commitmentId", _id))
+    .withIndex("by_commitment", (q) => q.eq("commitmentId", commitmentId))
     .collect();
   const links = await ctx.db
     .query("recoveries")
-    .withIndex("by_commitment", (q) => q.eq("commitmentId", _id))
+    .withIndex("by_commitment", (q) => q.eq("commitmentId", commitmentId))
     .collect();
   for (const grant of grants) await ctx.db.delete("receiptGrants", grant._id);
   for (const link of links) await ctx.db.delete("recoveries", link._id);
-  // A link is often for one person only, so it can be as good as a name.
-  await ctx.db.patch("commitments", _id, { guestName: undefined, shareId: undefined });
 }

@@ -7,15 +7,16 @@ import { Button, buttonStyle } from "../ui/Button.tsx";
 import { LanguagePicker } from "../ui/LanguagePicker.tsx";
 import { Parcel } from "../ui/Parcel.tsx";
 import { SignInForm, useSignOut } from "./auth.tsx";
-import { forgetBrowser, recogniseBrowser } from "./browser.ts";
+import { recogniseBrowser } from "./browser.ts";
 import { AccountPage } from "./AccountPage.tsx";
 import { Archive } from "./Archive.tsx";
+import { Boundary } from "./Boundary.tsx";
 import { CopyListPage } from "./CopyListPage.tsx";
 import { CopyPage } from "./CopyPage.tsx";
+import { DeletedPage } from "./DeletedPage.tsx";
 import { GiftsPage } from "./GiftsPage.tsx";
 import { Home, StartList } from "./Home.tsx";
-import { forgetForms } from "./kept.ts";
-import { forgetNewIdeas } from "./newIdeas.ts";
+import { forgetEverything } from "./leave.ts";
 import { LinkEditor } from "./LinkEditor.tsx";
 import { LinkPage } from "./LinkPage.tsx";
 import { ListPage } from "./ListPage.tsx";
@@ -29,45 +30,48 @@ import { ReviewPage } from "./ReviewPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
 import { TargetPage } from "./TargetPage.tsx";
 import { column, Loading, Screen } from "./Screen.tsx";
-import { forgetAllViews } from "./views.ts";
+import { refusalOf } from "./refusals.ts";
 import { WishPage } from "./WishPage.tsx";
 
 export function App() {
   return (
     <Look>
       <Header />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/sign-in" element={<SignIn />} />
-        <Route element={<SignedIn />}>
-          <Route path="/lists" element={<Lists />} />
-          <Route path="/lists/new" element={<StartList />} />
-          <Route path="/lists/archive" element={<Archive />} />
-          <Route path="/lists/:listId" element={<ListPage />} />
-          <Route path="/lists/:listId/copy" element={<CopyListPage />} />
-          <Route path="/lists/:listId/gifts" element={<GiftsPage />} />
-          <Route path="/lists/:listId" element={<OnlyOpen />}>
-            <Route path="edit" element={<ListSettings />} />
-            <Route path="links/new" element={<LinkEditor />} />
-            <Route path="links/:shareId" element={<LinkPage />} />
-            <Route path="links/:shareId/edit" element={<LinkEditor />} />
-            <Route path="order" element={<OrderPage />} />
-            <Route path="paste/:batchId" element={<ReviewPage />} />
-            <Route path="wishes/new" element={<WishPage />} />
-            <Route path="wishes/:wishId" element={<WishPage />} />
-            <Route path="wishes/:wishId/target" element={<TargetPage />} />
+      <Boundary>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/sign-in" element={<SignIn />} />
+          <Route path="/account/deleted" element={<DeletedPage />} />
+          <Route element={<SignedIn />}>
+            <Route path="/lists" element={<Lists />} />
+            <Route path="/lists/new" element={<StartList />} />
+            <Route path="/lists/archive" element={<Archive />} />
+            <Route path="/lists/:listId" element={<ListPage />} />
+            <Route path="/lists/:listId/copy" element={<CopyListPage />} />
+            <Route path="/lists/:listId/gifts" element={<GiftsPage />} />
+            <Route path="/lists/:listId" element={<OnlyOpen />}>
+              <Route path="edit" element={<ListSettings />} />
+              <Route path="links/new" element={<LinkEditor />} />
+              <Route path="links/:shareId" element={<LinkPage />} />
+              <Route path="links/:shareId/edit" element={<LinkEditor />} />
+              <Route path="order" element={<OrderPage />} />
+              <Route path="paste/:batchId" element={<ReviewPage />} />
+              <Route path="wishes/new" element={<WishPage />} />
+              <Route path="wishes/:wishId" element={<WishPage />} />
+              <Route path="wishes/:wishId/target" element={<TargetPage />} />
+            </Route>
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="/private" element={<PrivateIdeas />} />
+            <Route path="/private/new" element={<PrivateIdeaPage />} />
+            <Route path="/private/:ideaId" element={<PrivateIdeaPage />} />
+            <Route path="/private/:ideaId/copy" element={<CopyPage />} />
           </Route>
-          <Route path="/account" element={<AccountPage />} />
-          <Route path="/private" element={<PrivateIdeas />} />
-          <Route path="/private/new" element={<PrivateIdeaPage />} />
-          <Route path="/private/:ideaId" element={<PrivateIdeaPage />} />
-          <Route path="/private/:ideaId/copy" element={<CopyPage />} />
-        </Route>
-        <Route
-          path="*"
-          element={<Screen title={m.not_found_title()} intro={m.not_found_body()} />}
-        />
-      </Routes>
+          <Route
+            path="*"
+            element={<Screen title={m.not_found_title()} intro={m.not_found_body()} />}
+          />
+        </Routes>
+      </Boundary>
       <Footer />
     </Look>
   );
@@ -100,12 +104,7 @@ function Header() {
         <Button
           look="plain"
           className="-mr-2"
-          onClick={() => {
-            forgetAllViews();
-            forgetForms();
-            forgetNewIdeas();
-            void forgetBrowser().then(signOut);
-          }}
+          onClick={() => void forgetEverything().then(signOut)}
         >
           {m.sign_out()}
         </Button>
@@ -166,9 +165,13 @@ function SignedIn() {
 /** Creates the account on someone's first visit, so that every screen inside can rely on it. */
 function WithAccount({ children }: { children: ReactNode }) {
   const ensure = useMutation(api.owner.account.ensure);
-  const [ready, setReady] = useState(false);
+  const [state, setState] = useState<"loading" | "ready" | "deleted">("loading");
   useEffect(() => {
-    void ensure().then(() => setReady(true));
+    ensure().then(
+      () => setState("ready"),
+      (error) => refusalOf(error) === "account_deleted" && setState("deleted"),
+    );
   }, [ensure]);
-  return ready ? children : <Loading />;
+  if (state === "deleted") return <Navigate to="/account/deleted" replace />;
+  return state === "ready" ? children : <Loading />;
 }
