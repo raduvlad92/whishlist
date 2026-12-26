@@ -1,4 +1,5 @@
 import { type ReactNode, useRef } from "react";
+import { type Language, LANGUAGE_IN_LINK } from "../../shared/languages.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "./Button.tsx";
 import { Field } from "./Field.tsx";
@@ -6,6 +7,15 @@ import { Icon } from "./Icon.tsx";
 
 /** Phones have a menu for passing things on to other apps. Most desktop browsers do not. */
 const canShare = "share" in navigator;
+
+/**
+ * An address to pass on. The secret comes after the #, so browsers never send it, and `language`
+ * is for the preview that chats show.
+ */
+export function addressToShare(path: string, secret: string, language: Language): string {
+  const preview = language === "en" ? "" : `?${LANGUAGE_IN_LINK}=${language}`;
+  return `${location.origin}${path}${preview}#${secret}`;
+}
 
 type Props = {
   label: string;

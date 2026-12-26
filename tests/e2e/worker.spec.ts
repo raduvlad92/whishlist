@@ -66,6 +66,12 @@ test("responses carry the expected protections", async ({ request }) => {
   for (const publicId of [links.leo.publicId, "never-existed"]) {
     expect(await (await request.get(`/g/${publicId}`)).text()).toBe(text);
   }
+  const [, picture] = text.match(/<meta property="og:image" content="(http[^"]+)"/)!;
+  const image = await request.get(picture!);
+  expect(image.headers()).toMatchObject({
+    "content-type": "image/png",
+    "x-content-type-options": "nosniff",
+  });
 
   const list = await send(request, "/api/guest/exchange", links.class);
   expect(list.headers()).toMatchObject({

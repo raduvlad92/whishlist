@@ -792,6 +792,7 @@
   "copy_link": "Copia il link",
   "share": "Condividi",
   "share_title": "Una lista di idee regalo",
+  "share_body": "Aprila per vedere le idee regalo. Non serve un account.",
   "share_failed": "Non ha funzionato. Copia il link, invece.",
   "qr_code": "Codice QR",
   "qr_hint": "Inquadralo con la fotocamera di un telefono per aprire il link.",

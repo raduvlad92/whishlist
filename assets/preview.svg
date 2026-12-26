@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- What chats show beside a link. The same drawing as web/ui/Cover.tsx in the calm theme. Some
+       apps cut it to a square, so everything that matters is in the middle. After a change, run
+       node scripts/drawPictures.mjs. -->
+  <defs>
+    <pattern id="leaves" width="112" height="112" patternUnits="userSpaceOnUse" patternTransform="scale(1.35)">
+      <g transform="translate(28 -7.33)"><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" fill="#2f8463"/><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" transform="scale(-1 1)" fill="#2f8463"/><path d="M0 0V-37.4" stroke="#a7d3b7" stroke-width="2"/></g>
+      <g transform="translate(28 30.0)"><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" fill="#2f8463"/><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" transform="scale(-1 1)" fill="#2f8463"/><path d="M0 0V-37.4" stroke="#a7d3b7" stroke-width="2"/></g>
+      <g transform="translate(28 67.33)"><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" fill="#2f8463"/><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" transform="scale(-1 1)" fill="#2f8463"/><path d="M0 0V-37.4" stroke="#a7d3b7" stroke-width="2"/></g>
+      <g transform="translate(28 104.67)"><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" fill="#2f8463"/><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" transform="scale(-1 1)" fill="#2f8463"/><path d="M0 0V-37.4" stroke="#a7d3b7" stroke-width="2"/></g>
+      <g transform="translate(28 142.0)"><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" fill="#2f8463"/><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" transform="scale(-1 1)" fill="#2f8463"/><path d="M0 0V-37.4" stroke="#a7d3b7" stroke-width="2"/></g>
+      <g transform="translate(84 10.67)"><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" fill="#a7d3b7"/><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" transform="scale(-1 1)" fill="#a7d3b7"/><path d="M0 0V-37.4" stroke="#a7d3b7" stroke-width="2"/></g>
+      <g transform="translate(84 48.0)"><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" fill="#a7d3b7"/><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" transform="scale(-1 1)" fill="#a7d3b7"/><path d="M0 0V-37.4" stroke="#a7d3b7" stroke-width="2"/></g>
+      <g transform="translate(84 85.33)"><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" fill="#a7d3b7"/><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" transform="scale(-1 1)" fill="#a7d3b7"/><path d="M0 0V-37.4" stroke="#a7d3b7" stroke-width="2"/></g>
+      <g transform="translate(84 122.67)"><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" fill="#a7d3b7"/><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" transform="scale(-1 1)" fill="#a7d3b7"/><path d="M0 0V-37.4" stroke="#a7d3b7" stroke-width="2"/></g>
+      <g transform="translate(84 160.0)"><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" fill="#a7d3b7"/><path d="M0 0C2 -20 12 -30 26 -32C26 -16 18 -4 0 0Z" transform="scale(-1 1)" fill="#a7d3b7"/><path d="M0 0V-37.4" stroke="#a7d3b7" stroke-width="2"/></g>
+      <g fill="#f6b8c6"><circle cx="28" cy="19" r="3.5"/><circle cx="28" cy="56.3" r="3.5"/><circle cx="28" cy="93.7" r="3.5"/></g>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="#0f5b43"/>
+  <rect width="1200" height="630" fill="url(#leaves)"/>
+  <g fill="#f793ac" stroke="#d96a88" stroke-width="7">
+    <rect x="566" y="-10" width="68" height="650"/>
+    <rect x="-10" y="176" width="1220" height="68"/>
+  </g>
+  <g transform="translate(600 210) scale(2.75) translate(-80 -58)">
+    <path d="M72 60L38 108L56 105L66 116L88 66Z" fill="#d96a88"/>
+    <path d="M88 60L122 108L104 105L94 116L72 66Z" fill="#d96a88"/>
+    <path d="M80 55C62 17 14 1 7 29C0 63 44 79 80 61Z" fill="#f793ac"/>
+    <path d="M80 55C98 17 146 1 153 29C160 63 116 79 80 61Z" fill="#f793ac"/>
+    <path d="M78 58C60 39 32 27 25 37C20 51 50 63 78 58Z" fill="#d96a88"/>
+    <path d="M82 58C100 39 128 27 135 37C140 51 110 63 82 58Z" fill="#d96a88"/>
+    <rect x="67" y="44" width="26" height="28" rx="6" fill="#f793ac"/>
+    <path d="M74 49V67M86 49V67" stroke="#d96a88" stroke-width="2"/>
+  </g>
+  <g fill-rule="evenodd">
+    <path d="M404 396H796L836 436V590H364V436ZM600 412A15 15 0 1 0 600 442A15 15 0 1 0 600 412Z" transform="translate(0 9)" fill="#000000" fill-opacity="0.18"/>
+    <path d="M404 396H796L836 436V590H364V436ZM600 412A15 15 0 1 0 600 442A15 15 0 1 0 600 412Z" fill="#ffffff"/>
+  </g>
+  <path d="M592 246C580 300 584 380 600 430M608 246C620 300 616 380 600 430" fill="none" stroke="#12291f" stroke-width="5"/>
+  <text x="600" y="545" text-anchor="middle" font-family="Gabarito Variable" font-size="104" font-weight="800" fill="#12291f">Wishlist</text>
+</svg>
