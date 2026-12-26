@@ -6,7 +6,7 @@ The app is at <https://wishlist.deletecookies.dev>.
 npm run deploy
 ```
 
-[scripts/deploy.mjs](../scripts/deploy.mjs) builds the commit you have checked out, updates Convex, then the Worker, and finishes by asking the live app two questions: is this version online, and do the Worker and the backend trust each other. It stops at the first failure.
+[scripts/deploy.mjs](../scripts/deploy.mjs) builds the newest commit of `master`, updates Convex, then the Worker, and finishes by asking the live app two questions: is this version online, and do the Worker and the backend trust each other. It stops at the first failure.
 
 It uses the sign-ins of two command-line tools. Check them with `npx convex login status` and `npx wrangler@latest whoami`.
 

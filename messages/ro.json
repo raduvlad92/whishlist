@@ -78,7 +78,7 @@
   "private_link_failed": "Nu am putut crea linkul. Verifică-ți conexiunea și încearcă din nou.",
   "name_leave": "Lasă-ți numele",
   "name_label": "Numele tău",
-  "name_hint": "Cine ține lista îl vede dacă verifică ce s-a ales. Ceilalți invitați nu îl văd niciodată.",
+  "name_hint": "Cine ține lista îl vede dacă verifică ce s-a ales. Ceilalți invitați nu îl văd niciodată. Se șterge la 30 de zile după închiderea listei.",
   "name_left": "Ai lăsat numele „{name}”. Îl poate vedea doar cine ține lista.",
   "name_change": "Schimbă numele",
   "name_remove": "Scoate numele",
@@ -198,6 +198,8 @@
   "chosen_free": "Încă disponibil",
   "chosen_withdrawn": "Nu mai e pe listă",
   "chosen_withdrawn_hint": "Cineva l-a ales înainte să îl scoți.",
+  "names_until": "După {date} ștergem numele invitaților tăi. Notează-ți înainte cui vrei să îi mulțumești.",
+  "names_deleted": "Dacă invitații ți-au lăsat numele lor, l-am șters la 30 de zile după închiderea listei.",
   "chosen_as": "Ales când se numea „{title}”",
   "gift_from": "De la {name}",
   "state_reserved": "Rezervat",
@@ -218,7 +220,7 @@
   "pledge_cancelled": "Promisiunea de {amount} a fost anulată.",
   "close_list": "Închide lista",
   "close_question": "Închizi lista definitiv?",
-  "close_consequence_shared": "Toate linkurile încetează imediat să funcționeze. Invitații mai pot vedea 30 de zile ce au ales, dar nimeni nu mai poate schimba nimic. O listă închisă nu se mai poate redeschide.",
+  "close_consequence_shared": "Toate linkurile încetează imediat să funcționeze și nimeni nu mai poate schimba nimic. Invitații mai pot vedea 30 de zile ce au ales. După aceea ștergem și numele pe care ți le-au lăsat eventual. O listă închisă nu se mai poate redeschide.",
   "close_consequence_draft": "O poți citi și copia în continuare, dar nu o mai poți schimba. O listă închisă nu se mai poate redeschide.",
   "close_yes": "Da, închide",
   "close_and_archive": "Închide și arhivează",
@@ -340,6 +342,7 @@
   "review_done": "Aici ai decis pentru toate",
   "review_next": "Continuă cu restul",
   "review_later": "Termină mai târziu",
+  "review_deadline": "Linkurile despre care nu te hotărăști se șterg după 30 de zile.",
   "links_waiting": [
     {
       "declarations": [

@@ -62,6 +62,7 @@ test("a mixed paste keeps every row through a reload and adds each idea once", a
   await press(row(page, "4. A football"), "Add A football");
   await expect(row(page, "4. A football")).toContainText("Added to the list.");
 
+  await expect(page.getByText("Links that you leave undecided are deleted")).toBeVisible();
   await page.getByRole("link", { name: "Finish later" }).click();
   await expect(ideaRow(page, "Moon lamp")).toHaveCount(1);
   await expect(ideaRow(page, "A football")).toHaveCount(1);

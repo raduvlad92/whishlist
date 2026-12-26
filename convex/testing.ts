@@ -122,6 +122,15 @@ export const setShare = internalMutation({
   },
 });
 
+/** Makes it look as if a list had been closed at that moment. */
+export const setClosed = internalMutation({
+  args: { listId: v.id("lists"), closedAt: v.number() },
+  handler: async (ctx, { listId, closedAt }) => {
+    assertNotProduction();
+    await ctx.db.patch("lists", listId, { state: "closed", closedAt });
+  },
+});
+
 export const removeOption = internalMutation({
   args: { publicId: v.string(), wishId: v.id("wishes"), optionId: v.id("options") },
   handler: async (ctx, { publicId, wishId, optionId }) => {

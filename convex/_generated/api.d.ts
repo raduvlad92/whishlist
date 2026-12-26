@@ -10,6 +10,7 @@
 
 import type * as coordination_gifts from "../coordination/gifts.js";
 import type * as coordination_targets from "../coordination/targets.js";
+import type * as crons from "../crons.js";
 import type * as guest_access from "../guest/access.js";
 import type * as guest_attempts from "../guest/attempts.js";
 import type * as guest_lists from "../guest/lists.js";
@@ -20,6 +21,7 @@ import type * as guest_reservations from "../guest/reservations.js";
 import type * as guest_reveals from "../guest/reveals.js";
 import type * as guest_sessions from "../guest/sessions.js";
 import type * as http from "../http.js";
+import type * as jobs_retention from "../jobs/retention.js";
 import type * as lib_pledges from "../lib/pledges.js";
 import type * as lib_shares from "../lib/shares.js";
 import type * as lib_slots from "../lib/slots.js";
@@ -44,6 +46,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   "coordination/gifts": typeof coordination_gifts;
   "coordination/targets": typeof coordination_targets;
+  crons: typeof crons;
   "guest/access": typeof guest_access;
   "guest/attempts": typeof guest_attempts;
   "guest/lists": typeof guest_lists;
@@ -54,6 +57,7 @@ declare const fullApi: ApiFromModules<{
   "guest/reveals": typeof guest_reveals;
   "guest/sessions": typeof guest_sessions;
   http: typeof http;
+  "jobs/retention": typeof jobs_retention;
   "lib/pledges": typeof lib_pledges;
   "lib/shares": typeof lib_shares;
   "lib/slots": typeof lib_slots;

@@ -26,6 +26,11 @@ function run(command, env = {}) {
 
 const git = (command) => spawnSync(`git ${command}`, { shell: true, encoding: "utf8" }).stdout.trim();
 if (git("status --porcelain")) throw new Error("Commit your changes first, so that it is clear what is online.");
+// A pull that failed must not put the previous version online again.
+run("git fetch --quiet origin master");
+if (git("rev-parse HEAD") !== git("rev-parse origin/master")) {
+  throw new Error("Check out the newest commit of master first.");
+}
 const commit = git("rev-parse --short HEAD");
 
 run("npm run build", { VITE_CONVEX_URL: CONVEX_URL, VITE_CLERK_PUBLISHABLE_KEY: CLERK_KEY });

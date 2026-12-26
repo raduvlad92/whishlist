@@ -26,12 +26,15 @@ export default defineSchema({
     state: v.union(v.literal("draft"), v.literal("active"), v.literal("closed"), v.literal("archived")),
     /** When it was closed, also if it is archived by now. Guests keep their receipts for a while. */
     closedAt: v.union(v.number(), v.null()),
+    /** Nothing says any more who chose what on it. Missing until then, see convex/jobs/retention.ts. */
+    guestsForgotten: v.optional(v.literal(true)),
     revision: v.number(),
     /** Chosen by the browser that started the list, so saving it twice still makes one list. */
     draftKey: v.string(),
   })
     .index("by_account_and_state", ["accountId", "state"])
     .index("by_account_and_draft_key", ["accountId", "draftKey"])
+    .index("by_guests_forgotten_and_closed", ["guestsForgotten", "closedAt"])
     .index("by_profile", ["profileId"]),
 
   /** See `privateIdeaInput`. Nothing that serves guests may read these. */
@@ -95,11 +98,14 @@ export default defineSchema({
     draftKey: v.string(),
     /** Pasted text that did not fit, one entry per line. */
     rest: v.string(),
-    /** Nothing in it is undecided, and nothing is left over. */
+    /** Nothing in it is undecided, and nothing is left over. Or its list was closed. */
     done: v.boolean(),
+    /** When the organiser last decided about something in it. Missing on the oldest ones. */
+    touchedAt: v.optional(v.number()),
   })
     .index("by_list_and_draft_key", ["listId", "draftKey"])
-    .index("by_list_and_done", ["listId", "done"]),
+    .index("by_list_and_done", ["listId", "done"])
+    .index("by_done_and_touched", ["done", "touchedAt"]),
 
   /** See shared/pasteReview.ts for what the fields say about a row together. */
   batchRows: defineTable({
@@ -177,14 +183,18 @@ export default defineSchema({
   guestSessions: defineTable({
     digest: v.string(),
     expiresAt: v.number(),
-  }).index("by_digest", ["digest"]),
+  })
+    .index("by_digest", ["digest"])
+    .index("by_expiry", ["expiresAt"]),
 
   /** Browsers in which an organiser is signed in. Only used to warn them, never to let them in. */
   ownerSessions: defineTable({
     digest: v.string(),
     accountId: v.id("accounts"),
     expiresAt: v.number(),
-  }).index("by_digest", ["digest"]),
+  })
+    .index("by_digest", ["digest"])
+    .index("by_expiry", ["expiresAt"]),
 
   /** Lists whose organiser chose to see what is covered, until they sign out. */
   reveals: defineTable({
@@ -197,7 +207,9 @@ export default defineSchema({
     shareId: v.id("shares"),
     shareVersion: v.number(),
     expiresAt: v.number(),
-  }).index("by_session_and_share", ["sessionId", "shareId"]),
+  })
+    .index("by_session_and_share", ["sessionId", "shareId"])
+    .index("by_expiry", ["expiresAt"]),
 
   /** Permission to manage one commitment. Survives rotation and revocation of the link. */
   receiptGrants: defineTable({
@@ -209,7 +221,9 @@ export default defineSchema({
   })
     .index("by_session_and_commitment", ["sessionId", "commitmentId"])
     .index("by_session_and_wish", ["sessionId", "wishId"])
-    .index("by_session", ["sessionId"]),
+    .index("by_session", ["sessionId"])
+    .index("by_commitment", ["commitmentId"])
+    .index("by_expiry", ["expiresAt"]),
 
   /**
    * Private links that let another browser manage one commitment as well. Each works once, and is

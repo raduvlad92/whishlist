@@ -85,6 +85,7 @@ function Review({ list, batch }: { list: OwnList; batch: Batch }) {
           )}
         </div>
         {waiting > 0 && <p className="mt-1 text-muted">{m.links_waiting({ count: waiting })}</p>}
+        {!finished && <p className="mt-1 text-muted">{m.review_deadline()}</p>}
         <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
           {ready.length > 0 && (
             <Button disabled={busy} onClick={() => void addReady()}>
