@@ -2,11 +2,15 @@ import { type Context, Hono, type MiddlewareHandler } from "hono";
 import type { z } from "zod";
 import {
   adjustRequest,
+  askRequest,
   type ErrorBody,
   type ErrorCode,
   changeRequest,
   exchangeRequest,
   type ListView,
+  type MailReply,
+  mailRequest,
+  type MyGifts,
   nameRequest,
   pledgeRequest,
   type PrivateLink,
@@ -129,12 +133,12 @@ app.use("/api/*", async (c, next) => {
   c.header("Cache-Control", "no-store");
 });
 
+const addressOf = (c: Ctx) => networkOf(c.req.header("CF-Connecting-IP") ?? "unknown");
+
 const limitAddress: MiddlewareHandler<App> = async (c, next) => {
   const isPicture = c.req.method === "GET" && c.req.path.includes("/pictures/");
   const limiter = isPicture ? c.env.PICTURE_LIMIT : c.env.ADDRESS_LIMIT;
-  const { success } = await limiter.limit({
-    key: networkOf(c.req.header("CF-Connecting-IP") ?? "unknown"),
-  });
+  const { success } = await limiter.limit({ key: addressOf(c) });
   if (!success) return tooMany(c);
   await next();
 };
@@ -298,10 +302,8 @@ app.post("/api/guest/reservations", (c) => take(c, servicePaths.reserve, reserve
 app.post("/api/guest/pledges", (c) => take(c, servicePaths.pledge, pledgeRequest));
 
 app.get("/api/receipts", async (c) => {
-  const digest = await sessionDigest(c);
-  if (!digest) return c.json({ receipts: [] });
-  const input = { sessionDigest: digest };
-  const reply = await callConvex<{ receipts: Receipt[] }>(c.env, servicePaths.receipts, input);
+  const input = { sessionDigest: await sessionDigest(c) };
+  const reply = await callConvex<MyGifts>(c.env, servicePaths.receipts, input);
   return passOn(c, reply, (body) => body);
 });
 
@@ -329,6 +331,23 @@ app.post("/api/receipts/:receiptId/recovery", async (c) => {
     input,
     ({ expiresAt }): PrivateLink => ({ secret, expiresAt }),
   );
+});
+
+/** Everything about emails for one gift. */
+app.post("/api/receipts/:receiptId/mail", async (c) => {
+  const request = await readBody(c, mailRequest);
+  if (!request) return fail(c, 400, "invalid");
+  const input = { receiptId: c.req.param("receiptId"), request };
+  return write<MailReply>(c, servicePaths.mail, input, (body) => body);
+});
+
+/** For a browser without the gift, and usually without a session to count its attempts by. */
+app.post("/api/recovery/request", async (c) => {
+  const input = await readBody(c, askRequest);
+  if (!input) return fail(c, 400, "invalid");
+  const key = `ask:${addressOf(c)}`;
+  if (!(await c.env.WRITE_LIMIT.limit({ key })).success) return tooMany(c);
+  return passOn(c, await callConvex<object>(c.env, servicePaths.ask, input), () => ({}));
 });
 
 app.post("/api/reports", async (c) => {

@@ -2,6 +2,7 @@ import { httpRouter } from "convex/server";
 import type { z } from "zod";
 import {
   adjustCall,
+  askCall,
   beginPictureCall,
   changeCall,
   exchangeCall,
@@ -11,6 +12,7 @@ import {
   healthCall,
   issueCall,
   listCall,
+  mailCall,
   nameCall,
   ownPictureCall,
   pledgeCall,
@@ -26,7 +28,9 @@ import { SERVICE_TOKEN_HEADER, verifyServiceToken } from "../shared/serviceToken
 import { internal } from "./_generated/api";
 import { type ActionCtx, env, httpAction } from "./_generated/server";
 import type { ChangeResult, TakeResult } from "./guest/attempts.ts";
+import { changeMail } from "./guest/contacts.ts";
 import { isPaused } from "./lib/pauses.ts";
+import { mailSettings } from "./mail/settings.ts";
 
 /**
  * Guest traffic enters here, and only from our Worker. The functions behind these routes are
@@ -130,7 +134,7 @@ serviceRoute(servicePaths.pledge, pledgeCall, async (ctx, input) =>
 
 serviceRoute(servicePaths.receipts, receiptsCall, async (ctx, input) => {
   const args = { ...input, now: Date.now() };
-  return ok({ receipts: await ctx.runQuery(internal.guest.receipts.mine, args) });
+  return ok(await ctx.runQuery(internal.guest.receipts.mine, args));
 });
 
 serviceRoute(servicePaths.change, changeCall, async (ctx, input) =>
@@ -154,6 +158,20 @@ serviceRoute(servicePaths.issue, issueCall, async (ctx, input) => {
 serviceRoute(servicePaths.recover, recoverCall, async (ctx, input) => {
   const entry = await ctx.runMutation(internal.guest.recovery.recover, input);
   return entry ? ok(entry) : unavailable;
+});
+
+serviceRoute(servicePaths.mail, mailCall, async (ctx, { request, ...whose }) => {
+  const reply = await changeMail(ctx, whose, request);
+  if (typeof reply === "object") return ok(reply);
+  return failed({ unavailable: 404, mail_paused: 409, too_many_mails: 429 }[reply], reply);
+});
+
+serviceRoute(servicePaths.ask, askCall, async (ctx, input) => {
+  // The only refusal, because it is the same for everyone.
+  if (input.action === "send" && !mailSettings()) return failed(409, "mail_paused");
+  const { isFull } = await ctx.runQuery(internal.mail.outbox.today, {});
+  await ctx.runMutation(internal.guest.contacts.ask, { ...input, isFull });
+  return ok({});
 });
 
 serviceRoute(servicePaths.report, reportCall, async (ctx, input) =>

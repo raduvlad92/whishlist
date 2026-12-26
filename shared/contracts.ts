@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { COMMITMENT_ACTIONS, type CommitmentState, GUEST_NAME_LENGTH } from "./commitments.ts";
 import type { PublicKind, Term } from "./kinds.ts";
-import type { Language } from "./languages.ts";
+import { LANGUAGES, type Language } from "./languages.ts";
+import { REFERENCE } from "./mail.ts";
 import type { Price } from "./money.ts";
 import type { Picture } from "./pictures.ts";
 import { REPORT_REASONS } from "./reports.ts";
@@ -88,6 +89,40 @@ export type ReportRequest = z.infer<typeof reportRequest>;
 export const recoverRequest = z.strictObject({ secret: digest, requestKey });
 export type RecoverRequest = z.infer<typeof recoverRequest>;
 
+/** Written the same way every time, because we compare them. */
+const address = z.string().trim().toLowerCase().max(254).pipe(z.email());
+const language = z.enum(LANGUAGES);
+
+/** What a guest wants to do about emails for one of their gifts. */
+export const mailRequest = z.discriminatedUnion("action", [
+  /** Leaves an address, and sends a private link there. */
+  z.strictObject({
+    action: z.literal("leave"),
+    address,
+    /** Whether to send the one reminder as well. */
+    remind: z.boolean(),
+    language,
+    requestKey,
+  }),
+  /** Sends another link to the address that we know. */
+  z.strictObject({ action: z.literal("send"), language, requestKey }),
+  z.strictObject({ action: z.literal("remind"), on: z.boolean() }),
+  /** Deletes the address. */
+  z.strictObject({ action: z.literal("forget") }),
+]);
+export type MailRequest = z.infer<typeof mailRequest>;
+
+/**
+ * From somebody who can't get at their gift any more. The answer never says whether we know the
+ * address or the reference, which would tell a stranger as well.
+ */
+export const askRequest = z.strictObject({
+  address,
+  reference: z.string().regex(REFERENCE),
+  action: z.enum(["send", "forget"]),
+});
+export type AskRequest = z.infer<typeof askRequest>;
+
 // Worker to Convex. Raw secrets stop at the Worker, so Convex only ever sees digests.
 
 /** A browser that may not have a session yet. */
@@ -108,7 +143,8 @@ export const listCall = z.strictObject({
 export const revealCall = z.strictObject({ publicId, ownerDigest: digest });
 export const reserveCall = reserveRequest.extend({ sessionDigest: digest });
 export const reportCall = reportRequest.extend({ sessionDigest: digest });
-export const receiptsCall = z.strictObject({ sessionDigest: digest });
+/** Without a session there are no receipts, but the answer says more than that. */
+export const receiptsCall = z.strictObject({ sessionDigest: digest.nullable() });
 export const changeCall = changeRequest.extend({ receiptId: opaque, sessionDigest: digest });
 export const pledgeCall = pledgeRequest.extend({ sessionDigest: digest });
 export const adjustCall = adjustRequest.extend({ receiptId: opaque, sessionDigest: digest });
@@ -119,6 +155,12 @@ export const issueCall = z.strictObject({
   secretDigest: digest,
 });
 export const recoverCall = z.strictObject({ secretDigest: digest, requestKey, ...visitor });
+export const mailCall = z.strictObject({
+  receiptId: opaque,
+  sessionDigest: digest,
+  request: mailRequest,
+});
+export const askCall = askRequest;
 
 export const guestPictureCall = z.strictObject({
   publicId,
@@ -159,6 +201,8 @@ export const servicePaths = {
   name: "/service/guest/name",
   issue: "/service/guest/issue",
   recover: "/service/guest/recover",
+  mail: "/service/guest/mail",
+  ask: "/service/guest/ask",
   report: "/service/guest/report",
   guestPicture: "/service/guest/picture",
   beginPicture: "/service/owner/picture/begin",
@@ -206,7 +250,34 @@ export type Receipt = {
   readOnly: boolean;
   /** The organiser took the idea back after the guest chose it. */
   withdrawn: boolean;
+  mail: ReceiptMail;
 };
+
+/** What there is to say about emails for one gift. */
+export type ReceiptMail = {
+  /** False while nobody can be sent anything. Then all that a guest can do is delete an address. */
+  isOn: boolean;
+  /** There is one reminder for each gift, and only while there is still something to do. */
+  canRemind: boolean;
+  contact: {
+    /** Such as "m…@example.com". Whoever was given a private link sees this too. */
+    address: string;
+    reference: string;
+    /** When the reminder is sent, or was. */
+    remindAt: number | null;
+  } | null;
+};
+
+/** The gifts of a browser. */
+export type MyGifts = {
+  receipts: Receipt[];
+  /** Whether those who miss one can ask for a link by email. */
+  canAsk: boolean;
+};
+
+/** What became of an email that a guest asked for. We go on trying until it is one of the others. */
+export type MailState = "waiting" | "sent" | "failed";
+export type MailReply = { receipt: Receipt; state: MailState | null };
 
 /** Goes into the address of a private link, after the #. */
 export type PrivateLink = { secret: string; expiresAt: number };
@@ -289,9 +360,17 @@ export type PictureCode =
   /** Uploads are switched off for a while, see shared/pauses.ts. */
   | "pictures_paused";
 
+/** Why there is no email. Never said to somebody who asks for one without having the gift. */
+export type MailCode =
+  /** Nobody can be sent anything at the moment. */
+  | "mail_paused"
+  /** As many as we send in one day, to this address or altogether. */
+  | "too_many_mails";
+
 export type ErrorCode =
   | ConflictCode
   | PictureCode
+  | MailCode
   | "invalid"
   | "forbidden"
   | "unavailable"

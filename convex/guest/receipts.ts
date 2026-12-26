@@ -1,10 +1,12 @@
 import { v } from "convex/values";
 import { isHeld, nextState } from "../../shared/commitments.ts";
-import type { Receipt } from "../../shared/contracts.ts";
+import type { MyGifts, Receipt } from "../../shared/contracts.ts";
 import { internalMutation, internalQuery } from "../_generated/server";
+import { forgetContact } from "../lib/contacts.ts";
 import { changeTotal, getGoal } from "../lib/pledges.ts";
 import { freeSlot } from "../lib/slots.ts";
-import { findSession, heldGifts, openReceipt } from "./access.ts";
+import { mailSettings } from "../mail/settings.ts";
+import { findSession, heldGifts, openOwn } from "./access.ts";
 import {
   amend,
   amended,
@@ -16,11 +18,11 @@ import {
 
 /** Gifts this browser has taken on, newest first. Works even after their links were turned off. */
 export const mine = internalQuery({
-  args: { sessionDigest: v.string(), now: v.number() },
-  handler: async (ctx, { sessionDigest, now }): Promise<Receipt[]> => {
-    const session = await findSession(ctx, sessionDigest, now);
-    if (!session) return [];
-    return (await heldGifts(ctx, session, now)).map(({ receipt }) => receipt);
+  args: { sessionDigest: v.union(v.string(), v.null()), now: v.number() },
+  handler: async (ctx, { sessionDigest, now }): Promise<MyGifts> => {
+    const session = sessionDigest && (await findSession(ctx, sessionDigest, now));
+    const gifts = session ? await heldGifts(ctx, session, now) : [];
+    return { receipts: gifts.map(({ receipt }) => receipt), canAsk: mailSettings() !== null };
   },
 });
 
@@ -41,7 +43,12 @@ export const change = internalMutation({
     if (!state || !isPossible) return conflict("receipt_changed");
 
     // Whose it was is nobody's business any more.
-    await amend(ctx, begun.edit, state === "released" ? { state, guestName: undefined } : { state });
+    await amend(
+      ctx,
+      begun.edit,
+      state === "released" ? { state, guestName: undefined } : { state },
+    );
+    if (state === "released") await forgetContact(ctx, commitment._id);
     // Other guests see "covered" for a bought gift and a reserved one alike, so only a release is
     // news to them. Telling them about the rest would give away that something happened.
     if (state === "released" && isHeld(receipt.state)) {
@@ -58,13 +65,10 @@ export const change = internalMutation({
  */
 export const name = internalMutation({
   args: { sessionDigest: v.string(), receiptId: v.string(), name: v.union(v.string(), v.null()) },
-  handler: async (ctx, { sessionDigest, receiptId, name }): Promise<Receipt | null> => {
-    const now = Date.now();
-    const session = await findSession(ctx, sessionDigest, now);
-    const commitmentId = ctx.db.normalizeId("commitments", receiptId);
-    if (!session || !commitmentId) return null;
-    const receipt = await openReceipt(ctx, session, commitmentId, now);
-    if (!receipt || receipt.readOnly || !isHeld(receipt.state)) return null;
+  handler: async (ctx, { name, ...whose }): Promise<Receipt | null> => {
+    const held = await openOwn(ctx, whose, Date.now());
+    if (!held || held.receipt.readOnly || !isHeld(held.receipt.state)) return null;
+    const { commitmentId, receipt } = held;
     await ctx.db.patch("commitments", commitmentId, { guestName: name ?? undefined });
     return { ...receipt, guestName: name };
   },

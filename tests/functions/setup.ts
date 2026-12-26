@@ -108,8 +108,10 @@ export async function setup(fixture: Fixture = leo) {
     });
   const leaveName = (sessionDigest: string, { id: receiptId }: Receipt, name: string | null) =>
     t.mutation(internal.guest.receipts.name, { sessionDigest, receiptId, name });
-  const mine = (sessionDigest: string) =>
-    t.query(internal.guest.receipts.mine, { sessionDigest, now: Date.now() });
+  const mine = async (sessionDigest: string) => {
+    const now = Date.now();
+    return (await t.query(internal.guest.receipts.mine, { sessionDigest, now })).receipts;
+  };
 
   /** Makes a private link for the gift, and returns its secret. */
   const issue = async (sessionDigest: string, { id: receiptId }: Receipt) => {

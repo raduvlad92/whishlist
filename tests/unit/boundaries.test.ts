@@ -19,6 +19,13 @@ test.each(files("convex/owner"))("%s stays blind to reservations", (file) => {
   expect(source).not.toMatch(/from "\.\.\/(coordination|guest)\//);
 });
 
+test.each(["convex/owner", "convex/coordination", "convex/support"].flatMap(files))(
+  "%s knows nothing about the email addresses of guests",
+  (file) => {
+    expect(readFileSync(file, "utf8")).not.toMatch(/\b(contacts?|outbox)\b|\/mail\//i);
+  },
+);
+
 test("nothing but the organiser's own screens knows about private ideas", () => {
   const places = ["convex", "shared", "web", "worker"].flatMap(files);
   const aware = places

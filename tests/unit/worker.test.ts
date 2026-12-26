@@ -72,6 +72,31 @@ test("a guest without an answer is recorded, but not what they wanted", async ()
   ]);
 });
 
+test("whoever has no gift here can ask for a link, but not over and over", async () => {
+  const { env, send, headers, calls } = setup(() => Response.json({}));
+  let left = 1;
+  const limit = vi.fn(async () => ({ success: left-- > 0 }));
+  env.WRITE_LIMIT = { limit };
+  const body = JSON.stringify({
+    address: "Maria@example.com",
+    reference: "K7Q42XMN",
+    action: "send",
+  });
+  const { Cookie: _, ...stranger } = headers;
+  const init = {
+    method: "POST",
+    headers: { ...stranger, "CF-Connecting-IP": "203.0.113.7" },
+    body,
+  };
+  const first = await send("/api/recovery/request", init);
+  expect([first.status, await first.json()]).toEqual([200, {}]);
+  expect((await send("/api/recovery/request", init)).status).toBe(429);
+  expect(limit).toHaveBeenCalledWith({ key: "ask:203.0.113.7" });
+  expect(calls.map((call) => call.body)).toEqual([
+    { address: "maria@example.com", reference: "K7Q42XMN", action: "send" },
+  ]);
+});
+
 test("a refusal is not a failure", async () => {
   const { request, failures } = setup(() =>
     Response.json({ error: { code: "unavailable" } }, { status: 404 }),

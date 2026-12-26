@@ -20,6 +20,9 @@ export const FIGURES = [
   "released",
   /** Private links that brought a gift to another browser. */
   "recovered",
+  /** Private links sent by email. */
+  "linksMailed",
+  "reminders",
   /** Times that organisers agreed to see what was chosen. */
   "reveals",
   "closed",

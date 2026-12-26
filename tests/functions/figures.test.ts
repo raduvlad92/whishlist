@@ -87,6 +87,28 @@ async function useEverything(context: Awaited<ReturnType<typeof withFigures>>) {
     requestKey: randomSecret(),
   });
   await recover((await issue(maria.session, maria.receipt))!);
+  await t.run(async (ctx) => {
+    const commitmentId = ctx.db.normalizeId("commitments", maria.receipt.id)!;
+    const contactId = await ctx.db.insert("contacts", {
+      commitmentId,
+      sealed: "s",
+      reference: "K7Q42XMN",
+      language: "de",
+      remindAt: null,
+      usedAt: Date.now(),
+    });
+    const mail = {
+      contactId,
+      commitmentId,
+      recipient: "r",
+      sessionId: null,
+      requestKey: null,
+      attempts: 1,
+      problem: null,
+    };
+    await ctx.db.insert("outbox", { ...mail, kind: "link", state: "sent" });
+    await ctx.db.insert("outbox", { ...mail, kind: "reminder", state: "failed" });
+  });
   // The same browser again is not another visit.
   await exchange(links.family, grandma);
 
@@ -120,6 +142,8 @@ test("a day is counted by what is left of it", async () => {
     pledgesChanged: 1,
     released: 0,
     recovered: 1,
+    linksMailed: 1,
+    reminders: 0,
     reveals: 1,
     closed: 1,
   });

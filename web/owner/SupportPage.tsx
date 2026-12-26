@@ -29,6 +29,7 @@ const pauseNames: Record<Pause, string> = {
   links: "New links",
   accounts: "New accounts",
   pictures: "New pictures",
+  mail: "Emails to guests",
 };
 
 const attentions: Record<Attention, string> = {
@@ -40,6 +41,7 @@ const attentions: Record<Attention, string> = {
   overdue_jobs: "A scheduled job did not finish",
   deletion_stuck: "A deleted account still has data",
   sign_in_left: "A deleted account still has a sign-in",
+  mail_failing: "Emails don’t get through, or there were too many for one day",
 };
 
 const reasons: Record<ReportReason, string> = {
@@ -251,6 +253,8 @@ const figureNames: Record<Figure, string> = {
   pledgesChanged: "Contributions changed",
   released: "Choices given up",
   recovered: "Private links used",
+  linksMailed: "Private links sent by email",
+  reminders: "Reminders sent by email",
   reveals: "Looks at what was chosen",
   closed: "Lists closed",
 };

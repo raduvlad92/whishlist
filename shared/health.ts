@@ -18,7 +18,9 @@ export type Attention =
   /** An account that was deleted still has data. */
   | "deletion_stuck"
   /** An account was deleted, but its email address is still at Clerk. */
-  | "sign_in_left";
+  | "sign_in_left"
+  /** Emails to guests don't get through, or there were as many as we may send in a day. */
+  | "mail_failing";
 
 /** `ok` is about right now: whether the app answers at all. */
 export type Health = { ok: boolean; attention: Attention[] };

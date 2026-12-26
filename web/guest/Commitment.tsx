@@ -153,7 +153,7 @@ function OwnGift({ offers, ...props }: Props) {
         </div>
       )}
       {!receipt.readOnly && <GuestName {...props} disabled={busy} />}
-      {!receipt.readOnly && <WayBack receiptId={receipt.id} />}
+      <WayBack {...props} />
     </div>
   );
 }

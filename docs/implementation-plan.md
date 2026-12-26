@@ -51,7 +51,7 @@ The PRD fixes Cloudflare Workers, Convex and R2, and proposes Clerk and Resend. 
 | Owner sign-in | `@clerk/react` | The older `@clerk/clerk-react` package is deprecated |
 | Worker-to-Convex credential | `jose` signed tokens | An established library that uses the Web Crypto APIs both runtimes list |
 | Validation | Zod 4 at the Worker and Convex HTTP boundary, Convex validators on every function | The Worker's checks are never the only checks |
-| Languages | Paraglide | Compiles messages to plain functions, so the guest page loads only what it uses and Convex can reuse them for email |
+| Languages | Paraglide | Compiles messages to plain functions, so the guest page loads only what it uses. The few texts of our emails are in `convex/mail/letters.ts` instead, because Convex starts before Paraglide has run |
 | Image processing | Cloudflare Images binding | Decoding a 16-megapixel image takes about 64 MB before any processing, too close to the Worker's 128 MB limit |
 | Tests | Vitest 5, `convex-test`, Playwright, axe | The Workers test pool is left out. It pins an old Vitest and brings in packages with known vulnerabilities. Browser tests run the built Worker in its real runtime instead |
 
@@ -155,7 +155,9 @@ These are added:
 | `ownerSessions` | Digest of the cookie that marks an organiser's browser |
 | `reveals` | Which owner session confirmed the spoiler warning, for which list |
 | `batchRows` | The pasted entries of a batch, until the organiser has decided about each. What a row still needs is worked out from the current list on every read and never stored, so it cannot be out of date |
-| `quotas` | Import and email counters per owner. Uploads need none, because their rows in `pictures` can be counted |
+| `contacts` | An email address that a guest left with a gift, encrypted, with its reference and the reminder they asked for (4.16) |
+| `outbox` | One row for each email, written before it is sent. It says which contact it is for and how sending went, but neither the address nor the text (4.16) |
+| `quotas` | Import counters per owner. Uploads and emails need none, because their rows in `pictures` and `outbox` can be counted |
 | `pictures` | The PRD's `media`. One row for each uploaded picture, until its files are gone (4.12) |
 | `reports`, `auditEvents` | What was reported about links, and what operators did (4.9) |
 | `jobRuns`, `failures` | When scheduled jobs last ran, and requests by guests that got no answer (4.8) |
@@ -168,9 +170,11 @@ These are added:
 
 | What | When |
 | --- | --- |
-| Whatever says who chose something: guests' names, the link they used, their access to the receipt, private links | 30 days after the list was closed. That something was chosen stays. What guests had let go of, or the organiser had cancelled, goes completely |
+| Whatever says who chose something: guests' names, the link they used, their access to the receipt, private links, email addresses | 30 days after the list was closed. That something was chosen stays. What guests had let go of, or the organiser had cancelled, goes completely |
 | A guest's session, with its grants and requests | When its last grant has expired: 30 days for browsing, up to 12 months for a gift |
 | Single grants | When they expire |
+| A guest's email address | As soon as they let go of the gift or delete the address, and at the latest a year after they last used it |
+| Emails in `outbox` | After 7 days |
 | An organiser's browser session, with its reveals | 30 days after the last visit |
 | Request keys | After 7 days |
 | Pasted links | Six days after the last decision, so that the seven days in the PRD are never exceeded. Undecided ones 30 days after the last decision. Closing the list counts as the last decision |
@@ -218,15 +222,16 @@ Missing until M4: a contact address, for organisers whose link was stopped and f
 
 ### 4.10 Switches and limits
 
-- **Four things can be switched off** with the setting `PAUSED` at Convex: `everything`, `links` (creating new ones), `accounts` (new people) and `pictures` (uploading more). `shared/pauses.ts` names them, and [deployment.md](deployment.md#switching-things-off) says when to use which. Email and importers get a switch of their own as soon as they exist.
+- **Five things can be switched off** with the setting `PAUSED` at Convex: `everything`, `links` (creating new ones), `accounts` (new people), `pictures` (uploading more) and `mail` (sending any). `shared/pauses.ts` names them, and [deployment.md](deployment.md#switching-things-off) says when to use which. Importers get a switch of their own as soon as they exist.
 - It is a setting and not a row in a table, because restoring a backup replaces the tables, and that is when everything has to stay off. It works at once, without a deployment.
 - **`everything`** stops guests at `convex/http.ts` and organisers at `findAccount`, which all of their functions go through. Nothing is written any more, not even that a request failed. Pages that are open notice within ten seconds. A link that was opened meanwhile keeps its secret in the address, so trying again works. Only `/healthz` and the support page go on.
 - **`links`, `accounts` and `pictures`** never touch what exists: links go on working and can be changed, pictures stay, and whoever has an account can do everything else. Someone new keeps the list they have started on their device, and can delete the email address they signed in with.
+- **`mail`** hides everything about email from guests who have not left an address. The others can still delete theirs. What was waiting to be sent goes on once it is switched on again, within the 16 hours that every email has. Without a key for Resend, it is all the same as if it were switched off.
 - **Limits** are in `LIMITS` in `shared/wishes.ts`. A refusal names the limit and what helps. For the last few of anything, the page says beforehand how many more fit. No limit applies to guests, receipts or the export.
 
 ### 4.11 Figures and usage
 
-- **Every night, `convex/jobs/figures.ts` counts the days that are over** and keeps one row of plain numbers for each, in UTC. It counts what is stored anyway: new accounts, lists, ideas and links, browsers that opened one, gifts, pledges, and what became of them. So these events cannot be lost or counted twice, and using the app costs nothing extra.
+- **Every night, `convex/jobs/figures.ts` counts the days that are over** and keeps one row of plain numbers for each, in UTC. It counts what is stored anyway: new accounts, lists, ideas and links, browsers that opened one, gifts, pledges, and what became of them, links sent by email and reminders. So these events cannot be lost or counted twice, and using the app costs nothing extra.
 - **Four things leave no other trace:** an attempt that came too late, a private link that was used, a link that was turned off, and an organiser who looked at what was chosen. For these, a row in `happenings` says what happened and nothing else. An attempt still writes nothing in its own transaction, so it is never in anyone's way.
 - **The most important figure** is how many newly shared lists had something chosen from them within a week. It is worked out for each day once that week is over. A gift that was given up does not count.
 - **Operators' own lists are left out of all of it.** They are often for trying something out. Above all, whoever reads the figures may be waiting for a surprise of their own.
@@ -288,8 +293,10 @@ What stays open is in [8 Risks](#8-risks).
 | **The answer to a guest gets lost** | Checking again sends the same request key, so the first attempt counts and there is no second one | `guest.spec.ts`, `reservation.test.ts` |
 | **An upload breaks off,** the image service refuses, or the files can't be stored | The idea can be saved without a picture. Convex never calls the picture ready, and the next clean-up deletes what is left. An upload that ends after that is refused | `pictures.test.ts`, `photos.spec.ts` |
 | **A clean-up or a nightly job stops half-way** | The next run goes on, and `/healthz` says so if none gets to its end | `retention.test.ts`, `health.test.ts` |
+| **Resend does not answer**, or answers that it can't right now | The gift is untouched. The guest reads that we could not send it yet and are still trying, and gets a private link on the page if they don't want to wait. We try five more times within 16 hours. All attempts have the same key and the same text, so Resend delivers it once even if an earlier one did arrive | `mail.test.ts`, `mail.spec.ts` |
+| **Resend refuses an address** | The guest reads that right away and can correct it. Three of these in a day show up at `/healthz` | `mail.test.ts`, `mail.spec.ts` |
 
-Email and shop pages join this list as soon as they exist.
+Shop pages join this list as soon as they exist.
 
 ### 4.15 How fast it is
 
@@ -306,9 +313,24 @@ Measured in Chromium as a weak phone: four times slower than this computer, 1.6 
 
 - **The page asks for the list itself** (`web/guest/early.js`), while the app is still on its way. The app takes over that answer and asks nothing again. Like `web/start.js`, this script is part of the page, and the content policy allows it by its hash. Only the guest page may run it.
 - **The cover loads first.** Pictures of ideas wait until they are nearly on screen.
-- **The code of the guest page has a limit.** The build fails if it has more than 115 KB, compressed. It has 105 now, and three quarters of that are React.
+- **The code of the guest page has a limit.** The build fails if it has more than 115 KB, compressed. It has 111 now, and most of that is React.
 
 These are measurements on one computer. Guest pages send us no timings, so how fast they are for real visitors has to be seen on the phones of the pilot.
+
+### 4.16 Email
+
+A guest can have the private link to a gift sent to them, and be reminded once. Nobody has to: the button is below the gift, and the link on the page works just as well.
+
+- **An email says neither what was chosen nor from whose list.** It is easily seen by others, and nobody should be able to make us send words of theirs to a stranger. So it contains no text that a user wrote. It has no pictures, and nothing in it tells us whether it was opened.
+- **One address belongs to one gift.** Convex stores it encrypted with `LINK_KEYS`, which no backup contains. Functions for organisers can't read it, and a test makes sure of that. Whoever opens the gift through a private link sees it as `m…@example.com`, because they may be somebody else.
+- **Each address has a reference** such as `K7Q4-2XMN`. It is in every email and beside the gift. With it and the address, a guest gets a new link in any browser, or deletes the address. The page gives the same answer whether or not we know the address, because anybody could be asking. A link that has ended leads to the same form and brings the reference along.
+- **First a row in `outbox`, then the email** (`convex/mail/outbox.ts`). The row is written together with the address, so no email is lost because sending failed. Before each attempt, we look again whether there is still a gift to write about.
+- **The secret of an emailed link is stored nowhere.** Trying again has to send the same text, so it is worked out from the ID of the row and a key. Each attempt starts its 24 hours anew.
+- **The reminder** comes two days after they asked for it. It is dropped if the gift was bought or let go of, the list was closed or the day of the occasion has passed. There is none for contributions, because nobody has to buy anything. Nobody is reminded twice.
+- **Limits,** each for 24 hours: 5 emails to one address, 10 from one browser and 90 altogether, because Resend sends 100 a day for free. Reminders wait once there were 70, so that some are left for people who can't get at their gift.
+- **Resend is known to one file only,** `convex/mail/resend.ts`. It keeps the emails in the USA, which the form says beside the field.
+
+What we don't notice: an email that Resend accepted and that came back later. It would tell us through a webhook, which is worth building once there are more than a few emails a day.
 
 ## 5. Milestones and tickets
 
@@ -382,12 +404,12 @@ The two tracks are independent and can run in parallel.
 | 4 | QR code, native share, expiry, greeting, generic link preview. *Done* | SHR-01 |
 | 5 | Themes and covers. *Done, with a drawn cover for each theme and pictures of your own, see 4.12* | ORG-02 |
 | 6 | German, Italian and Romanian text, dates, plurals, currency precision. *Done. Chats still show the preview of a link in English, because the page is the same for every link* | SHR-03, T12 |
-| 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details. *Links are done and are called private links in the app. Everything with email needs a Resend account* | RSV-02, T08 |
+| 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details. *Done, see 4.16. Links are called private links in the app. Emails are hidden on the live site until it has a key for Resend* | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5. Guests' data is deleted with ticket 10* | T13 |
 | 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, with the optional name that a guest can leave for the organiser* | SHR-02, RSV-01 |
-| 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Guests' addresses join with ticket 7. Alerts for deletions that got stuck came with ticket 11* | §10.2, T14 |
+| 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Alerts for deletions that got stuck came with ticket 11* | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts. *Done, see 4.8 and 4.9* | §10.2 |
-| 12 | Product events, usage meter, limits, feature switches. *Done, see 4.10 and 4.11. R2 and email join with B2 and ticket 7* | §9.5, §11 |
+| 12 | Product events, usage meter, limits, feature switches. *Done, see 4.10 and 4.11* | §9.5, §11 |
 | 13 | Hardening: failure injection, accessibility, performance, security review. *The review and what it found are done, see 4.13. So are failures, including the few seconds after a deployment in which new visitors could get an empty page, see 4.14. So is accessibility, see [design.md](design.md#accessibility). Performance is done as far as it can be measured without real visitors, see 4.15* | T10, T15, §8 |
 
 Tickets 1, 4, 5 and 6 are independent. Ticket 9 needs 2, ticket 10 needs 7 and 8, ticket 13 comes last.
@@ -479,7 +501,7 @@ Resolved as described.
 | Export, deletion, support view, health checks, events and cost metering belong to no milestone, yet M3 must pass T14 | Added as M3 tickets 10 to 12 |
 | The interface table has no way to check the outcome of a timed-out request, which T16 needs | None is needed. Sending the same request key again looks for an earlier result first, in the same transaction, so it can only confirm the first try or complete it. A separate check could miss a request that is still on its way |
 | A bought gift has no direct way back to available | The guest first undoes the purchase, then releases. A single slip can never reopen a gift that someone already has |
-| Also missing: version check, my gifts, issue recovery link, remove contact, report | Add `GET /api/guest/lists/{id}/version`, `GET /api/receipts`, `POST /api/receipts/{id}/recovery`, `DELETE /api/receipts/{id}/contact`, `POST /api/reports` |
+| Also missing: version check, my gifts, issue recovery link, remove contact, report | Add `GET /api/guest/lists/{id}/version`, `GET /api/receipts`, `POST /api/receipts/{id}/recovery`, `POST /api/receipts/{id}/mail`, `POST /api/recovery/request`, `POST /api/reports`. The first of the two for email also changes the reminder and removes the address |
 | "Broken or suspicious shop link … allow reporting" does not say who gets a report about a link that is merely broken | Nobody. Telling the organiser would hint that somebody is interested in that gift, and support can't repair it. Guests can report links that look fake or unsafe, and still choose the gift without a shop link |
 | "Material change" is undefined | Title, budget of a surprise, size, colour, edition, condition, required characteristics, and option or offer destination. Notes, tags, order, priority and images are not material. Price changes only re-run the cap. Removing something is not material either, because nobody has to agree to less. The target of a contribution has a page of its own that says who sees the new one, so it does not ask again |
 | "Accessible only through a fresh owner authorisation" for copying a link again does not say how fresh | Convex checks the sign-in and the owner anew each time. It does not ask for another code, because organisers copy links often, and whoever holds their unlocked device could simply create a new one |
@@ -505,10 +527,12 @@ Resolved as described.
 | A cap is per link, but nothing says how it treats contributions, ideas without a price or a shop that is cheaper than the others | Contributions pass, but have to be ticked one by one. Without a price in the currency of the list, an idea stays off, and its page says that it needs one. Of several shops, only those that fit are shown |
 | A price can rise above the cap after publication | The option leaves the link at once and comes back when it fits again. The list, the idea and the link all say so to the organiser. Saving the link again approves only what it shows at that moment |
 | Rate limits are described as if global | Cloudflare's limiter counts per location. Use it for traffic spikes, and enforce exact limits for email and imports in Convex |
+| Whoever asks for a new link has to say which gift it is for, and nothing says how | A short reference, which is in every email. The address alone would either tell strangers what we know about it, or send links to all gifts at once |
+| "Optional contact details" does not say whether an organiser learns that a guest left an address | They don't. It is only for the guest's own way back |
 | Of the events in section 11.2, several happen only in the browser: starting a draft, the preview, opening a shop, corrections of a pasted row, and all durations | They are not recorded. A page that reports what somebody looks at is what this app promises not to be. Durations are measured in the timed sessions of the pilot, which section 11.1 wants to keep apart anyway |
 | "Guest-to-organiser conversion" needs guests who agree to being followed from one visit to the next | Not measured. It would take a question on the guest page, where nothing should stand between a guest and a gift. The pilot can simply ask people |
 | "Repeat usefulness" needs 30 days after a list was first of use | Not counted yet. It follows from what is stored, so it can be worked out during the pilot, also for the time before |
 | The primary outcome excludes commitments "immediately reversed in the same session" and lists that needed the organiser's help | Whatever was given up by the end of the week is excluded, because how long somebody had it is not kept. Help outside the app can't be seen, and is asked about in the pilot |
 | "Validate content" does not say what happens to a photo that is only partly there | The image service accepts it and fills the rest with grey. The organiser sees the picture before saving it, so we leave that to them |
 | Section 10.2 wants backups, but R2 has none, and a Convex backup does not contain files | A restored idea can name a picture that was deleted since, and shows none. Files that came after the backup have no row any more. A script that finds those belongs to the rehearsed restore in M4 |
-| Resend remembers email keys for only 24 hours | Never automatically resend a message of uncertain delivery after that. Mark it for review |
+| Resend remembers email keys for only 24 hours | All attempts are over within 16. After that, the email is given up and shows up at `/healthz`. The guest can always ask for another one |
