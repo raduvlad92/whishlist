@@ -7,7 +7,7 @@ import { TEST_ISSUER } from "../shared/authProviders.ts";
 import type { CommitmentAction } from "../shared/commitments.ts";
 import { servicePaths, type ListView, type Receipt } from "../shared/contracts.ts";
 import { randomSecret, sha256 } from "../shared/crypto.ts";
-import { signServiceToken } from "../shared/serviceToken.ts";
+import { SERVICE_TOKEN_HEADER, signServiceToken } from "../shared/serviceToken.ts";
 import { issueLinks, leo, type Link } from "./fixtures/leo.ts";
 
 /** Talks to the real Convex backend that scripts/local.mjs started on this machine. */
@@ -72,7 +72,7 @@ export type Reply<T = unknown> = { status: number; body: T };
 export async function callService<T = unknown>(path: string, payload: unknown): Promise<Reply<T>> {
   const body = JSON.stringify(payload);
   const token = await signServiceToken(keys.serviceKey, path, body);
-  return post<T>(path, body, { Authorization: `Bearer ${token}` });
+  return post<T>(path, body, { [SERVICE_TOKEN_HEADER]: token });
 }
 
 export async function post<T = unknown>(

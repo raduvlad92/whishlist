@@ -3,6 +3,7 @@ import { COMMITMENT_ACTIONS, type CommitmentState, GUEST_NAME_LENGTH } from "./c
 import type { PublicKind, Term } from "./kinds.ts";
 import type { Language } from "./languages.ts";
 import type { Price } from "./money.ts";
+import type { Picture } from "./pictures.ts";
 import { REPORT_REASONS } from "./reports.ts";
 import type { Theme } from "./themes.ts";
 
@@ -117,6 +118,25 @@ export const issueCall = z.strictObject({
 });
 export const recoverCall = z.strictObject({ secretDigest: digest, requestKey, ...visitor });
 
+export const guestPictureCall = z.strictObject({
+  publicId,
+  sessionDigest: digest,
+  pictureId: opaque,
+});
+
+// The first and the last of these also carry the sign-in of the organiser who is asking.
+export const beginPictureCall = z.strictObject({});
+export const finishPictureCall = z.strictObject({
+  pictureId: opaque,
+  width: z.int().positive(),
+  height: z.int().positive(),
+  bytes: z.int().positive(),
+});
+export const ownPictureCall = z.strictObject({ pictureId: opaque });
+
+/** Names the pictures whose files are gone, and asks which ones are next. */
+export const sweepPicturesCall = z.strictObject({ gone: z.array(opaque).max(100) });
+
 export const healthCall = z.strictObject({});
 /** A guest got no answer. Says where, but not from whom or about what. */
 export const failureCall = z.strictObject({
@@ -138,6 +158,11 @@ export const servicePaths = {
   issue: "/service/guest/issue",
   recover: "/service/guest/recover",
   report: "/service/guest/report",
+  guestPicture: "/service/guest/picture",
+  beginPicture: "/service/owner/picture/begin",
+  finishPicture: "/service/owner/picture/finish",
+  ownPicture: "/service/owner/picture",
+  sweepPictures: "/service/pictures/sweep",
   health: "/service/health",
   failure: "/service/failure",
 } as const;
@@ -191,6 +216,7 @@ type WishView = {
   note: string | null;
   mostWanted: boolean;
   terms: Term[];
+  picture: Picture | null;
   options: OptionView[];
 };
 
@@ -245,8 +271,21 @@ export type ConflictCode =
   /** The request key was already used for something else. */
   | "request_key_reused";
 
+/** Why a picture can't be uploaded. */
+export type PictureCode =
+  /** Nobody is signed in, or not any more. */
+  | "signed_out"
+  /** Not a JPEG, PNG or WebP, or damaged. */
+  | "not_a_picture"
+  | "too_big"
+  /** This account has uploaded as many as it can in one day. */
+  | "too_many_pictures"
+  /** Uploads are switched off for a while, see shared/pauses.ts. */
+  | "pictures_paused";
+
 export type ErrorCode =
   | ConflictCode
+  | PictureCode
   | "invalid"
   | "forbidden"
   | "unavailable"

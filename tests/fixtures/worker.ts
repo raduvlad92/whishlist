@@ -1,0 +1,66 @@
+import { vi } from "vitest";
+import { servicePaths } from "../../shared/contracts.ts";
+import type { Env } from "../../worker/env.ts";
+import worker from "../../worker/index.ts";
+
+export const ORIGIN = "https://wishlist.example";
+const SESSION = "s".repeat(43);
+const unlimited = { limit: async () => ({ success: true }) };
+
+type Call = { path: string; body: unknown; headers: Headers };
+type Options = {
+  /** What Convex says. */
+  answer: (call: Call) => Response | Promise<Response>;
+  images?: Env["IMAGES"];
+  files?: Map<string, Uint8Array<ArrayBuffer>>;
+};
+
+/** Our Worker with a Convex, an image service and a bucket that do what a test wants. */
+export function startWorker({ answer, images, files = new Map() }: Options) {
+  const calls: Call[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const body: unknown = JSON.parse(String(init.body));
+    const call = { path: new URL(url).pathname, body, headers: new Headers(init.headers) };
+    calls.push(call);
+    return answer(call);
+  });
+  const later: Promise<unknown>[] = [];
+  const env: Env = {
+    ASSETS: { fetch: async () => new Response("page") },
+    CONVEX_URL: "https://convex.example",
+    CONVEX_SITE_URL: "https://site.example",
+    SERVICE_KEY_ID: "test",
+    SERVICE_KEY_SECRET: "x".repeat(43),
+    ADDRESS_LIMIT: unlimited,
+    WRITE_LIMIT: unlimited,
+    PICTURE_LIMIT: unlimited,
+    IMAGES: images ?? ({} as Env["IMAGES"]),
+    PICTURES: {
+      get: async (name) => {
+        const file = files.get(name);
+        return file ? { body: new Response(file).body! } : null;
+      },
+      put: async (name, file) => files.set(name, file),
+      delete: async (names) => names.forEach((name) => files.delete(name)),
+    },
+  };
+  const context = {
+    waitUntil: (work: Promise<unknown>) => void later.push(work),
+    passThroughOnException: () => undefined,
+    props: {},
+  };
+  const send = async (path: string, init: RequestInit & { duplex?: "half" } = {}) => {
+    const response = await worker.fetch(new Request(ORIGIN + path, init), env, context);
+    await Promise.all(later);
+    return response;
+  };
+  const headers = { Origin: ORIGIN, "X-Wishlist": "1", Cookie: `__Host-guest=${SESSION}` };
+  const request = (path: string, body?: unknown) =>
+    send(
+      path,
+      body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) },
+    );
+  const failures = () => calls.filter(({ path }) => path === servicePaths.failure);
+  const sweep = () => worker.scheduled(null, env);
+  return { env, calls, files, send, headers, request, failures, sweep };
+}

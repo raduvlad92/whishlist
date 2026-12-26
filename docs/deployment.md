@@ -16,6 +16,8 @@ It uses the sign-ins of two command-line tools. Check them with `npx convex logi
 | --- | --- |
 | Pages, guest API and cookies | Cloudflare Worker `wishlist`, on the custom domain above |
 | Data and functions | Convex project `wishlist`, production deployment `terrific-guanaco-333` in the EU (Ireland). The region cannot be changed later |
+| Files of pictures | Cloudflare R2 bucket `wishlist-pictures`, private and with EU jurisdiction. That cannot be changed later. Only the Worker can reach it |
+| Copies of uploaded pictures | Cloudflare Images, through the Worker. No plan is needed for up to 5,000 copies a month, which is 2,500 pictures. After that, uploads fail until the next month, and nothing is charged |
 | Organisers' sign-in | Clerk application `Wishlist`, with an email code or Google and no passwords |
 
 ## Clerk still runs in development mode
@@ -61,11 +63,13 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | `exposure` | An idea is on a link of another list. It can't be chosen for now | Revoke that link first (`shares`, `state`). Then as above |
 | `open_report` | A guest reported a link, and nobody has decided about it yet | See [Reports](#reports) |
 | `guest_errors` | At least five requests by guests got no answer within an hour | The table `failures` says which kind and when. The reason is in the logs of Convex and of the Worker |
-| `overdue_jobs` | A nightly job did not finish within a day, or guests are still known more than 32 days after a list was closed | The table `jobRuns` says which. The reason is in the Convex logs. To start it again, see below |
-| `deletion_stuck` | An account was deleted two days ago and still has data | The reason is in the Convex logs, under `jobs/deletion:erase`. To go on, run `jobs/deletion:resume` |
+| `overdue_jobs` | A scheduled job did not finish within a day, or guests are still known more than 32 days after a list was closed | The table `jobRuns` says which. The reason is in the Convex logs, and for `pictures` in those of the Worker. To start it again, see below |
+| `deletion_stuck` | An account was deleted two days ago and still has data | The reason is in the Convex logs, under `jobs/deletion:erase`. To go on, run `jobs/deletion:resume`. If only rows in `pictures` are left, the clean-up below does not work |
 | `sign_in_left` | An account was deleted two weeks ago, and its email address is still at Clerk | See the next section |
 
 The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume`, `jobs/consistency:start` or `jobs/figures:start`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
+
+The job `pictures` deletes files that nothing shows any more. The Worker starts it every four hours, at 37 minutes past, and nobody can start it by hand. If it fails, the next run goes on with whatever is left.
 
 ## What Convex includes for free
 
@@ -106,6 +110,7 @@ It works at once and needs no deployment. The support page shows what is switche
 | --- | --- | --- |
 | `everything` | The whole app, for guests and organisers. They see that we are working on it | While restoring a backup, or when going on would do harm |
 | `links` | Creating links. Those that exist go on working | When links are being misused, or before reaching a limit of Convex |
+| `pictures` | Uploading pictures. Those that exist stay | When people upload what they should not, or when the bucket or the image service has a problem |
 | `accounts` | Joining with a new account. Everyone else goes on | When there are as many people as we can look after, or as the budget allows |
 
 To try it on this machine, set it before starting the app: `PAUSED=links npm run dev`.
@@ -139,6 +144,7 @@ There are no scheduled backups yet. They come before the pilot, and this has to 
 4. Replace its `deletionLedger` with the one from step 2.
 5. Run `npx convex run --prod jobs/deletion:reapply`. It answers how many accounts it is deleting again.
 6. Links that were stopped after the backup was made work again. The `auditEvents` from step 2 name them. Stop them on the support page.
-7. Let everyone in again: `npx convex env remove --prod PAUSED`.
+7. Pictures are not part of the backup. Ideas can name some that were deleted since, and then show none. Files that were added since stay in the bucket without anything that names them. A script that finds and deletes those is still missing.
+8. Let everyone in again: `npx convex env remove --prod PAUSED`.
 
 Never keep a backup for more than 90 days. The ledger forgets a deletion after that.

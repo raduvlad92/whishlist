@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 
 export default defineConfig({
   worker: {
@@ -32,6 +32,16 @@ export default defineConfig({
       // minute. So the limit per address is generous, and the tight one is per browser.
       ADDRESS_LIMIT: bindings.rateLimit({ namespace: "1001", simple: { limit: 600, period: 60 } }),
       WRITE_LIMIT: bindings.rateLimit({ namespace: "1002", simple: { limit: 20, period: 60 } }),
+      // A page asks for one picture per idea, so these don't count towards the limit above.
+      PICTURE_LIMIT: bindings.rateLimit({
+        namespace: "1003",
+        simple: { limit: 3000, period: 60 },
+      }),
+      IMAGES: bindings.images(),
+      // Private. The jurisdiction keeps the files in the EU, and can't be changed later.
+      PICTURES: bindings.r2({ name: "wishlist-pictures", jurisdiction: "eu" }),
     },
+    // Deletes the files of pictures that nothing shows any more.
+    triggers: [triggers.scheduled({ schedule: "37 */4 * * *" })],
   },
 });

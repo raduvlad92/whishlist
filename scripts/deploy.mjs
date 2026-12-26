@@ -45,7 +45,7 @@ writeFileSync(".local/deploy.env", `CONVEX_DEPLOYMENT=prod:${CONVEX_DEPLOYMENT}\
 run(`npx convex deploy --env-file .local/deploy.env --message ${commit}`);
 
 /** `cf` keeps its own sign-in. Wrangler can publish the same build once it knows the settings. */
-function wranglerSettings({ name, compatibilityDate, assets, env, manifest, ...unknown }) {
+function wranglerSettings({ name, compatibilityDate, assets, env, manifest, triggers, ...unknown }) {
   if (Object.keys(unknown).length > 0) throw new Error(`Not translated: ${Object.keys(unknown)}`);
   const settings = {
     name,
@@ -57,14 +57,24 @@ function wranglerSettings({ name, compatibilityDate, assets, env, manifest, ...u
     preview_urls: false,
     assets: { directory: `../${OUTPUT}/assets`, run_worker_first: assets.runWorkerFirst },
     ratelimits: [],
+    r2_buckets: [],
+    triggers: { crons: triggers.map(cronOf) },
   };
   for (const [binding, value] of Object.entries(env)) {
     if (value.type === "assets") settings.assets.binding = binding;
     else if (value.type === "rate-limit") {
       settings.ratelimits.push({ name: binding, namespace_id: value.namespace, simple: value.simple });
+    } else if (value.type === "images") settings.images = { binding };
+    else if (value.type === "r2") {
+      const { name: bucket_name, jurisdiction } = value;
+      settings.r2_buckets.push({ binding, bucket_name, jurisdiction });
     } else if (value.type !== "secret") throw new Error(`Not translated: ${binding}`);
   }
   return settings;
+}
+function cronOf({ type, schedule }) {
+  if (type !== "scheduled") throw new Error(`Not translated: ${type}`);
+  return schedule;
 }
 const built = JSON.parse(readFileSync(`${OUTPUT}/worker.config.json`, "utf8"));
 writeFileSync(".local/wrangler.json", JSON.stringify(wranglerSettings(built), null, 2));

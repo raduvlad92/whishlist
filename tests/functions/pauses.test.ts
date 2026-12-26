@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { api, internal } from "../../convex/_generated/api.js";
 import { servicePaths } from "../../shared/contracts.ts";
 import { randomSecret, sha256 } from "../../shared/crypto.ts";
-import { signServiceToken } from "../../shared/serviceToken.ts";
+import { SERVICE_TOKEN_HEADER, signServiceToken } from "../../shared/serviceToken.ts";
 import { party, plainLink, refused, withOwners } from "./owners.ts";
 
 const { account, lists, removal, shares } = api.owner;
@@ -17,7 +17,7 @@ async function withSwitches() {
   /** What the Worker does. */
   const call = async (path: string, payload: unknown) => {
     const body = JSON.stringify(payload);
-    const headers = { Authorization: `Bearer ${await signServiceToken(key, path, body)}` };
+    const headers = { [SERVICE_TOKEN_HEADER]: await signServiceToken(key, path, body) };
     const response = await t.fetch(path, { method: "POST", headers, body });
     return { status: response.status, body: (await response.json()) as unknown };
   };

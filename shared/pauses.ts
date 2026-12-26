@@ -6,6 +6,8 @@ export const PAUSES = [
   "links",
   /** Nobody new can join. Whoever has an account can go on. */
   "accounts",
+  /** Nobody can upload another picture. The ones that exist stay. */
+  "pictures",
 ] as const;
 export type Pause = (typeof PAUSES)[number];
 

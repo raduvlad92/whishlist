@@ -12,11 +12,19 @@ async function findAccount(ctx: QueryCtx) {
   if (!identity) throw new Error("Not signed in");
   if (isPaused("everything")) throw refuse("paused");
   const { tokenIdentifier } = identity;
-  const account = await ctx.db
+  return { tokenIdentifier, account: await accountOf(ctx, tokenIdentifier) };
+}
+
+const accountOf = (ctx: QueryCtx, tokenIdentifier: string) =>
+  ctx.db
     .query("accounts")
     .withIndex("by_token", (q) => q.eq("tokenIdentifier", tokenIdentifier))
     .unique();
-  return { tokenIdentifier, account };
+
+/** For requests that came through our Worker, which needs an answer and not an error. */
+export async function signedInAccount(ctx: QueryCtx): Promise<Doc<"accounts"> | null> {
+  const identity = await ctx.auth.getUserIdentity();
+  return identity && accountOf(ctx, identity.tokenIdentifier);
 }
 
 /** The signed-in owner. Never accept an owner ID as an argument instead of calling this. */

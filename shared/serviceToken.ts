@@ -10,11 +10,18 @@ const AUDIENCE = "wishlist-convex";
 const LIFETIME_SECONDS = 60;
 const CLOCK_TOLERANCE_SECONDS = 5;
 
+/** Not `Authorization`, which is for the sign-in of an organiser. */
+export const SERVICE_TOKEN_HEADER = "X-Service-Token";
+
 export type ServiceKey = { id: string; secret: string };
 
 const encode = (secret: string) => new TextEncoder().encode(secret);
 
-export async function signServiceToken(key: ServiceKey, path: string, body: string): Promise<string> {
+export async function signServiceToken(
+  key: ServiceKey,
+  path: string,
+  body: string,
+): Promise<string> {
   return new SignJWT({ path, body: await sha256(body) })
     .setProtectedHeader({ alg: "HS256", kid: key.id })
     .setIssuer(ISSUER)

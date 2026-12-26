@@ -1,51 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { servicePaths } from "../../shared/contracts.ts";
-import worker from "../../worker/index.ts";
+import { startWorker } from "../fixtures/worker.ts";
 
 /** What the Worker does when Convex does not answer, which can't be tried in a browser. */
 
-const ORIGIN = "https://wishlist.example";
-const SESSION = "s".repeat(43);
-const unlimited = { limit: async () => ({ success: true }) };
-
-function setup(answer: (path: string, body: unknown) => Response | Promise<Response>) {
-  const calls: { path: string; body: unknown }[] = [];
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    const path = new URL(url).pathname;
-    const body: unknown = JSON.parse(String(init.body));
-    calls.push({ path, body });
-    return answer(path, body);
-  });
-  const later: Promise<unknown>[] = [];
-  const env = {
-    ASSETS: { fetch: async () => new Response("page") },
-    CONVEX_URL: "https://convex.example",
-    CONVEX_SITE_URL: "https://site.example",
-    SERVICE_KEY_ID: "test",
-    SERVICE_KEY_SECRET: "x".repeat(43),
-    ADDRESS_LIMIT: unlimited,
-    WRITE_LIMIT: unlimited,
-  };
-  const context = {
-    waitUntil: (work: Promise<unknown>) => void later.push(work),
-    passThroughOnException: () => undefined,
-    props: {},
-  };
-  const request = async (path: string, body?: unknown) => {
-    const headers = {
-      Origin: ORIGIN,
-      "X-Wishlist": "1",
-      Cookie: `__Host-guest=${SESSION}`,
-    };
-    const init =
-      body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) };
-    const response = await worker.request(ORIGIN + path, init, env, context);
-    await Promise.all(later);
-    return response;
-  };
-  const failures = () => calls.filter(({ path }) => path === servicePaths.failure);
-  return { calls, request, failures };
-}
+const setup = (answer: (path: string) => Response) =>
+  startWorker({ answer: ({ path }) => answer(path) });
 
 afterEach(() => vi.unstubAllGlobals());
 

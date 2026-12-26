@@ -2,13 +2,17 @@ import { httpRouter } from "convex/server";
 import type { z } from "zod";
 import {
   adjustCall,
+  beginPictureCall,
   changeCall,
   exchangeCall,
   failureCall,
+  finishPictureCall,
+  guestPictureCall,
   healthCall,
   issueCall,
   listCall,
   nameCall,
+  ownPictureCall,
   pledgeCall,
   receiptsCall,
   recoverCall,
@@ -16,8 +20,9 @@ import {
   reserveCall,
   revealCall,
   servicePaths,
+  sweepPicturesCall,
 } from "../shared/contracts.ts";
-import { verifyServiceToken } from "../shared/serviceToken.ts";
+import { SERVICE_TOKEN_HEADER, verifyServiceToken } from "../shared/serviceToken.ts";
 import { internal } from "./_generated/api";
 import { type ActionCtx, env, httpAction } from "./_generated/server";
 import type { ChangeResult, TakeResult } from "./guest/attempts.ts";
@@ -25,7 +30,8 @@ import { isPaused } from "./lib/pauses.ts";
 
 /**
  * Guest traffic enters here, and only from our Worker. The functions behind these routes are
- * internal, so there is no public Convex function a browser could call instead.
+ * internal, so there is no public Convex function a browser could call instead. Pictures take the
+ * same way, also those of organisers, who otherwise talk to Convex directly.
  */
 const http = httpRouter();
 
@@ -43,7 +49,11 @@ function serviceRoute<Schema extends z.ZodType>(
 ) {
   const respond = async (ctx: ActionCtx, request: Request): Promise<Reply> => {
     const body = await request.text();
-    const token = request.headers.get("Authorization")?.replace(/^Bearer /, "") ?? "";
+    const token =
+      request.headers.get(SERVICE_TOKEN_HEADER) ??
+      // From a Worker that was put online before there were pictures.
+      request.headers.get("Authorization")?.replace(/^Bearer /, "") ??
+      "";
     const keys = JSON.parse(env.SERVICE_KEYS) as Record<string, string>;
     if (!(await verifyServiceToken(keys, token, path, body))) return failed(401, "unauthorised");
     if (isPaused("everything") && path !== servicePaths.health) return failed(503, "paused");
@@ -152,6 +162,32 @@ serviceRoute(servicePaths.recover, recoverCall, async (ctx, input) => {
 
 serviceRoute(servicePaths.report, reportCall, async (ctx, input) =>
   (await ctx.runMutation(internal.guest.reports.file, input)) ? ok({}) : unavailable,
+);
+
+serviceRoute(servicePaths.guestPicture, guestPictureCall, async (ctx, input) => {
+  const files = await ctx.runQuery(internal.guest.pictures.find, { ...input, now: Date.now() });
+  return files ? ok(files) : unavailable;
+});
+
+serviceRoute(servicePaths.beginPicture, beginPictureCall, async (ctx) => {
+  const begun = await ctx.runMutation(internal.owner.pictures.begin, {});
+  if (typeof begun === "object") return ok(begun);
+  const status = { signed_out: 401, too_many_pictures: 429, pictures_paused: 409 }[begun];
+  return failed(status, begun);
+});
+
+serviceRoute(servicePaths.finishPicture, finishPictureCall, async (ctx, input) => {
+  const picture = await ctx.runMutation(internal.owner.pictures.finish, input);
+  return picture ? ok(picture) : unavailable;
+});
+
+serviceRoute(servicePaths.ownPicture, ownPictureCall, async (ctx, input) => {
+  const files = await ctx.runQuery(internal.owner.pictures.find, input);
+  return files ? ok(files) : unavailable;
+});
+
+serviceRoute(servicePaths.sweepPictures, sweepPicturesCall, async (ctx, input) =>
+  ok({ pictures: await ctx.runMutation(internal.jobs.pictures.sweep, input) }),
 );
 
 serviceRoute(servicePaths.health, healthCall, async (ctx) =>

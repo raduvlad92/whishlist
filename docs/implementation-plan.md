@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 to 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1, 4, 5, 6, 8 and 10 are done: ideas can also be *Something like this*, *Surprise me* or an experience, a link can have a greeting, a last day and a QR code, and a list can have one of three looks. Organisers can download their data and delete their account, and what is no longer needed is deleted every night. Everything is available in English, German, Italian and Romanian, and a link can have a language of its own. The translations still need a native speaker. Covers with pictures of your own wait for image storage (B2). A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 and 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1, 4, 5, 6, 8 and 10 are done: ideas can also be *Something like this*, *Surprise me* or an experience, a link can have a greeting, a last day and a QR code, and a list can have one of three looks. Organisers can download their data and delete their account, and what is no longer needed is deleted every night. Everything is available in English, German, Italian and Romanian, and a link can have a language of its own. The translations still need a native speaker. Pictures (B2) can be uploaded and stored safely, but the pages do not offer that yet. Covers with pictures of your own come after that. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -155,9 +155,10 @@ These are added:
 | `ownerSessions` | Digest of the cookie that marks an organiser's browser |
 | `reveals` | Which owner session confirmed the spoiler warning, for which list |
 | `batchRows` | The pasted entries of a batch, until the organiser has decided about each. What a row still needs is worked out from the current list on every read and never stored, so it cannot be out of date |
-| `quotas` | Import, upload and email counters per owner |
+| `quotas` | Import and email counters per owner. Uploads need none, because their rows in `pictures` can be counted |
+| `pictures` | The PRD's `media`. One row for each uploaded picture, until its files are gone (4.12) |
 | `reports`, `auditEvents` | What was reported about links, and what operators did (4.9) |
-| `jobRuns`, `failures` | When nightly jobs last ran, and requests by guests that got no answer (4.8) |
+| `jobRuns`, `failures` | When scheduled jobs last ran, and requests by guests that got no answer (4.8) |
 | `dailyFigures`, `happenings` | How the app was used on each day, in numbers only, and what is needed to count it (4.11) |
 | `deletionLedger` | Which accounts were deleted, what is still left to do for each, and what to delete again after a backup was restored (4.7) |
 
@@ -177,6 +178,8 @@ These are added:
 | Reports about links, and what operators did | 90 days after the decision. Reports also go with the account. Open ones stay until somebody has decided |
 | Values in `shareMarkers` | After a day, except for the newest of each share |
 | What was only kept to be counted, see 4.11 | After 7 days. The daily figures stay, because they are only numbers |
+| Pictures that were replaced or removed, or whose idea was withdrawn | Nobody can see them from that moment. Their files are deleted within about four hours |
+| Uploads that failed, and pictures that were never saved with an idea | After an hour, and after a day. Then as above |
 | A deleted account's entry in `deletionLedger` | 90 days after the last of its data was gone, which is also the longest that any backup may be kept. Not before its sign-in is gone as well |
 
 Private links also have a timer of their own, which deletes them after 24 hours.
@@ -187,7 +190,7 @@ On the same page, they can delete their account. This is how it goes:
 
 1. **Is it really them?** They must have proved it in the last ten minutes. Clerk writes the time into every session token, but Convex does not pass it on. So the browser sends its token once more to `convex/owner/removal.ts`, which checks the signature and reads the time. If it was too long ago, Clerk asks them for a code.
 2. **Access ends in one transaction.** The account no longer belongs to any sign-in, and every list is closed as if that had been long ago. Links, receipts and private links stop working at that moment. A guest who reserves at the same time either gets in before it, and the reservation is deleted with the rest, or is refused.
-3. **The data goes in small steps**, each of which starts the next. If one fails, `resume` goes on the next night. The ledger remembers what is not finished.
+3. **The data goes in small steps**, each of which starts the next. If one fails, `resume` goes on the next night. The ledger remembers what is not finished. Files of pictures go last, with the next clean-up of the Worker, and only then does the ledger call the account erased.
 4. **The browser deletes the sign-in at Clerk.** Our server could only do that with a key that can act as every organiser, so it has none. If this step fails or the page is closed, they see it as the one step that is left when they come back. Until then, that sign-in cannot start a new account. [deployment.md](deployment.md#sign-ins-that-were-left-behind) says how to remove the ones that nobody comes back for.
 
 They are warned that guests lose their links and receipts, always in the same words, whether or not anything was chosen.
@@ -197,7 +200,7 @@ They are warned that guests lose their links and receipts, always in the same wo
 - `convex/health.ts` decides what needs attention, and `/healthz` passes it on. It is asked from outside, because an app that is down can't send an alert. [deployment.md](deployment.md#when-something-needs-attention) says what each kind means and what to do.
 - **Double allocations and mix-ups between links** should be impossible. `convex/jobs/consistency.ts` still compares every idea on an open list with what is recorded about it, every night. If something doesn't add up, nobody can choose that idea until it does. It never repairs anything by itself, because it can't know who has bought what.
 - **Requests without an answer** are kept for 14 days with their request ID and kind, and without anything about the guest or the list. An answer that says no is not a failure.
-- **Nightly jobs** keep when they last started and finished.
+- **Scheduled jobs** keep when they last started and finished. That includes the clean-up of pictures, which the Worker starts.
 
 ### 4.9 Reports and the support page
 
@@ -205,7 +208,7 @@ Whoever has a link can press **Report a problem** at the end of the page and cho
 
 - We keep the reason, the time, and for a shop link the idea and the names of its shops. We never keep who reported it, and there is no room for a message, because either could end up telling the organiser something about a guest. The same report again only counts up. The organiser learns of it only if the link is stopped.
 - An open report shows up as `open_report` at `/healthz`, so it reaches somebody within hours.
-- `/support` is for operators, whose user IDs are in `SUPPORT_OPERATORS`. For everyone else the page does not exist. They can stop a link and allow it again, close reports, start nightly jobs, look up a failed request by its ID and finish left-over deletions. Each of these is recorded in `auditEvents`.
+- `/support` is for operators, whose user IDs are in `SUPPORT_OPERATORS`. For everyone else the page does not exist. They can stop a link and allow it again, close reports, start jobs, look up a failed request by its ID and finish left-over deletions. Each of these is recorded in `auditEvents`.
 - **It never shows what is on a list**, who it belongs to or who chose something. So an operator can judge a shop by its name, but for the other two reasons has to decide with nothing but the reason and how often it was given.
 - A stopped link is closed for everyone at once. Other links of the same list still work, and gifts that were chosen stay reserved. The organiser sees that it was stopped after a report, can still change or turn it off, and is still asked about material edits, because the link may come back.
 
@@ -213,10 +216,10 @@ Missing until M4: a contact address, for organisers whose link was stopped and f
 
 ### 4.10 Switches and limits
 
-- **Three things can be switched off** with the setting `PAUSED` at Convex: `everything`, `links` (creating new ones) and `accounts` (new people). `shared/pauses.ts` names them, and [deployment.md](deployment.md#switching-things-off) says when to use which. Email, importers and uploads get a switch of their own as soon as they exist.
+- **Four things can be switched off** with the setting `PAUSED` at Convex: `everything`, `links` (creating new ones), `accounts` (new people) and `pictures` (uploading more). `shared/pauses.ts` names them, and [deployment.md](deployment.md#switching-things-off) says when to use which. Email and importers get a switch of their own as soon as they exist.
 - It is a setting and not a row in a table, because restoring a backup replaces the tables, and that is when everything has to stay off. It works at once, without a deployment.
 - **`everything`** stops guests at `convex/http.ts` and organisers at `findAccount`, which all of their functions go through. Nothing is written any more, not even that a request failed. Pages that are open notice within ten seconds. A link that was opened meanwhile keeps its secret in the address, so trying again works. Only `/healthz` and the support page go on.
-- **`links` and `accounts`** never touch what exists: links go on working and can be changed, and whoever has an account can do everything else. Someone new keeps the list they have started on their device, and can delete the email address they signed in with.
+- **`links`, `accounts` and `pictures`** never touch what exists: links go on working and can be changed, pictures stay, and whoever has an account can do everything else. Someone new keeps the list they have started on their device, and can delete the email address they signed in with.
 - **Limits** are in `LIMITS` in `shared/wishes.ts`. A refusal names the limit and what helps. For the last few of anything, the page says beforehand how many more fit. No limit applies to guests, receipts or the export.
 
 ### 4.11 Figures and usage
@@ -228,6 +231,30 @@ Missing until M4: a contact address, for organisers whose link was stopped and f
 - The support page shows sums over 7 and 28 days, and no single days.
 - Counting catches up on the last six days. Before that, the requests it needs are deleted.
 - **What Convex counts towards its limits** can't be asked from inside the app. `npm run usage` and the end of every deployment compare it with what is free. Convex sends an email at a quarter of the function calls, which is about when half of the database traffic should be used. See [deployment.md](deployment.md#what-convex-includes-for-free).
+
+### 4.12 Pictures
+
+An organiser's browser sends the file to our Worker, together with their sign-in. The Worker passes the sign-in on to Convex, which decides. Then it makes two small copies as WebP, at most 960 and 240 pixels long, and stores only those. The original is never kept.
+
+- **Convex knows about a picture before there is a file, and until its files are gone.** Whatever goes wrong in between, no file can be left that nobody knows about. A row says `uploading`, then `ready` or `removed`.
+- **Every request for a picture is decided by Convex.** A guest gets it only through a link that works, that they have opened, and that shows this idea at that moment. The answer may not be kept by any cache. So a link that was turned off shows no pictures from that second on, even to somebody who has saved their address.
+- **The bucket is private and in the EU.** Only the Worker can reach it. The names of its files are random and never leave our servers.
+- **A picture belongs to one idea.** Replacing it, removing it or withdrawing the idea ends it for everyone at once. It is not a material change, so nobody is asked which links show it.
+- **The Worker's own clock** starts the clean-up every four hours. Convex names the pictures that nothing shows any more, the Worker deletes their files, and only then does Convex forget them.
+- **Limits:** JPEG, PNG or WebP of up to 5 MB and 16 megapixels, and 100 uploads per account and day. The image service includes 5,000 copies a month, enough for 2,500 pictures. After that it refuses, which costs nothing. Uploads then fail, and everything else goes on.
+
+What the probe with the real service showed:
+
+| File | Result |
+| --- | --- |
+| 16-megapixel photo | Works, in about 0.6 seconds |
+| Photo taken sideways or upside down | Comes out upright, for all orientations that cameras use |
+| Photo with a wide range of colours | Colours are converted correctly |
+| Animated WebP or GIF | Only the first picture is kept. GIF is not accepted anyway |
+| Location, camera, name, description | Removed by the service |
+| Copyright notice | **Kept by the service**, often with the owner's name. `worker/webp.ts` removes it, with everything else that is not the picture |
+| Text, empty file, SVG, damaged file | Refused |
+| Photo that was cut off half-way | Accepted, and the missing part is grey. The organiser sees that before saving |
 
 ## 5. Milestones and tickets
 
@@ -242,10 +269,10 @@ Each ticket lists what proves it done. IDs in brackets refer to the PRD.
 | 3 | Worker guest path: exchange, session, service token, minimal guest page | Reserving Mars in one browser closes Moon in another. The class response never contains Galaxy | Done |
 | 4 | Deploy to a test environment and try real phones | A results table for WhatsApp, SMS, iMessage and QR scanners on iOS and Android: does the secret survive, and does the cookie persist after reopening | Online. Phones missing |
 | 5 | Import probe on five merchant domains | Per domain: structured data present, blocked or not, CPU time used, permission status | |
-| 6 | Image probe with the Images binding | Verified handling of a 16-megapixel JPEG, rotated photo, animated WebP and corrupt file. Output confirmed free of metadata | |
+| 6 | Image probe with the Images binding | Verified handling of a 16-megapixel JPEG, rotated photo, animated WebP and corrupt file. Output confirmed free of metadata | Done, results in 4.12 |
 | 7 | Clerk probe | Session ID and re-authentication age readable inside Convex functions | |
 
-Ticket 6 has a specific concern. By default Cloudflare keeps copyright and content-credential metadata, and the binding does not expose the setting that changes this. If the probe confirms it, the Worker strips those blocks from the WebP output before storing it.
+Ticket 6 had a specific concern: by default Cloudflare keeps copyright and content-credential metadata, and the binding does not expose the setting that changes this. The probe confirmed it for the copyright, so the Worker strips everything but the picture itself before storing it.
 
 **Gate:** ticket 2 must pass before anything else is built on it. If secrets do not survive in a messenger, design the "reopen the full link" screen before M1. If fewer than five domains are usable, reduce the import promise before M2.
 
@@ -284,7 +311,7 @@ The two tracks are independent and can run in parallel.
 | # | Ticket | PRD |
 | --- | --- | --- |
 | B1 | Options, offers and variants editor, up to ten options and five offers each. *Done, including shop links for guests and their approval per link* | ORG-03 |
-| B2 | Image upload, processing, private storage, authorised serving, orphan cleanup | IMP-03, T04 |
+| B2 | Image upload, processing, private storage, authorised serving, orphan cleanup. *Done, see 4.12. Still missing: the pages for it, own covers, pictures in copies of a list, for private ideas and in the export* | IMP-03, T04 |
 | B3 | Ordering by keyboard and drag, tags, priority, search, filters. *Done* | ORG-04 |
 | B4 | Private ideas and the reviewed copy to a list. *Done* | T11 |
 | B5 | Multiple lists, dashboard, closing, archive, copy for next year. *Done* | ORG-02, T13 |
@@ -365,7 +392,8 @@ Two standing checks run in CI on every change:
 | Worker requests | About 41 | 10,000,000 a month on Workers Paid | About 240,000 a month |
 | Convex function calls, counting two per request | About 82 | 1,000,000 a month | About 12,000 a month |
 | Convex database traffic | About 160 KB | 1 GB a month | About 6,000 a month |
-| Images | None. Thumbnails are processed once at upload | 5,000 transformations a month | Not affected |
+| Images | None. Two copies of each picture are made once, at upload | 5,000 copies a month | Not affected |
+| R2 storage and reads | 20 reads | 10 GB, about 100,000 pictures, and 10,000,000 reads a month | About 500,000 a month |
 
 A pilot of 30 lists with 30 guests each, visiting three times, is about 2,700 visits. That fits the free Convex allowance. Database traffic is the first limit reached.
 
@@ -424,4 +452,6 @@ Resolved as described.
 | "Guest-to-organiser conversion" needs guests who agree to being followed from one visit to the next | Not measured. It would take a question on the guest page, where nothing should stand between a guest and a gift. The pilot can simply ask people |
 | "Repeat usefulness" needs 30 days after a list was first of use | Not counted yet. It follows from what is stored, so it can be worked out during the pilot, also for the time before |
 | The primary outcome excludes commitments "immediately reversed in the same session" and lists that needed the organiser's help | Whatever was given up by the end of the week is excluded, because how long somebody had it is not kept. Help outside the app can't be seen, and is asked about in the pilot |
+| "Validate content" does not say what happens to a photo that is only partly there | The image service accepts it and fills the rest with grey. The organiser sees the picture before saving it, so we leave that to them |
+| Section 10.2 wants backups, but R2 has none, and a Convex backup does not contain files | A restored idea can name a picture that was deleted since, and shows none. Files that came after the backup have no row any more. A script that finds those belongs to the rehearsed restore in M4 |
 | Resend remembers email keys for only 24 hours | Never automatically resend a message of uncertain delivery after that. Mark it for review |

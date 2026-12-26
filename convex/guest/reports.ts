@@ -1,10 +1,9 @@
 import { v } from "convex/values";
 import { shopHost } from "../../shared/shopLink.ts";
-import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, type QueryCtx } from "../_generated/server";
-import { onLink } from "../lib/shares.ts";
+import { internalMutation } from "../_generated/server";
 import { reportReason } from "../lib/validators.ts";
 import { findSession, openShare } from "./access.ts";
+import { findShown, type ShownWish } from "./shown.ts";
 
 /** Open ones for one link. More would not tell us anything new. */
 const MAX_OPEN = 20;
@@ -28,9 +27,10 @@ export const file = internalMutation({
     if (!open) return false;
     const { _id: shareId } = open.share;
     const wishId = args.wishId && ctx.db.normalizeId("wishes", args.wishId);
-    const hosts = wishId ? await shopsOf(ctx, open.share, wishId) : [];
+    const shown = wishId ? await findShown(ctx, open.share, wishId) : null;
     // It is not on this link, or not any more.
-    if (!hosts || (args.wishId && !wishId)) return false;
+    if (args.wishId && !shown) return false;
+    const hosts = shown ? shopsOf(shown) : [];
 
     const reports = await ctx.db
       .query("reports")
@@ -48,20 +48,7 @@ export const file = internalMutation({
   },
 });
 
-/** The shops that a link shows for an idea. Null if it does not show the idea. */
-async function shopsOf(
-  ctx: QueryCtx,
-  share: Doc<"shares">,
-  wishId: Id<"wishes">,
-): Promise<string[] | null> {
-  const selection = await ctx.db
-    .query("shareSelections")
-    .withIndex("by_share_and_wish", (q) => q.eq("shareId", share._id).eq("wishId", wishId))
-    .unique();
-  const wish = await ctx.db.get("wishes", wishId);
-  if (!selection || !wish) return null;
-  const saved = await Promise.all(selection.optionIds.map((id) => ctx.db.get("options", id)));
-  const options = saved.flatMap((option) => onLink(share, wish.kind, option, selection) ?? []);
-  if (options.length === 0) return null;
-  return [...new Set(options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url))))];
-}
+/** The shops that a link shows for an idea. */
+const shopsOf = ({ options }: ShownWish): string[] => [
+  ...new Set(options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url)))),
+];
