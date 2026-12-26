@@ -96,6 +96,39 @@ test("the shop's page fills in what is missing, once for every row with the link
   expect((await lookups()).map(({ state }) => state)).toEqual(["read", "read"]);
 });
 
+test("what is added to the list says when its shop showed the price", async () => {
+  const { owner, listId, paste, rows, wait, imports, list } = await withShops();
+  const batchId = await paste(`A lamb ${lamb(1)}`, `Lamb ${socks(1)}`, `Socks ${socks(2)}`);
+  await wait();
+  const [lambRow, sameLamb, other] = await rows(batchId);
+  await owner.mutation(imports.edit, {
+    rowId: other!.id,
+    row: { title: "Socks", url: socks(2), price: euros(999) },
+  });
+  await owner.mutation(imports.add, { batchId, rowIds: [lambRow!.id] });
+  const added = async () => (await list()).wishes.at(-1)!;
+  const seenAt = lambRow!.seenAt!;
+  expect(await added()).toMatchObject({
+    title: "A lamb",
+    options: [{ price: euros(1299), offers: [{ url: lamb(1), price: null, seenAt }] }],
+  });
+
+  const { id: wishId, options } = await added();
+  const join = (rowId: string, optionId: string | null) =>
+    owner.mutation(imports.join, { rowId, wishId, optionId });
+  await join(sameLamb!.id, options[0]!.id);
+  await join(other!.id, null);
+  const [first, second] = (await added()).options;
+  expect(first!.offers).toMatchObject([
+    { url: lamb(1), seenAt },
+    { url: socks(1), price: null, seenAt: sameLamb!.seenAt },
+  ]);
+  // The organiser entered this one.
+  expect(second).toMatchObject({ price: euros(999), offers: [{ url: socks(2) }] });
+  expect(second!.offers[0]).not.toHaveProperty("seenAt");
+  expect((await owner.query(api.owner.lists.get, { listId }))!.wishes).toHaveLength(2);
+});
+
 test("nobody is asked unless their shop is switched on", async () => {
   const { paste, rows, read, wait, asked, lookups } = await withShops("ikea_de, thalia");
   const batchId = await paste(socks(1));

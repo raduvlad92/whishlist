@@ -55,7 +55,10 @@
   "go_to": "Vai su {place}",
   "new_tab": "(si apre in una nuova scheda)",
   "price_source": "I prezzi sono stati inseriti a mano. Vale il prezzo del negozio.",
+  "price_source_mixed": "I prezzi senza data sono stati inseriti a mano. Vale il prezzo del negozio.",
+  "price_source_shops": "I prezzi vengono dalle pagine dei negozi. Vale il prezzo del negozio.",
   "price_from": "da {amount}",
+  "seen_on": "Visto in data {date}",
   "options_above": [
     {
       "declarations": [
@@ -507,7 +510,6 @@
   "shop_no_price": "Non abbiamo trovato un prezzo nella pagina del negozio.",
   "shop_limit": "Per oggi non possiamo guardare altre pagine per te. Riprova domani o inserisci tu i dati.",
   "look_again": "Riprova: {name}",
-  "price_seen": "{price} · Visto in data {date}",
   "same_link_as_idea": "Questo link è già in “{title}”.",
   "same_name_as_idea": "Somiglia a “{title}”, che è già sulla lista.",
   "same_link_as_row": "È lo stesso link del numero {number}.",

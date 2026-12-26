@@ -74,6 +74,8 @@ const offerInput = z.strictObject({
   url: shopLink,
   /** Null if the option's own price applies here too. */
   price: priceInput.nullable(),
+  /** When we saw this price on the shop's page. Nobody else can say so, and no API takes it. */
+  seenAt: z.number().optional(),
 });
 
 const optionInput = z.strictObject({

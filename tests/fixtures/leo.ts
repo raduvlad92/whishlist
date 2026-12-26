@@ -87,6 +87,57 @@ export const withCap = {
   shares: { ...leo.shares, class: { ...leo.shares.class, cap: euro(15) } },
 };
 
+/** When the shops of the ideas below showed their prices. */
+export const SEEN = {
+  first: Date.parse("2026-12-20T10:00:00Z"),
+  second: Date.parse("2026-12-24T10:00:00Z"),
+};
+
+const [puzzle] = leo.wishes;
+const [moon, ...others] = puzzle!.options;
+
+/** Leo's list, where both shops showed what Moon costs, and another one the price of the socks. */
+export const withSeenPrices = {
+  wishes: [
+    {
+      ...puzzle!,
+      options: [
+        {
+          ...moon!,
+          offers: moon!.offers.map((offer, index) => ({
+            ...offer,
+            seenAt: index === 0 ? SEEN.first : SEEN.second,
+          })),
+        },
+        ...others,
+      ],
+    },
+    {
+      kind: "exact" as const,
+      title: "Warm socks",
+      note: null,
+      mostWanted: false,
+      terms: [],
+      tags: [],
+      options: [
+        {
+          label: "Size 32",
+          price: euro(13),
+          offers: [{ url: "https://www.example.org/socks", price: null, seenAt: SEEN.first }],
+        },
+      ],
+    },
+  ],
+  shares: {
+    ...leo.shares,
+    class: {
+      ...leo.shares.class,
+      cap: euro(15),
+      optionLabels: [...leo.shares.class.optionLabels, "Size 32"],
+    },
+  },
+};
+
 /** An idea that is only a title. */
 export const simpleWish = (title: string) => ({
   kind: "exact" as const,

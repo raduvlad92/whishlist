@@ -8,6 +8,7 @@ import { AmountField } from "../ui/AmountField.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
+import { amountOf, seenText } from "../ui/words.ts";
 import {
   emptyOffer,
   emptyOption,
@@ -17,6 +18,7 @@ import {
   type OptionErrors,
   type OptionRow,
   rowsOf,
+  seenAt,
   type WishErrors,
   type WishFields,
 } from "./wishForm.ts";
@@ -198,6 +200,8 @@ function OfferFields(props: OfferFieldsProps) {
   const isWebsite = kind === "experience";
   // Whoever has saved one already knows how it works.
   const isNew = row.id === null;
+  const at = seenAt(row, props.usualAmount, currency);
+  const seen = at && row.seen?.price && `${amountOf(row.seen.price)} · ${seenText(at)}`;
   return (
     <div className="mt-4 border-l-4 border-line pl-4">
       <div className={columns}>
@@ -227,6 +231,7 @@ function OfferFields(props: OfferFieldsProps) {
           onChange={(amount) => onChange({ amount })}
         />
       </div>
+      {seen && <p className="mt-2 text-muted">{seen}</p>}
       <Button look="plain" className="-ml-2" onClick={onRemove}>
         {isWebsite ? m.remove_website({ number }) : m.remove_shop({ number })}
       </Button>

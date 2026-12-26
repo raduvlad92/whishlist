@@ -30,9 +30,13 @@ export const party: ListFields = {
   theme: "calm",
 };
 
-/** The part of an idea that its form saves. */
+/** The part of an idea that its form saves. It never says when a shop showed a price. */
 export function editable(wish: Omit<OwnWish, "id" | "revision">) {
-  const { kind, title, note, mostWanted, terms, tags, options } = wish;
+  const { kind, title, note, mostWanted, terms, tags } = wish;
+  const options = wish.options.map(({ offers, ...option }) => ({
+    ...option,
+    offers: offers.map(({ id, url, price }) => ({ id, url, price })),
+  }));
   return { kind, title, note, mostWanted, terms, tags, options };
 }
 

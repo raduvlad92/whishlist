@@ -1,4 +1,4 @@
-import type { Addition, LinkAnswer } from "../../shared/edits.ts";
+import { type Addition, isSamePrice, type LinkAnswer } from "../../shared/edits.ts";
 import { LIMITS, type WishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -58,7 +58,10 @@ export async function wasShared(ctx: QueryCtx, wish: Doc<"wishes">): Promise<boo
   return selection !== null;
 }
 
-/** Makes a wish's options and their shop links exactly these, in this order. */
+/**
+ * Makes a wish's options and their shop links exactly these, in this order. A date on which a shop
+ * showed a price stays until the price or the link is another one. Then it is the organiser's.
+ */
 export async function saveOptions(
   ctx: MutationCtx,
   wishId: Id<"wishes">,
@@ -68,8 +71,12 @@ export async function saveOptions(
   for (const [order, { id, label, price, ...option }] of options.entries()) {
     const saved = old.find(({ _id }) => _id === id);
     const offers = option.offers.map((offer) => {
-      const known = saved?.offers.some(({ id }) => id === offer.id);
-      return { ...offer, id: known ? offer.id! : newOpaqueValue() };
+      const known = saved?.offers.find(({ id }) => id === offer.id);
+      const isAsSeen =
+        known?.url === offer.url && isSamePrice(known.price ?? saved!.price, offer.price ?? price);
+      const { seenAt = isAsSeen ? known.seenAt : undefined, ...rest } = offer;
+      const id = known?.id ?? newOpaqueValue();
+      return { ...rest, id, ...(seenAt !== undefined && { seenAt }) };
     });
     const fields = { label, price, offers, order };
     if (saved) await ctx.db.patch("options", saved._id, fields);

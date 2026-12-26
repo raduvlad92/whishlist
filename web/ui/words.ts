@@ -67,6 +67,12 @@ export function chooseText(kind: PublicKind): string {
 
 export const amountOf = (price: Price) => formatPrice(price, regionalLocale());
 
+/** A price that a shop showed says when, because it may be another one by now. */
+export const seenText = (moment: number) =>
+  m.seen_on({
+    date: new Intl.DateTimeFormat(regionalLocale(), { dateStyle: "medium" }).format(moment),
+  });
+
 /** With nothing specific to buy, an amount is what the organiser has in mind and not a price. */
 export function priceText(kind: Kind, price: Price): string {
   const amount = amountOf(price);

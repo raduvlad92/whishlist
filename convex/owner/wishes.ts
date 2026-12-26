@@ -33,7 +33,7 @@ const wishFields = v.object({
       id: v.union(v.string(), v.null()),
       label: v.string(),
       price: v.union(price, v.null()),
-      offers: v.array(offer.omit("id").extend({ id: v.union(v.string(), v.null()) })),
+      offers: v.array(offer.omit("id", "seenAt").extend({ id: v.union(v.string(), v.null()) })),
     }),
   ),
 });

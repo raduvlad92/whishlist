@@ -103,7 +103,11 @@ async function describeIdea(ctx: QueryCtx, wish: Doc<"wishes">) {
     options: options.map(({ label, price, offers }) => ({
       name: label,
       price: amount(price),
-      shops: offers.map((offer) => ({ address: offer.url, price: amount(offer.price) })),
+      shops: offers.map((offer) => ({
+        address: offer.url,
+        price: amount(offer.price),
+        priceSeenAt: offer.seenAt === undefined ? null : day(offer.seenAt),
+      })),
     })),
     addedAt: day(wish._creationTime),
     /** We keep these for guests who chose one before it was removed. */

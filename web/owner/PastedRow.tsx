@@ -2,7 +2,7 @@ import { useMutation } from "convex/react";
 import { useId, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api.js";
 import type { Id } from "../../convex/_generated/dataModel";
-import { amountText, formatPrice, parseAmount, type Price } from "../../shared/money.ts";
+import { amountText, parseAmount } from "../../shared/money.ts";
 import { parseShopLink, shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { regionalLocale } from "../ui/language.ts";
@@ -10,7 +10,7 @@ import { AmountField } from "../ui/AmountField.tsx";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { ShopLink } from "../ui/Shops.tsx";
-import { formatDay } from "./dates.ts";
+import { amountOf, seenText } from "../ui/words.ts";
 import { JoinForm } from "./JoinForm.tsx";
 import type { OwnList } from "./ListPage.tsx";
 import { explain } from "./refusals.ts";
@@ -99,7 +99,12 @@ export function PastedRow({ row, batchId, list }: Props) {
                 {m.view_shop({ shop: shopHost(link) })}
               </ShopLink>
             )}
-            {row.price && <span className="text-muted">{priceOf(row.price, row.seenAt)}</span>}
+            {row.price && (
+              <span className="text-muted">
+                {amountOf(row.price)}
+                {row.seenAt && ` · ${seenText(row.seenAt)}`}
+              </span>
+            )}
           </div>
           {status === "bad_link" && row.title && <p className="wrap-anywhere">{row.url}</p>}
           {note && <p className="font-medium">{note}</p>}
@@ -177,12 +182,6 @@ const shopNotes = {
   no_price: m.shop_no_price,
   limit: m.shop_limit,
 };
-
-/** A price that a shop showed says when, because it may be another one by now. */
-function priceOf(known: Price, seenAt: number | null): string {
-  const price = formatPrice(known, regionalLocale());
-  return seenAt ? m.price_seen({ price, date: formatDay(seenAt, regionalLocale()) }) : price;
-}
 
 function noteFor({ status, match }: BatchRow): string | null {
   switch (status) {

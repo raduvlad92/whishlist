@@ -217,7 +217,13 @@ export const servicePaths = {
 // field that could carry a gift's status.
 
 /** A shop that sells an option. Without a price, the option's own price applies. */
-export type OfferView = { id: string; url: string; price: Price | null };
+export type OfferView = {
+  id: string;
+  url: string;
+  price: Price | null;
+  /** When the shop's page showed that price. Missing if the organiser entered it. */
+  seenAt?: number | undefined;
+};
 
 export type OptionView = { id: string; label: string; price: Price | null; offers: OfferView[] };
 

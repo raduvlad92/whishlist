@@ -204,11 +204,11 @@ export const add = mutation({
   },
 });
 
-const asOption = ({ url, price }: Doc<"batchRows">, label: string) => ({
+const asOption = ({ url, price, seenAt }: Doc<"batchRows">, label: string) => ({
   id: null,
   label,
   price,
-  offers: url ? [{ id: null, url, price: null }] : [],
+  offers: url ? [{ id: null, url, price: null, seenAt }] : [],
 });
 
 /**
@@ -266,7 +266,12 @@ function withShop(options: Option[], optionId: string, row: Doc<"batchRows">): O
   if (option.offers.some(({ url }) => url === row.url)) return options;
   if (option.offers.length >= LIMITS.offersPerOption) throw refuseMore("offersPerOption");
   const isSamePrice = row.price?.amountMinor === option.price?.amountMinor;
-  const shop = { id: null, url: row.url, price: isSamePrice ? null : row.price };
+  const shop = {
+    id: null,
+    url: row.url,
+    price: isSamePrice ? null : row.price,
+    seenAt: row.seenAt,
+  };
   return options.map((other) =>
     other === option ? { ...option, offers: [...option.offers, shop] } : other,
   );
