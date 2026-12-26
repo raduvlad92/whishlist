@@ -232,6 +232,7 @@ export type GuestView = {
   marker: string;
   title: string;
   theme: Theme;
+  cover: Picture | null;
   greeting: string | null;
   language: Language | null;
   wishes: GuestWish[];
@@ -246,6 +247,7 @@ export type RecipientView = {
   marker: string;
   title: string;
   theme: Theme;
+  cover: Picture | null;
   greeting: string | null;
   language: Language | null;
   wishes: RecipientWish[];

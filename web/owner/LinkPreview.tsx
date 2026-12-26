@@ -9,7 +9,7 @@ import { Options, PriceSource } from "../ui/Options.tsx";
 import { chooseText } from "../ui/words.ts";
 import { languageOf, type Role, worksUntil } from "./Links.tsx";
 import type { OwnList } from "./ListPage.tsx";
-import { pictureOf } from "./OwnPicture.tsx";
+import { coverOf, pictureOf } from "./OwnPicture.tsx";
 import type { previewOf } from "./wishForm.ts";
 
 type Look = "primary" | "choice";
@@ -56,7 +56,7 @@ export function LinkPreview({ list, fields, shown }: Props) {
   const { role, greeting, expiresAt, language } = fields;
   return (
     <div className="bg-canvas">
-      <Cover title={list.title} greeting={greeting.trim()} level={2} />
+      <Cover title={list.title} greeting={greeting.trim()} picture={coverOf(list)} level={2} />
       <div className="p-4">
         {shown.length === 0 && <p className="text-muted">{m.preview_empty()}</p>}
         <div className="grid gap-4">

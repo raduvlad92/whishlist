@@ -5,7 +5,7 @@ import { PictureView } from "../ui/PictureView.tsx";
 import { useToken } from "./auth.tsx";
 import { fetchPicture, fileOf } from "./pictures.ts";
 
-type Props = { picture: Picture; size: PictureSize; alt: string; className?: string };
+type Props = { picture: Picture; size: PictureSize; alt: string; className?: string | undefined };
 
 /** A picture of the organiser who is signed in. */
 export function OwnPicture({ picture: { id, width, height }, size, ...props }: Props) {
@@ -23,6 +23,14 @@ export function OwnPicture({ picture: { id, width, height }, size, ...props }: P
   if (!src && answer?.id === id && !answer.isThere) return null;
   return <PictureView picture={{ id, width, height }} size={size} src={src} {...props} />;
 }
+
+/** The own cover of a list, for wherever the list looks like a gift. Its title says enough. */
+export const coverOf = ({ cover }: { cover: Picture | null }) =>
+  cover
+    ? (size: PictureSize, className: string) => (
+        <OwnPicture picture={cover} size={size} alt="" className={className} />
+      )
+    : undefined;
 
 /** The picture for the card of an idea. */
 export const pictureOf = ({ picture, title }: { picture: Picture | null; title: string }) =>

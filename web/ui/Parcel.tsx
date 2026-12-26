@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import type { PictureSize } from "../../shared/pictures.ts";
 import { Bow } from "./Bow.tsx";
 import { Paper } from "./Paper.tsx";
 
@@ -43,14 +45,21 @@ export function Wrapping({ isNew }: { isNew: boolean }) {
   );
 }
 
+type PresentProps = {
+  className: string;
+  /** Covers the gift, as long as there is one. */
+  picture?: ((size: PictureSize, className: string) => ReactNode) | undefined;
+};
+
 /** A wrapped gift that takes up one side of a card. */
-export function Present({ className }: { className: string }) {
+export function Present({ className, picture }: PresentProps) {
   return (
     <div aria-hidden className={`relative shrink-0 overflow-hidden ${className}`}>
       <Paper scale={0.6} />
       <div className="absolute inset-y-0 left-1/2 w-5 -translate-x-1/2 border-x-2 border-ribbon-fold bg-ribbon" />
       <div className="absolute inset-x-0 top-1/2 h-5 -translate-y-1/2 border-y-2 border-ribbon-fold bg-ribbon" />
       <Bow className="absolute top-1/2 left-1/2 w-20 -translate-1/2" />
+      {picture?.("large", "absolute inset-0 size-full bg-tint object-cover object-[50%_35%]")}
     </div>
   );
 }

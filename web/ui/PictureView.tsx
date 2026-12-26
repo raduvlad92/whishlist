@@ -8,6 +8,12 @@ const looks: Record<PictureSize, string> = {
   small: "size-16 rounded-sm bg-tint object-cover sm:size-20",
 };
 
+/**
+ * What `Cover` does with a large one. Phones take pictures of this shape. If one is taller, most of
+ * what is cut off is at the bottom, because faces are near the top.
+ */
+export const COVER = "aspect-4/3 w-full rounded-sm object-cover object-[50%_35%]";
+
 type Props = {
   picture: Picture;
   size: PictureSize;

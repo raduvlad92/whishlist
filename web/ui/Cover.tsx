@@ -1,14 +1,18 @@
 import { type ReactNode, type Ref, useState } from "react";
+import type { PictureSize } from "../../shared/pictures.ts";
 import { m } from "../paraglide/messages.js";
 import { Bow } from "./Bow.tsx";
 import { Button } from "./Button.tsx";
 import { Paper } from "./Paper.tsx";
+import { COVER } from "./PictureView.tsx";
 import { titleSize } from "./words.ts";
 
 type Props = {
   title: string;
   /** What the organiser says to everyone who opens the link. */
   greeting?: string | null;
+  /** The organiser's own, stuck on the tag. */
+  picture?: ((size: PictureSize, className: string) => ReactNode) | undefined;
   level?: 1 | 2;
   headingRef?: Ref<HTMLHeadingElement>;
   /** Can move the knot: `--x` and `--y` say where the ribbons cross. */
@@ -17,7 +21,8 @@ type Props = {
 };
 
 /** A wrapped gift, seen from close up. Its tag says what the list is about. */
-export function Cover({ title, greeting, level = 1, headingRef, className = "", children }: Props) {
+export function Cover({ title, greeting, picture, level = 1, headingRef, ...props }: Props) {
+  const { className = "", children } = props;
   const Heading = `h${level}` as const;
   return (
     <div className={`cover relative isolate overflow-hidden ${className}`}>
@@ -29,6 +34,7 @@ export function Cover({ title, greeting, level = 1, headingRef, className = "", 
       </div>
       <div className="relative pt-[calc(var(--y)+1.75rem)] pr-4 pb-5 pl-[calc(var(--x)-2.75rem)] drop-shadow-[0_4px_0_rgb(0_0_0/0.16)]">
         <div className="gift-tag max-w-md bg-surface px-5 pt-10 pb-4">
+          {picture && <div className="mb-3 empty:hidden">{picture("large", COVER)}</div>}
           <Heading
             ref={headingRef}
             tabIndex={headingRef ? -1 : undefined}

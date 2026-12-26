@@ -80,7 +80,7 @@ export const find = internalQuery({
 
 const isThere = ({ state }: Doc<"pictures">) => state === "ready" || state === "used";
 
-/** What an idea says about its picture. Everything that a page needs to show it. */
+/** What an idea or a list says about its picture. Everything that a page needs to show it. */
 type Shown = NonNullable<Doc<"wishes">["picture"]>;
 
 /**
@@ -131,5 +131,9 @@ export async function isShown(ctx: QueryCtx, pictureId: Id<"pictures">): Promise
     .query("privateIdeas")
     .withIndex("by_picture", (q) => q.eq("picture.id", pictureId))
     .first();
-  return wish !== null || idea !== null;
+  const list = await ctx.db
+    .query("lists")
+    .withIndex("by_cover", (q) => q.eq("cover.id", pictureId))
+    .first();
+  return wish !== null || idea !== null || list !== null;
 }

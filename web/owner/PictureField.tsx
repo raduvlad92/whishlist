@@ -7,17 +7,22 @@ import { OwnPicture } from "./OwnPicture.tsx";
 import type { PictureChoice } from "./usePicture.ts";
 
 type Props = {
+  /** Unless it is just the picture of an idea. */
+  label?: string;
   choice: PictureChoice;
   /** Says who will see it. */
   hint: string;
-  /** The idea that it belongs to. */
+  /** The idea or list that it belongs to. */
   title: string;
   /** For a form that shows it large somewhere else already. */
   isSmall?: boolean;
+  /** What it will look like, if that is not all of it. */
+  look?: string;
 };
 
 /** Whatever goes wrong here, the rest of the form can still be saved. */
-export function PictureField({ choice, hint, title, isSmall = false }: Props) {
+export function PictureField(props: Props) {
+  const { label = m.picture(), choice, hint, title, isSmall = false, look } = props;
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const { shown: picture, status, start, remove } = choice;
@@ -26,7 +31,7 @@ export function PictureField({ choice, hint, title, isSmall = false }: Props) {
   return (
     <div role="group" aria-labelledby={`${id}-name`}>
       <p id={`${id}-name`} className="font-bold">
-        {m.picture()}
+        {label}
       </p>
       <p id={`${id}-hint`} className="text-muted">
         {hint}
@@ -37,6 +42,7 @@ export function PictureField({ choice, hint, title, isSmall = false }: Props) {
             picture={picture}
             size={isSmall ? "small" : "large"}
             alt={m.picture_of({ title })}
+            className={look}
           />
         )}
         <label

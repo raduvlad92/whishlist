@@ -16,6 +16,7 @@ The organiser's screens never show a parcel around an idea, whatever happened. T
 - **A gift of your own shows it small.** The wrapping is what matters there, and the picture only reminds you what to buy. What others have is a parcel without a picture.
 - **In the organiser's list it is a small square in front of the name.** As soon as one idea has a picture, the others get an empty square, so that the names line up.
 - **A private idea shows it small, beside its name.** On a narrow phone the price moves below the name, so that the name never breaks into single letters.
+- **An organiser's own cover is a photo on the tag,** above the title. The paper, the ribbon and the look stay, and the photo takes nothing away from the title. In the organiser's own lists, it stands in place of the gift.
 - Its place is there before it has loaded, so nothing jumps. If it never comes, the card closes up as if there were none.
 
 ## Themes

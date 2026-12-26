@@ -17,7 +17,7 @@ type Collected = {
 
 /**
  * Everything the organiser entered, in one file for them to keep. With pictures it is a ZIP file, in
- * which `wishlist.json` says which of them belongs to which idea.
+ * which `wishlist.json` says which of them belongs to what.
  */
 export async function collect(convex: ConvexReactClient, getToken: GetToken): Promise<Collected> {
   const { listIds, privateIdeas, ...rest } = await convex.query(api.owner.data.overview);
@@ -28,17 +28,22 @@ export async function collect(convex: ConvexReactClient, getToken: GetToken): Pr
     if (list) lists.push(list);
   }
 
-  const ideas = [...lists.flatMap((list) => list.ideas), ...privateIdeas];
-  const pictures = await fetchAll(ideas, getToken);
+  const onLists = lists.flatMap(({ title, cover, ideas }) => [{ title, picture: cover }, ...ideas]);
+  const pictures = await fetchAll([...onLists, ...privateIdeas], getToken);
+  const fileOf = (picture: string | null) => picture && (pictures.get(picture)?.name ?? MISSING);
   const withFile = <Idea extends { picture: string | null }>(idea: Idea) => ({
     ...idea,
-    picture: idea.picture && (pictures.get(idea.picture)?.name ?? MISSING),
+    picture: fileOf(idea.picture),
   });
   const all = {
     about: m.data_about(),
     savedAt: new Date().toISOString(),
     ...rest,
-    lists: lists.map((list) => ({ ...list, ideas: list.ideas.map(withFile) })),
+    lists: lists.map(({ ideas, ...list }) => ({
+      ...list,
+      cover: fileOf(list.cover),
+      ideas: ideas.map(withFile),
+    })),
     privateIdeas: privateIdeas.map(withFile),
   };
   const text = JSON.stringify(all, null, 2);
@@ -57,11 +62,11 @@ export async function collect(convex: ConvexReactClient, getToken: GetToken): Pr
 
 type WithPicture = { title: string; picture: string | null };
 
-/** The file of each picture, or null if it did not arrive. Copies of an idea share theirs. */
-async function fetchAll(ideas: WithPicture[], getToken: GetToken) {
+/** The file of each picture, or null if it did not arrive. Copies share theirs. */
+async function fetchAll(all: WithPicture[], getToken: GetToken) {
   const files = new Map<string, Entry | null>();
   const names = new Map<string, string>();
-  for (const { picture, title } of ideas) {
+  for (const { picture, title } of all) {
     if (!picture || files.has(picture)) continue;
     files.set(picture, null);
     names.set(picture, pictureName(files.size, title));
