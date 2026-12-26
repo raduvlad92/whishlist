@@ -15,6 +15,7 @@ import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
 import { Invitation } from "./Invitation.tsx";
 import { MyGiftsLink } from "./MyGiftsLink.tsx";
+import { Report } from "./Report.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
 
@@ -111,6 +112,7 @@ export function App({ publicId }: { publicId: string }) {
             }}
           </Ideas>
           {hasGifts && <Invitation />}
+          <Report publicId={publicId} wishes={list.wishes} disabled={stale} onOutdated={refresh} />
         </Page>
       </ThemeContext>
     );

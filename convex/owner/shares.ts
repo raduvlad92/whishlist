@@ -85,8 +85,8 @@ export const forList = query({
         const held = rows
           .filter((row) => row.held && row.held.optionIds.length > 0)
           .map(({ wishId }) => wishId);
-        const { _id: id, label, role, expiresAt, cap = null } = share;
-        return { id, label, role, expiresAt, cap, ideas, held };
+        const { _id: id, label, role, expiresAt, cap = null, suspended = false } = share;
+        return { id, label, role, expiresAt, cap, suspended, ideas, held };
       }),
     );
   },
@@ -120,13 +120,13 @@ export const get = query({
     const share = await findOwnShare(ctx, shareId);
     if (!share) return null;
     const { _id: id, listId, label, role, state, version, greeting, expiresAt } = share;
-    const { language = null, cap = null } = share;
+    const { language = null, cap = null, suspended = false } = share;
     /** Everything that was approved. The cap may hold some of it back. */
     const selection: Selection = (await selectionOf(ctx, share))
       .map(approvedBy)
       .flatMap(({ optionIds, offerIds }) => [...optionIds, ...offerIds]);
     const details = { label, greeting, expiresAt, language, cap };
-    return { id, listId, role, state, version, ...details, selection };
+    return { id, listId, role, state, version, suspended, ...details, selection };
   },
 });
 

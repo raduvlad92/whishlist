@@ -6,6 +6,7 @@ import {
   button,
   createLink,
   expectAccessible,
+  expectNothingToChoose,
   heading,
   isWide,
   openAddress,
@@ -135,7 +136,7 @@ test("a new list can be shared from start to finish", async ({ page, browser }) 
   const leo = await openAddress(browser, address);
   await expect(heading(leo, "Leo turns eight")).toBeVisible();
   await expect(heading(leo, "A football")).toBeVisible();
-  await expect(leo.getByRole("button")).toHaveCount(0);
+  await expectNothingToChoose(leo);
   await expectAccessible(leo);
 });
 

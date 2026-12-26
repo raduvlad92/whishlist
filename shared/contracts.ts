@@ -3,6 +3,7 @@ import { COMMITMENT_ACTIONS, type CommitmentState, GUEST_NAME_LENGTH } from "./c
 import type { PublicKind, Term } from "./kinds.ts";
 import type { Language } from "./languages.ts";
 import type { Price } from "./money.ts";
+import { REPORT_REASONS } from "./reports.ts";
 import type { Theme } from "./themes.ts";
 
 /** Request shapes are checked by the Worker and again by Convex. */
@@ -71,6 +72,15 @@ export const nameRequest = z.strictObject({
 });
 export type NameRequest = z.infer<typeof nameRequest>;
 
+/** Tells us that something is wrong with a link. */
+export const reportRequest = z.strictObject({
+  publicId,
+  reason: z.enum(REPORT_REASONS),
+  /** The idea it is about. */
+  wishId: opaque.nullable(),
+});
+export type ReportRequest = z.infer<typeof reportRequest>;
+
 /** Lets this browser manage the gift that a private link is for. */
 export const recoverRequest = z.strictObject({ secret: digest, requestKey });
 export type RecoverRequest = z.infer<typeof recoverRequest>;
@@ -94,6 +104,7 @@ export const listCall = z.strictObject({
 });
 export const revealCall = z.strictObject({ publicId, ownerDigest: digest });
 export const reserveCall = reserveRequest.extend({ sessionDigest: digest });
+export const reportCall = reportRequest.extend({ sessionDigest: digest });
 export const receiptsCall = z.strictObject({ sessionDigest: digest });
 export const changeCall = changeRequest.extend({ receiptId: opaque, sessionDigest: digest });
 export const pledgeCall = pledgeRequest.extend({ sessionDigest: digest });
@@ -126,6 +137,7 @@ export const servicePaths = {
   name: "/service/guest/name",
   issue: "/service/guest/issue",
   recover: "/service/guest/recover",
+  report: "/service/guest/report",
   health: "/service/health",
   failure: "/service/failure",
 } as const;

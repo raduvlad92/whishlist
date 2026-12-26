@@ -19,6 +19,8 @@ const REQUEST_LIFETIME = 7 * DAY;
 const PASTE_LIFETIME = 6 * DAY;
 /** Long enough to look into a complaint. */
 const FAILURE_LIFETIME = 14 * DAY;
+/** What was reported and what operators did, once nothing is left to do about it. */
+const RECORD_LIFETIME = 90 * DAY;
 /** An organiser who has not decided about a pasted link for this long won't any more. */
 const ABANDONED_AFTER = 30 * DAY;
 /** No backup may be older than this. Restoring one needs to know who has left since. */
@@ -36,6 +38,8 @@ const task = v.union(
   v.literal("abandonedPastes"),
   v.literal("removals"),
   v.literal("failures"),
+  v.literal("reports"),
+  v.literal("auditEvents"),
 );
 type Task = Infer<typeof task>;
 
@@ -173,6 +177,26 @@ const sweeps: Record<Task, Sweep> = {
       .paginate(options);
     for (const { _id } of failures.page) await ctx.db.delete("failures", _id);
     return failures;
+  },
+
+  reports: async (ctx, now, options) => {
+    const reports = await ctx.db
+      .query("reports")
+      .withIndex("by_resolved", (q) =>
+        q.gt("resolvedAt", null).lte("resolvedAt", now - RECORD_LIFETIME),
+      )
+      .paginate(options);
+    for (const { _id } of reports.page) await ctx.db.delete("reports", _id);
+    return reports;
+  },
+
+  auditEvents: async (ctx, now, options) => {
+    const events = await ctx.db
+      .query("auditEvents")
+      .withIndex("by_creation_time", (q) => q.lte("_creationTime", now - RECORD_LIFETIME))
+      .paginate(options);
+    for (const { _id } of events.page) await ctx.db.delete("auditEvents", _id);
+    return events;
   },
 };
 

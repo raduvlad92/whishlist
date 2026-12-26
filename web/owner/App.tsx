@@ -1,5 +1,5 @@
 import { useConvexAuth, useMutation } from "convex/react";
-import { type ReactNode, useEffect, useState } from "react";
+import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
@@ -29,9 +29,12 @@ import { PrivateIdeas } from "./PrivateIdeas.tsx";
 import { ReviewPage } from "./ReviewPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
 import { TargetPage } from "./TargetPage.tsx";
-import { column, Loading, Screen } from "./Screen.tsx";
+import { column, Loading, NotFound, Screen } from "./Screen.tsx";
 import { refusalOf } from "./refusals.ts";
 import { WishPage } from "./WishPage.tsx";
+
+/** Almost nobody can use it, so nobody else has to load it. */
+const SupportPage = lazy(() => import("./SupportPage.tsx"));
 
 export function App() {
   return (
@@ -61,15 +64,20 @@ export function App() {
               <Route path="wishes/:wishId/target" element={<TargetPage />} />
             </Route>
             <Route path="/account" element={<AccountPage />} />
+            <Route
+              path="/support"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <SupportPage />
+                </Suspense>
+              }
+            />
             <Route path="/private" element={<PrivateIdeas />} />
             <Route path="/private/new" element={<PrivateIdeaPage />} />
             <Route path="/private/:ideaId" element={<PrivateIdeaPage />} />
             <Route path="/private/:ideaId/copy" element={<CopyPage />} />
           </Route>
-          <Route
-            path="*"
-            element={<Screen title={m.not_found_title()} intro={m.not_found_body()} />}
-          />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Boundary>
       <Footer />

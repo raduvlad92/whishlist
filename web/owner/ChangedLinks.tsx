@@ -14,8 +14,9 @@ import {
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
+import { Choice } from "../ui/Choice.tsx";
 import { amountOf, priceSummary } from "../ui/words.ts";
-import { ActionBar, Choice, Outdated } from "./FormParts.tsx";
+import { ActionBar, Outdated } from "./FormParts.tsx";
 import { audience, hasEnded } from "./Links.tsx";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
 import { Notice, Screen } from "./Screen.tsx";

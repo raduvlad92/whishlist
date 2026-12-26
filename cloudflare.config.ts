@@ -19,6 +19,7 @@ export default defineConfig({
         "/account",
         "/account/*",
         "/sign-in",
+        "/support",
       ],
     },
     env: {

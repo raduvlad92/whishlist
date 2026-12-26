@@ -98,6 +98,8 @@ export function Loading() {
   return <p className={`${column} py-10 text-lg text-muted`}>{m.loading_page()}</p>;
 }
 
+export const NotFound = () => <Screen title={m.not_found_title()} intro={m.not_found_body()} />;
+
 export function Notice({ children }: { children: ReactNode }) {
   return (
     <div

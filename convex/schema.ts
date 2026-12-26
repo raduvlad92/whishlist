@@ -1,6 +1,18 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { currency, fault, kind, language, offer, price, publicKind, terms, theme } from "./lib/validators.ts";
+import {
+  auditAction,
+  currency,
+  fault,
+  kind,
+  language,
+  offer,
+  price,
+  publicKind,
+  reportReason,
+  terms,
+  theme,
+} from "./lib/validators.ts";
 
 export default defineSchema({
   accounts: defineTable({
@@ -41,7 +53,12 @@ export default defineSchema({
     occasionDate: v.union(v.string(), v.null()),
     /** Missing on lists from before there were themes. They look like DEFAULT_THEME. */
     theme: v.optional(theme),
-    state: v.union(v.literal("draft"), v.literal("active"), v.literal("closed"), v.literal("archived")),
+    state: v.union(
+      v.literal("draft"),
+      v.literal("active"),
+      v.literal("closed"),
+      v.literal("archived"),
+    ),
     /** When it was closed, also if it is archived by now. Guests keep their receipts for a while. */
     closedAt: v.union(v.number(), v.null()),
     /** Nothing says any more who chose what on it. Missing until then, see convex/jobs/retention.ts. */
@@ -157,8 +174,11 @@ export default defineSchema({
     language: v.optional(v.union(language, v.null())),
     /** Chosen by the form that created the link, so submitting it twice still makes one link. */
     draftKey: v.string(),
+    /** An operator stopped it after a report. Its organiser can't undo that. */
+    suspended: v.optional(v.literal(true)),
   })
     .index("by_public_id", ["publicId"])
+    .index("by_suspended", ["suspended"])
     .index("by_list_and_state", ["listId", "state"])
     .index("by_list_and_draft_key", ["listId", "draftKey"]),
 
@@ -179,7 +199,9 @@ export default defineSchema({
      * What the organiser approved as well, but what is no longer within the cap of this link. It
      * comes back when its price does. Whatever never was within the cap was never approved.
      */
-    held: v.optional(v.object({ optionIds: v.array(v.id("options")), offerIds: v.array(v.string()) })),
+    held: v.optional(
+      v.object({ optionIds: v.array(v.id("options")), offerIds: v.array(v.string()) }),
+    ),
     /** Random value that changes when what this link shows for this wish changes. */
     view: v.string(),
   })
@@ -323,5 +345,33 @@ export default defineSchema({
     requestId: v.string(),
     /** Such as "POST /api/guest/reservations", without anything that says which list. */
     route: v.string(),
+  }).index("by_request", ["requestId"]),
+
+  /**
+   * What guests reported about links. The same thing reported again is counted here, and nothing
+   * says who it was.
+   */
+  reports: defineTable({
+    shareId: v.id("shares"),
+    reason: reportReason,
+    wishId: v.union(v.id("wishes"), v.null()),
+    /** Shops of that idea, without the rest of their addresses. */
+    hosts: v.array(v.string()),
+    times: v.number(),
+    lastAt: v.number(),
+    resolution: v.union(v.literal("suspended"), v.literal("dismissed"), v.null()),
+    resolvedAt: v.union(v.number(), v.null()),
+  })
+    .index("by_share_and_resolution", ["shareId", "resolution"])
+    .index("by_resolution_and_last", ["resolution", "lastAt"])
+    .index("by_resolved", ["resolvedAt"]),
+
+  /** What operators did. */
+  auditEvents: defineTable({
+    /** Their ID at Clerk. */
+    operator: v.string(),
+    action: auditAction,
+    /** The public ID of a link, or the name of a job. */
+    subject: v.union(v.string(), v.null()),
   }),
 });

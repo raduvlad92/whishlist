@@ -9,6 +9,7 @@ import type {
   PrivateLink,
   Receipt,
   RecoverRequest,
+  ReportRequest,
   ReserveRequest,
 } from "../../shared/contracts.ts";
 
@@ -40,8 +41,7 @@ export const getList = (publicId: string) => call<ListView>(`/api/guest/lists/${
 export const getVersion = (publicId: string) =>
   call<{ marker: string }>(`/api/guest/lists/${publicId}/version`);
 /** Confirms that an organiser wants to see their own list the way guests do. */
-export const reveal = (publicId: string) =>
-  call<object>(`/api/guest/lists/${publicId}/reveal`, {});
+export const reveal = (publicId: string) => call<object>(`/api/guest/lists/${publicId}/reveal`, {});
 export const reserve = (request: ReserveRequest) =>
   call<{ receipt: Receipt }>("/api/guest/reservations", request);
 export const pledge = (request: PledgeRequest) =>
@@ -51,11 +51,12 @@ export const getReceipts = () => call<{ receipts: Receipt[] }>("/api/receipts");
 export const issueLink = (receiptId: string) =>
   call<PrivateLink>(`/api/receipts/${receiptId}/recovery`, {});
 /** Uses a private link. */
-export const recover = (request: RecoverRequest) =>
-  call<object>("/api/recovery/exchange", request);
+export const recover = (request: RecoverRequest) => call<object>("/api/recovery/exchange", request);
 export const changeReceipt = (receiptId: string, request: ChangeRequest) =>
   call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/change`, request);
 export const leaveName = (receiptId: string, request: NameRequest) =>
   call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/name`, request);
+/** Says that something is wrong with a list. Sending it twice only counts it twice. */
+export const report = (request: ReportRequest) => call<object>("/api/reports", request);
 export const adjustPledge = (receiptId: string, request: AdjustRequest) =>
   call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/pledge`, request);

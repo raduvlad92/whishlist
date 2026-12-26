@@ -90,6 +90,17 @@ export function useShowing() {
 /** On a phone, more links than this would push the ideas off the screen. */
 const FEW = 2;
 
+/** Whether people can open a link, if there is anything to say about that. */
+function State({ suspended, expiresAt }: Pick<OwnLink, "suspended" | "expiresAt">) {
+  if (suspended) return <p className="font-medium text-danger">{m.link_stopped()}</p>;
+  if (expiresAt === null) return null;
+  return (
+    <p className="text-muted">
+      {hasEnded({ expiresAt }) ? endedOn(expiresAt) : worksUntil(expiresAt)}
+    </p>
+  );
+}
+
 type Props = { list: OwnList; links: OwnLink[] };
 
 /** The links of a list. Says nothing about what happened through them. */
@@ -121,7 +132,7 @@ export function Links({ list, links }: Props) {
         </div>
       ) : (
         <ul className="divide-y divide-line border-t border-line">
-          {links.map(({ id, label, role, ideas, expiresAt, cap }, index) => (
+          {links.map(({ id, label, role, ideas, cap, ...link }, index) => (
             <li
               key={id}
               className={`relative flex items-center gap-3 px-4 py-2.5 hover:bg-tint ${showsAll || index < FEW ? "" : "max-lg:hidden"}`}
@@ -136,11 +147,7 @@ export function Links({ list, links }: Props) {
                   {audience(role, list)} · {m.ideas_shown({ count: ideas.length, total })}
                   {cap && ` · ${m.link_cap_short({ amount: amountOf(cap) })}`}
                 </p>
-                {expiresAt !== null && (
-                  <p className="text-muted">
-                    {hasEnded({ expiresAt }) ? endedOn(expiresAt) : worksUntil(expiresAt)}
-                  </p>
-                )}
+                <State {...link} />
               </div>
               <Icon name="next" className="size-5 text-accent" />
             </li>

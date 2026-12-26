@@ -3,8 +3,8 @@ import type { Price } from "../../shared/money.ts";
 import type { Selection } from "../../shared/selection.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
+import { Choice } from "../ui/Choice.tsx";
 import { amountOf, kindText, priceSummary } from "../ui/words.ts";
-import { Choice } from "./FormParts.tsx";
 import type { OwnWish } from "./ListPage.tsx";
 
 /** Selecting an option also selects its shop links, which can then be left out one by one. */

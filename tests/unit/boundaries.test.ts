@@ -13,7 +13,9 @@ const files = (dir: string) =>
  */
 test.each(files("convex/owner"))("%s stays blind to reservations", (file) => {
   const source = readFileSync(file, "utf8");
-  expect(source).not.toMatch(/wishSlots|commitments|shareMarkers|receiptGrants|recoveries|operations/);
+  expect(source).not.toMatch(
+    /wishSlots|commitments|shareMarkers|receiptGrants|recoveries|operations/,
+  );
   expect(source).not.toMatch(/from "\.\.\/(coordination|guest)\//);
 });
 
@@ -27,6 +29,18 @@ test("nothing but the organiser's own screens knows about private ideas", () => 
   // The table itself, what may be entered, and the job that deletes a whole account.
   const known = ["convex/jobs/deletion.ts", "convex/schema.ts", "shared/wishes.ts"];
   expect(aware.sort()).toEqual(known);
+});
+
+test.each(files("convex/support"))("%s has nothing private to show", (file) => {
+  const source = readFileSync(file, "utf8");
+  expect(source).not.toMatch(/\b(title|note|greeting|label|guestName|displayName|url|secret)\b/);
+  // Everything that can be called from outside asks first who is calling.
+  const handlers = source.split(/=\s*(?:query|mutation|action)\(/).slice(1);
+  for (const handler of handlers) {
+    expect(handler).toMatch(
+      /if \(!\(await findOperator\(ctx\)\)\) return null;|await actAsOperator\(/,
+    );
+  }
 });
 
 test.each(files("convex/guest"))("%s exposes no public function", (file) => {

@@ -4,7 +4,7 @@ import { moveBefore } from "../../shared/order.ts";
 import { LIMITS, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
-import { approvedBy, isWorking } from "../lib/shares.ts";
+import { approvedBy, isCurrent } from "../lib/shares.ts";
 import { kind, offer, price, terms } from "../lib/validators.ts";
 import {
   announceMove,
@@ -115,7 +115,7 @@ async function checkAnswers(
     if (answers.some(({ shareId }) => shareId === selection.shareId)) continue;
     // Nobody sees it through this one, and before it works again, the organiser sees a preview.
     const share = await ctx.db.get("shares", selection.shareId);
-    if (!share || !isWorking(share, Date.now())) continue;
+    if (!share || !isCurrent(share, Date.now())) continue;
     const { optionIds, offerIds } = approvedBy(selection);
     if (isMaterial(saved, edited, [...optionIds, ...offerIds])) throw refuse("links_changed");
   }

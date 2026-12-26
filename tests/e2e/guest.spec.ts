@@ -7,6 +7,7 @@ import {
   addressOf,
   button,
   expectAccessible,
+  expectNothingToChoose,
   heading,
   holdEnter,
   returnToTab,
@@ -55,7 +56,7 @@ test("reserving Mars on one phone closes the puzzle on the other", async ({ brow
 
   await returnToTab(grandma.page);
   await expect(grandma.page.getByText("Someone has this covered.")).toBeVisible();
-  await expect(grandma.page.getByRole("button")).toHaveCount(0);
+  await expectNothingToChoose(grandma.page);
   await expectAccessible(grandma.page);
 
   // In another browser, a gift of your own looks like anybody's, so the page says where to look.
@@ -176,7 +177,7 @@ test("Leo's own view looks the same before and after", async ({ browser }) => {
   const { links } = await seedLeo();
   const recipient = await visit(browser, links.leo);
   const before = await recipient.page.locator("main").innerHTML();
-  await expect(recipient.page.getByRole("button")).toHaveCount(0);
+  await expectNothingToChoose(recipient.page);
 
   const parent = await visit(browser, links.class);
   await choose(parent.page, "Mars").click();

@@ -212,6 +212,11 @@ async function eraseShare(ctx: MutationCtx, shareId: Id<"shares">): Promise<void
     .query("shareSecrets")
     .withIndex("by_share", (q) => q.eq("shareId", shareId))
     .collect();
+  const reports = await ctx.db
+    .query("reports")
+    .withIndex("by_share_and_resolution", (q) => q.eq("shareId", shareId))
+    .collect();
   for (const { _id } of secrets) await ctx.db.delete("shareSecrets", _id);
+  for (const { _id } of reports) await ctx.db.delete("reports", _id);
   await ctx.db.delete("shares", shareId);
 }

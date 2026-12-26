@@ -55,6 +55,10 @@ export async function holdEnter(target: Locator) {
   await keyboard.up("Enter");
 }
 
+/** A guest page has nothing to press, except for the button that is always there. */
+export const expectNothingToChoose = (page: Page) =>
+  expect(page.getByRole("button")).toHaveText(["Report a problem"]);
+
 export const shop = (within: Page | Locator, host: string) =>
   within.getByRole("link", { name: `View shop · ${host} (opens in a new tab)` });
 

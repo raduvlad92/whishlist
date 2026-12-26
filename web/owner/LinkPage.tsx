@@ -44,11 +44,12 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
   const [saved, setSaved] = useState("");
   // After the page appeared, because screen readers only notice changes to a region they know.
   useEffect(() => setSaved(isChanged ? m.saved() : ""), [isChanged]);
-  const { expiresAt, selection, cap } = share;
+  const { expiresAt, selection, cap, suspended } = share;
   const shown = selectedWishes(list.wishes, selection, cap);
   const held = heldBack(selectedWishes(list.wishes, selection, null), shown);
   const name = list.profileName;
   const ended = hasEnded(share);
+  const isOpen = !ended && !suspended;
   return (
     <Screen
       title={share.label}
@@ -60,7 +61,12 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
         {saved}
       </p>
       <div className="mt-6 grid items-start gap-x-10 gap-y-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
-        {ended ? (
+        {suspended ? (
+          <div className="rounded-md bg-surface p-5 shadow-sheet">
+            <p className="text-xl font-extrabold">{m.link_stopped_title()}</p>
+            <p className="mt-1">{m.link_stopped_body()}</p>
+          </div>
+        ) : ended ? (
           <div className="rounded-md bg-surface p-5 shadow-sheet">
             <p className="text-xl font-extrabold">{endedOn(expiresAt!)}</p>
             <p className="mt-1">{m.link_ended_hint()}</p>
@@ -107,11 +113,11 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
             <Icon name="edit" />
             {m.change_link()}
           </Link>
-          {!ended && <p className="mt-2 text-muted">{m.change_link_hint()}</p>}
+          {isOpen && <p className="mt-2 text-muted">{m.change_link_hint()}</p>}
         </section>
 
         <div className="divide-y divide-line rounded-md bg-surface shadow-sheet">
-          {!ended && <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />}
+          {isOpen && <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />}
           <TurnOff share={share} />
         </div>
       </div>
