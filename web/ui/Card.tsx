@@ -19,6 +19,8 @@ type Props = {
   picture?: ((size: PictureSize) => ReactNode) | undefined;
   /** Wrapped means that somebody has it. Then nobody needs to know the details any more. */
   look?: "open" | "covered" | "mine";
+  /** Below which heading of the page it stands. */
+  level?: 2 | 3;
   /** How far a gift of your own has come. */
   status?: ReactNode;
   /** Goes up after each answer from the server, which moves focus to the title. */
@@ -30,17 +32,24 @@ type Props = {
  * One gift. The button someone pressed is often gone once the answer arrives, and without a new
  * place for focus, keyboard and screen reader users would be thrown back to the top of the page.
  */
-export function Card({ idea, picture, look = "open", status, answers = 0, children }: Props) {
+export function Card({ idea, picture, look = "open", level = 3, ...props }: Props) {
+  const { status, answers = 0, children } = props;
   const { title, kind, note, mostWanted = false, terms, options } = idea;
+  const Heading = `h${level}` as const;
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (answers > 0) heading.current?.focus();
   }, [answers]);
   const name = (size: string) => (
-    <h3 id={headingId} ref={heading} tabIndex={-1} className={`font-extrabold long-words ${size}`}>
+    <Heading
+      id={headingId}
+      ref={heading}
+      tabIndex={-1}
+      className={`font-extrabold long-words ${size}`}
+    >
       {title}
-    </h3>
+    </Heading>
   );
 
   if (look === "covered") {

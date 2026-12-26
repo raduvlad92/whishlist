@@ -72,6 +72,7 @@ test("a link can have a greeting and a last day", async ({ page, browser }) => {
   await expect(page.getByText("Works until the end of March 14, 2099.")).toBeVisible();
   await expectAccessible(page);
   await button(page, "Create a link").click();
+  await expect(heading(page, "Neighbours")).toBeVisible();
   await expect(page.getByText("Works until the end of March 14, 2099.")).toBeVisible();
   await expectAccessible(page);
 

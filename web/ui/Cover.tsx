@@ -26,7 +26,7 @@ export function Cover({ title, greeting, picture, level = 1, headingRef, ...prop
   const Heading = `h${level}` as const;
   return (
     <div className={`cover relative isolate overflow-hidden ${className}`}>
-      <div aria-hidden className="absolute inset-0 -z-10">
+      <div aria-hidden className="only-colour absolute inset-0 -z-10">
         <Paper />
         <div className="absolute inset-y-0 left-(--x) w-7 -translate-x-1/2 border-x-3 border-ribbon-fold bg-ribbon" />
         <div className="absolute inset-x-0 top-(--y) h-7 -translate-y-1/2 border-y-3 border-ribbon-fold bg-ribbon" />

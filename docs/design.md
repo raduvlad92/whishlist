@@ -88,10 +88,13 @@ There are five, in [web/ui/Button.tsx](../web/ui/Button.tsx).
 
 ## Accessibility
 
-WCAG 2.2 AA is the minimum. Browser tests check every screen with axe on five devices, and fail if anything scrolls sideways at 320 pixels.
+WCAG 2.2 AA is the minimum. Browser tests check every screen on five devices with axe. They also fail if anything to press is too small, if anything scrolls sideways at 320 pixels, or if words are lost once someone sets letters and lines further apart. `tests/e2e/keyboard.spec.ts` goes through everything a guest and an organiser mainly do with nothing but a keyboard, and looks at every stop on the way.
 
-- Everything to press is at least 44 pixels high.
+- Everything to press is at least 44 pixels wide and high. A link in a row is as large as the row.
 - Colour is never the only sign. A chosen toggle also has a mark, and a parcel also has a text.
+- Long words get a second line. What people typed is never cut off, except for the line of details below an idea, which are all behind its link.
+- With the high contrast colours of Windows, shadows and backgrounds are gone. Cards get an outline there, buttons a border or a line below, and whatever is only a picture keeps its colours with `only-colour`. Never put that around words.
+- Only the wrapping of a gift moves, and not for people who asked their device for less movement.
 - A region that announces something is on the page before its text changes.
 - A new page moves the focus to its heading.
 - Dragging always has buttons that do the same.

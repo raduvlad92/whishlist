@@ -77,7 +77,7 @@ function Frame({ title, announcement, children }: PageProps) {
 /** A strip of wrapping paper with a ribbon along it. */
 export function PaperEdge({ className }: { className: string }) {
   return (
-    <div aria-hidden className={`relative overflow-hidden ${className}`}>
+    <div aria-hidden className={`only-colour relative overflow-hidden ${className}`}>
       <Paper scale={0.6} />
       <div className="absolute inset-x-0 bottom-0 h-3 border-y-2 border-ribbon-fold bg-ribbon" />
     </div>
