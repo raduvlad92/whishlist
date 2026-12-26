@@ -13,7 +13,7 @@ export type Attention =
   | "open_report"
   /** Several requests by guests failed within the last hour. */
   | "guest_errors"
-  /** A nightly job did not finish. */
+  /** A scheduled job did not finish. */
   | "overdue_jobs"
   /** An account that was deleted still has data. */
   | "deletion_stuck"

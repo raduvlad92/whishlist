@@ -28,6 +28,7 @@ const pauseNames: Record<Pause, string> = {
   everything: "Everything, for guests and organisers",
   links: "New links",
   accounts: "New accounts",
+  pictures: "New pictures",
 };
 
 const attentions: Record<Attention, string> = {
@@ -36,7 +37,7 @@ const attentions: Record<Attention, string> = {
   exposure: "Something of one list is on a link of another",
   open_report: "Somebody reported a link",
   guest_errors: "Several requests failed within the last hour",
-  overdue_jobs: "A nightly job did not finish",
+  overdue_jobs: "A scheduled job did not finish",
   deletion_stuck: "A deleted account still has data",
   sign_in_left: "A deleted account still has a sign-in",
 };
@@ -181,7 +182,7 @@ function Desk({ pauses, attention, reported, suspended, ...rest }: DeskView) {
         </Section>
 
         <Section
-          title="Nightly jobs"
+          title="Scheduled jobs"
           isEmpty={jobs.length === 0}
           empty="None have run yet."
           footer={JOBS.map(({ job, name }) => (

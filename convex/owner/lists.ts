@@ -108,6 +108,7 @@ async function describeWish(ctx: QueryCtx, wish: Doc<"wishes">) {
     mostWanted: wish.mostWanted,
     terms: wish.terms,
     tags: wish.tags,
+    picture: wish.picture ?? null,
     revision: wish.revision,
     addedAt: wish._creationTime,
     /** Its type can no longer change, because guests may have acted on it. */

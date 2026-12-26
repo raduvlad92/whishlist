@@ -239,6 +239,8 @@ export type Refusal =
   | "links_changed"
   /** They deleted their account, and their sign-in is still there. */
   | "account_deleted"
+  /** The picture was uploaded too long ago, and was never saved with an idea. */
+  | "picture_gone"
   /** Switched off for a while, see shared/pauses.ts. The last one is about new accounts. */
   | "paused"
   | "links_paused"

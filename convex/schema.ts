@@ -110,6 +110,13 @@ export default defineSchema({
      * Missing on ideas from before we kept this.
      */
     wasShared: v.optional(v.boolean()),
+    /**
+     * Everything that a page needs to show it. Missing on ideas from before there were pictures.
+     * See `pictures`, which says the same the other way round.
+     */
+    picture: v.optional(
+      v.union(v.object({ id: v.id("pictures"), width: v.number(), height: v.number() }), v.null()),
+    ),
     state: v.union(v.literal("listed"), v.literal("withdrawn")),
     order: v.number(),
     revision: v.number(),
@@ -126,6 +133,24 @@ export default defineSchema({
     offers: v.array(offer),
     order: v.number(),
   }).index("by_wish_and_order", ["wishId", "order"]),
+
+  /**
+   * Pictures that organisers uploaded. Their files are in a private bucket which only the Worker
+   * can reach. A row is there before its files, and goes after them. See convex/jobs/pictures.ts.
+   */
+  pictures: defineTable({
+    accountId: v.id("accounts"),
+    /** What its files are called. Never leaves our servers. */
+    key: v.string(),
+    state: v.union(v.literal("uploading"), v.literal("ready"), v.literal("removed")),
+    /** Null until the idea is saved. */
+    wishId: v.union(v.id("wishes"), v.null()),
+    /** Width and height of the large copy, and how much room the copies take. Null at first. */
+    size: v.union(v.object({ width: v.number(), height: v.number(), bytes: v.number() }), v.null()),
+    changedAt: v.number(),
+  })
+    .index("by_account", ["accountId"])
+    .index("by_state_and_wish_and_changed", ["state", "wishId", "changedAt"]),
 
   /** Links pasted together, until the organiser has decided about each of them. */
   batches: defineTable({
@@ -346,7 +371,7 @@ export default defineSchema({
   /** Things to count that no other table shows. Deleted after a week. */
   happenings: defineTable({ figure: happening }),
 
-  /** When each nightly job last ran. */
+  /** When each scheduled job last ran. */
   jobRuns: defineTable({
     job: v.string(),
     startedAt: v.number(),

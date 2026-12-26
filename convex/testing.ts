@@ -169,3 +169,11 @@ export const inspectWish = internalQuery({
     return { holders, pledged: slot?.pledged ?? 0, commitments };
   },
 });
+
+export const inspectPicture = internalQuery({
+  args: { pictureId: v.id("pictures") },
+  handler: (ctx, { pictureId }) => {
+    assertNotProduction();
+    return ctx.db.get("pictures", pictureId);
+  },
+});

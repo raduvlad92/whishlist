@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
+import { discard } from "../lib/pictures.ts";
 import { findRemoval } from "../lib/removals.ts";
 import { newOpaqueValue } from "../lib/shares.ts";
 import { deleteBatch, dropAccess } from "./retention.ts";
@@ -59,6 +60,8 @@ export const erase = internalMutation({
       return;
     }
     if (await ctx.db.get("accounts", accountId)) await ctx.db.delete("accounts", accountId);
+    // Whoever deletes their files calls this again afterwards.
+    if (await hasPictures(ctx, accountId)) return;
     const removals = await ctx.db
       .query("deletionLedger")
       .withIndex("by_account", (q) => q.eq("accountId", accountId))
@@ -68,6 +71,14 @@ export const erase = internalMutation({
     }
   },
 });
+
+async function hasPictures(ctx: MutationCtx, accountId: Id<"accounts">): Promise<boolean> {
+  const picture = await ctx.db
+    .query("pictures")
+    .withIndex("by_account", (q) => q.eq("accountId", accountId))
+    .first();
+  return picture !== null;
+}
 
 /** Goes on with whatever stopped half-way. Called by the clock, see convex/crons.ts. */
 export const resume = internalMutation({
@@ -143,7 +154,14 @@ async function eraseSome(ctx: MutationCtx, accountId: Id<"accounts">): Promise<b
     for (const { _id } of reveals) await ctx.db.delete("reveals", _id);
     await ctx.db.delete("ownerSessions", ownerSessionId);
   }
-  return ideas.length + profiles.length + sessions.length > 0;
+  // These have files, which have to go first. See convex/jobs/pictures.ts.
+  const pictures = await ctx.db
+    .query("pictures")
+    .withIndex("by_account", (q) => q.eq("accountId", accountId))
+    .filter((q) => q.eq(q.field("state"), "ready"))
+    .take(STEP);
+  for (const { _id } of pictures) await discard(ctx, _id);
+  return ideas.length + profiles.length + sessions.length + pictures.length > 0;
 }
 
 /** Takes something off a list, and the list itself once it is empty. */

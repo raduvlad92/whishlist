@@ -1,6 +1,6 @@
 import type { MutationCtx } from "../_generated/server";
 
-/** Keeps when a nightly job last started and finished, so that a missing one is noticed. */
+/** Keeps when a scheduled job last started and finished, so that a missing one is noticed. */
 async function record(
   ctx: MutationCtx,
   job: string,

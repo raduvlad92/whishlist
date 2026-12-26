@@ -18,8 +18,10 @@ import {
 } from "../shared/contracts.ts";
 import { randomSecret, sha256 } from "../shared/crypto.ts";
 import type { Health } from "../shared/health.ts";
+import { isPictureSize, type Picture } from "../shared/pictures.ts";
 import { callConvex, type ConvexReply } from "./convex.ts";
 import type { Env } from "./env.ts";
+import { load, makeCopies, readFile, type Refusal, store, sweep } from "./pictures.ts";
 import { guestPolicy, ownerPolicy } from "./policy.ts";
 import {
   extendSession,
@@ -55,7 +57,8 @@ app.use(async (c, next) => {
   c.header("Referrer-Policy", "no-referrer");
 });
 
-function fail(c: Ctx, status: 400 | 403 | 404 | 409 | 429 | 503, code: ErrorCode) {
+type FailureStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 503;
+function fail(c: Ctx, status: FailureStatus, code: ErrorCode) {
   return c.json<ErrorBody>({ error: { code, requestId: c.get("requestId") } }, status);
 }
 
@@ -64,9 +67,9 @@ function tooMany(c: Ctx) {
   return fail(c, 429, "too_many");
 }
 
-/** The address without anything that says which list or gift it was about. */
+/** The address without anything that says which list, gift or picture it was about. */
 function describeFailure(c: Ctx) {
-  const path = c.req.path.replace(/^(\/api\/(?:guest\/lists|receipts))\/[^/]+/, "$1/…");
+  const path = c.req.path.replace(/\/(lists|receipts|pictures)\/[^/]+/g, "/$1/…");
   return { requestId: c.get("requestId"), route: `${c.req.method} ${path}`.slice(0, 100) };
 }
 
@@ -121,7 +124,9 @@ app.use("/api/*", async (c, next) => {
 });
 
 const limitAddress: MiddlewareHandler<App> = async (c, next) => {
-  const { success } = await c.env.ADDRESS_LIMIT.limit({
+  const isPicture = c.req.method === "GET" && c.req.path.includes("/pictures/");
+  const limiter = isPicture ? c.env.PICTURE_LIMIT : c.env.ADDRESS_LIMIT;
+  const { success } = await limiter.limit({
     key: c.req.header("CF-Connecting-IP") ?? "unknown",
   });
   if (!success) return tooMany(c);
@@ -303,6 +308,62 @@ app.post("/api/reports", async (c) => {
   return write<object>(c, servicePaths.report, input, () => ({}));
 });
 
+const refusalStatus = { not_a_picture: 415, too_big: 413, temporary: 503 } as const;
+const refusePicture = (c: Ctx, refusal: Refusal) => fail(c, refusalStatus[refusal], refusal);
+
+/**
+ * Takes in a picture, before it belongs to anything. Convex knows about it before there is a file,
+ * so whatever goes wrong here, the next sweep finds what is left of it.
+ */
+app.post("/api/pictures", async (c) => {
+  const signIn = c.req.header("Authorization");
+  if (!signIn) return fail(c, 401, "signed_out");
+  type Begun = { pictureId: string; key: string };
+  const begun = await callConvex<Begun>(c.env, servicePaths.beginPicture, {}, signIn);
+  if (begun.status !== 200) return fail(c, begun.status, begun.code as ErrorCode);
+  const { pictureId, key } = begun.body;
+
+  const file = await readFile(c.req.raw);
+  if (!file) return refusePicture(c, "too_big");
+  const made = await makeCopies(c.env.IMAGES, file);
+  if (typeof made === "string") return refusePicture(c, made);
+  const { copies, ...size } = made;
+  await store(c.env, key, copies);
+  const finished = { pictureId, ...size };
+  const reply = await callConvex<Picture>(c.env, servicePaths.finishPicture, finished);
+  return passOn(c, reply, (picture) => picture);
+});
+
+app.get("/api/pictures/:pictureId/:size", (c) => {
+  const signIn = c.req.header("Authorization");
+  if (!signIn) return fail(c, 401, "signed_out");
+  const input = { pictureId: c.req.param("pictureId") };
+  return sendPicture(c, servicePaths.ownPicture, input, signIn);
+});
+
+app.get("/api/guest/lists/:publicId/pictures/:pictureId/:size", async (c) => {
+  const digest = await sessionDigest(c);
+  if (!digest) return fail(c, 404, "unavailable");
+  const { publicId, pictureId } = c.req.param();
+  const input = { publicId, pictureId, sessionDigest: digest };
+  return sendPicture(c, servicePaths.guestPicture, input);
+});
+
+/** Convex decides about every single request, so a link that was turned off shows no pictures. */
+async function sendPicture(c: Ctx, path: string, input: object, signIn?: string) {
+  const size = c.req.param("size") ?? "";
+  if (!isPictureSize(size)) return fail(c, 404, "unavailable");
+  const reply = await callConvex<{ key: string }>(c.env, path, input, signIn);
+  if (reply.status !== 200) return fail(c, reply.status, reply.code as ErrorCode);
+  const file = await load(c.env, reply.body.key, size);
+  if (!file) return fail(c, 404, "unavailable");
+  return c.body(file, 200, {
+    "Content-Type": "image/webp",
+    // For someone who opens the address of a picture by itself.
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+  });
+}
+
 app.notFound(async (c) => {
   // Someone who mistyped an address gets a page that says so, and everything else gets an error.
   const isPage = c.req.method === "GET" && c.req.header("Accept")?.includes("text/html");
@@ -318,4 +379,8 @@ app.onError((error, c) => {
   return fail(c, 503, "temporary");
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  /** Several times a day, see cloudflare.config.ts. */
+  scheduled: (_: unknown, env: Env) => sweep(env),
+};
