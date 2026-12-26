@@ -20,6 +20,7 @@ import { hasEnded, isLimited, lacksPrice, type OwnLink, shownPart, useShowing } 
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { startWith } from "./newIdeas.ts";
 import { OptionEditor } from "./OptionEditor.tsx";
+import { PictureField } from "./PictureField.tsx";
 import type { Copied } from "./privateIdea.ts";
 import { explain, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen, Unsaved } from "./Screen.tsx";
@@ -28,6 +29,7 @@ import { TermField } from "./TermField.tsx";
 import { useForm } from "./useForm.ts";
 import { useIsWide } from "./useIsWide.ts";
 import { useStep } from "./useStep.ts";
+import { useUpload } from "./useUpload.ts";
 import { forgetView } from "./views.ts";
 import {
   type Draft,
@@ -84,8 +86,12 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
     revision: wish?.revision ?? 0,
   }));
   const { fields, revision } = kept.value;
-  const setFields = (changed: WishFields) => kept.change({ fields: changed, revision });
+  const setFields = (changed: WishFields) => kept.change({ ...kept.value, fields: changed });
   const change = (changed: Partial<WishFields>) => setFields({ ...fields, ...changed });
+  const { picture = wish?.picture ?? null } = kept.value;
+  const setPicture = (chosen: Draft["picture"]) =>
+    kept.amend((draft) => ({ ...draft, picture: chosen }));
+  const upload = useUpload(setPicture);
 
   const locked = wish?.kindLocked ?? false;
   const { wish: read, errors } = readFields(fields);
@@ -106,24 +112,38 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
       const base = status.conflict ? wish.revision : revision;
       // If it was changed somewhere else, the server says so before anything is asked.
       if (changed.current.length > 0 && !question.isOpen && base === wish.revision) {
-        kept.change({ fields, revision: base });
+        kept.change({ ...kept.value, revision: base });
         dismissConflict();
         setChoices(noChoices);
         question.open();
         return false;
       }
-      const answers = answersFrom(changed.current, choices);
-      await update({ wishId: wish.id, revision: base, wish: input, links: answers });
+      const pictureId = await chosenPicture();
+      const links = answersFrom(changed.current, choices);
+      const edit = { wishId: wish.id, revision: base, wish: input, links };
+      await update({ ...edit, pictureId }).catch(withoutLostPicture);
       saved = wish.id;
     } else {
+      const pictureId = await chosenPicture();
       startWith(list);
-      saved = await add({ listId: list.id, wish: input });
+      saved = await add({ listId: list.id, wish: input, pictureId }).catch(withoutLostPicture);
       forgetView(list.id);
     }
     kept.forget();
     void navigate(`/lists/${list.id}`, { state: { saved }, replace: question.isOpen });
   });
+  /** Undefined if it stays as it is. One that is still on its way is waited for. */
+  async function chosenPicture() {
+    const chosen = (await upload.pending()) ?? kept.value.picture;
+    return chosen === null ? null : chosen?.id;
+  }
+  /** Saving again then works without it. */
+  function withoutLostPicture(error: unknown): never {
+    if (refusalOf(error) === "picture_gone") setPicture(undefined);
+    throw error;
+  }
   const reload = () => {
+    upload.stop();
     kept.restart();
     dismissConflict();
   };
@@ -210,6 +230,16 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
               />
             )}
           </Field>
+          <PictureField
+            picture={picture}
+            title={fields.title.trim() || "…"}
+            isSmall={isWide}
+            upload={upload}
+            onRemove={() => {
+              upload.stop();
+              setPicture(null);
+            }}
+          />
           <Choice
             type="checkbox"
             title={m.most_wanted()}
@@ -252,7 +282,7 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
               </h2>
               {shownIn && <p className="text-muted">{m.preview_idea_hint()}</p>}
               <div className="mt-2">
-                <IdeaPreview idea={previewOf(fields)} role="guest" />
+                <IdeaPreview idea={{ ...previewOf(fields), picture }} role="guest" />
               </div>
             </section>
           )}

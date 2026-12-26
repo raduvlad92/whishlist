@@ -11,12 +11,16 @@ import { m } from "../paraglide/messages.js";
 const dataOf = (error: unknown): RefusalData | null =>
   error instanceof ConvexError ? (error.data as RefusalData) : null;
 
+/** An error that already says it in words for the people who see it. */
+export class Explained extends Error {}
+
 /** Why the server turned a change down, or null if something else went wrong. */
 export function refusalOf(error: unknown): Refusal | "limit" | null {
   return dataOf(error)?.code ?? null;
 }
 
 export function explain(error: unknown): string {
+  if (error instanceof Explained) return error.message;
   const data = dataOf(error);
   switch (data?.code) {
     case "limit":
@@ -37,6 +41,8 @@ export function explain(error: unknown): string {
       return m.paused_body();
     case "links_paused":
       return m.links_paused();
+    case "picture_gone":
+      return m.picture_gone();
     default:
       return m.save_failed();
   }

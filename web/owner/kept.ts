@@ -25,14 +25,17 @@ export function useKept<T>(form: string, initial: () => T) {
     kept.delete(form);
     setIsChanged(false);
   };
+  const change = (changed: T) => {
+    kept.set(form, changed);
+    setValue(changed);
+    setIsChanged(true);
+  };
   return {
     value,
     wasKept,
-    change: (changed: T) => {
-      kept.set(form, changed);
-      setValue(changed);
-      setIsChanged(true);
-    },
+    change,
+    /** For an answer that arrives while someone goes on typing. */
+    amend: (how: (latest: T) => T) => change(how((kept.get(form) as T | undefined) ?? value)),
     /** After saving, or on the way out through Cancel. */
     forget,
     /** Starts again from what is saved. */

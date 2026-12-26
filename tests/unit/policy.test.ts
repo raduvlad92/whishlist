@@ -13,6 +13,7 @@ test("guests load nothing from anyone else", () => {
 test("the organiser app reaches Convex, and nobody else without Clerk", () => {
   const policy = ownerPolicy(CONVEX, undefined);
   expect(allowed(policy, "connect-src")).toEqual(["'self'", CONVEX, CONVEX.replace("https", "wss")]);
+  expect(allowed(policy, "img-src")).toEqual(["'self'", "blob:"]);
   expect(policy).not.toContain("unsafe");
   expect(policy).not.toContain("clerk");
 });

@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 and 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1, 4, 5, 6, 8 and 10 are done: ideas can also be *Something like this*, *Surprise me* or an experience, a link can have a greeting, a last day and a QR code, and a list can have one of three looks. Organisers can download their data and delete their account, and what is no longer needed is deleted every night. Everything is available in English, German, Italian and Romanian, and a link can have a language of its own. The translations still need a native speaker. Pictures (B2) can be uploaded and stored safely, but the pages do not offer that yet. Covers with pictures of your own come after that. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 and 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1, 4, 5, 6, 8 and 10 are done: ideas can also be *Something like this*, *Surprise me* or an experience, a link can have a greeting, a last day and a QR code, and a list can have one of three looks. Organisers can download their data and delete their account, and what is no longer needed is deleted every night. Everything is available in English, German, Italian and Romanian, and a link can have a language of its own. The translations still need a native speaker. An idea can have a picture (B2). Pictures for private ideas and covers, in copies of a list and in the downloaded data come next. A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -234,12 +234,16 @@ Missing until M4: a contact address, for organisers whose link was stopped and f
 
 ### 4.12 Pictures
 
-An organiser's browser sends the file to our Worker, together with their sign-in. The Worker passes the sign-in on to Convex, which decides. Then it makes two small copies as WebP, at most 960 and 240 pixels long, and stores only those. The original is never kept.
+An organiser's browser makes a copy of at most 1,600 pixels and sends it to our Worker, together with their sign-in. So the file itself never leaves the device, and neither does the place where a photo was taken. A file that the browser cannot show is refused right there. Nothing relies on that, because anyone can send us something else.
+
+The Worker passes the sign-in on to Convex, which decides. Then it makes two small copies as WebP, at most 960 and 240 pixels long, and stores only those. The original is never kept.
 
 - **Convex knows about a picture before there is a file, and until its files are gone.** Whatever goes wrong in between, no file can be left that nobody knows about. A row says `uploading`, then `ready` or `removed`.
 - **Every request for a picture is decided by Convex.** A guest gets it only through a link that works, that they have opened, and that shows this idea at that moment. The answer may not be kept by any cache. So a link that was turned off shows no pictures from that second on, even to somebody who has saved their address.
 - **The bucket is private and in the EU.** Only the Worker can reach it. The names of its files are random and never leave our servers.
 - **A picture belongs to one idea.** Replacing it, removing it or withdrawing the idea ends it for everyone at once. It is not a material change, so nobody is asked which links show it.
+- **Pages fetch pictures in two ways.** For guests, the address of a picture is enough, because their browser sends the cookie of the link with it. An organiser's sign-in is not a cookie, so the app fetches their pictures itself and shows them from memory. That is why its content policy allows `blob:` for images. Signing out forgets them all.
+- **A picture never holds up an idea.** It uploads while people go on typing, and saving waits for it. If anything goes wrong, the form says so and saves without it. One that was uploaded and not saved within a day is gone, and the form says that as well.
 - **The Worker's own clock** starts the clean-up every four hours. Convex names the pictures that nothing shows any more, the Worker deletes their files, and only then does Convex forget them.
 - **Limits:** JPEG, PNG or WebP of up to 5 MB and 16 megapixels, and 100 uploads per account and day. The image service includes 5,000 copies a month, enough for 2,500 pictures. After that it refuses, which costs nothing. Uploads then fail, and everything else goes on.
 
@@ -311,7 +315,7 @@ The two tracks are independent and can run in parallel.
 | # | Ticket | PRD |
 | --- | --- | --- |
 | B1 | Options, offers and variants editor, up to ten options and five offers each. *Done, including shop links for guests and their approval per link* | ORG-03 |
-| B2 | Image upload, processing, private storage, authorised serving, orphan cleanup. *Done, see 4.12. Still missing: the pages for it, own covers, pictures in copies of a list, for private ideas and in the export* | IMP-03, T04 |
+| B2 | Image upload, processing, private storage, authorised serving, orphan cleanup. *Done for ideas on a list, see 4.12. Still missing: own covers, pictures in copies of a list, for private ideas and in the export* | IMP-03, T04 |
 | B3 | Ordering by keyboard and drag, tags, priority, search, filters. *Done* | ORG-04 |
 | B4 | Private ideas and the reviewed copy to a list. *Done* | T11 |
 | B5 | Multiple lists, dashboard, closing, archive, copy for next year. *Done* | ORG-02, T13 |

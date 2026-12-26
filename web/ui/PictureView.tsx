@@ -1,0 +1,40 @@
+import { useState } from "react";
+import type { Picture, PictureSize } from "../../shared/pictures.ts";
+
+const looks: Record<PictureSize, string> = {
+  // Never cut off, because people should recognise it in a shop. Most shops show things on white,
+  // so nothing is behind it that would make a box of that.
+  large: "max-h-72 w-full object-contain",
+  small: "size-16 rounded-sm bg-tint object-cover sm:size-20",
+};
+
+type Props = {
+  picture: Picture;
+  size: PictureSize;
+  /** Null until it is known. */
+  src: string | null;
+  /** Empty if the words beside it say enough. */
+  alt: string;
+  className?: string | undefined;
+};
+
+/** Has its place from the start, so nothing moves once it is there. Gives it up if it never comes. */
+export function PictureView({ picture, size, src, alt, className = looks[size] }: Props) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const { width, height } = picture;
+  const look = `block shrink-0 ${className}`;
+  if (src === null) return <svg aria-hidden viewBox={`0 0 ${width} ${height}`} className={look} />;
+  if (src === failed) return null;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(src)}
+      className={look}
+    />
+  );
+}

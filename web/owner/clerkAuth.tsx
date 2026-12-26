@@ -89,6 +89,9 @@ export function useSignOut() {
   return useCallback(() => signOut(), [signOut]);
 }
 
+/** What proves to our own server who is signed in. It lasts for a minute, so ask each time. */
+export const useToken = (): (() => Promise<string | null>) => useAuth().getToken;
+
 /** The address of whoever is signed in. */
 export function useWho(): string | undefined {
   return useUser().user?.primaryEmailAddress?.emailAddress;

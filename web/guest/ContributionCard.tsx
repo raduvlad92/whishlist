@@ -9,6 +9,7 @@ import { useQuestion } from "../ui/Question.tsx";
 import { chooseText } from "../ui/words.ts";
 import { pledge } from "./api.ts";
 import { Commitment, ideaOf, lookOf, Progress as Status } from "./Commitment.tsx";
+import { pictureOf } from "./picture.tsx";
 import { PledgeForm } from "./PledgeForm.tsx";
 import { SinceThen } from "./SinceThen.tsx";
 import { Uncertain } from "./Uncertain.tsx";
@@ -72,6 +73,7 @@ export function ContributionCard({
     return (
       <Card
         idea={{ ...ideaOf(receipt), note: wish.note }}
+        picture={pictureOf(publicId, wish)}
         look={lookOf(receipt)}
         status={<Status receipt={receipt} />}
         answers={answers}
@@ -112,7 +114,7 @@ export function ContributionCard({
   const canPledge = !isCovered && !uncertain;
   const text = news && (news === "too_much" && isCovered ? m.pledged_meanwhile : textOf[news])();
   return (
-    <Card idea={wish} answers={answers}>
+    <Card idea={wish} picture={pictureOf(publicId, wish)} answers={answers}>
       <Goal progress={progress} />
       {canPledge && asking ? (
         <PledgeForm

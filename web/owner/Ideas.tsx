@@ -16,6 +16,7 @@ import { kindText, priceSummary } from "../ui/words.ts";
 import { Finder } from "./Finder.tsx";
 import { type OwnLink, shownPart } from "./Links.tsx";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
+import { OwnPicture, pictureOf } from "./OwnPicture.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
 import { useNews } from "./Screen.tsx";
 import { useView } from "./views.ts";
@@ -47,6 +48,7 @@ export function Ideas({ list, batches, links }: Props) {
   const canChange = isOpen(list);
   const arranged = arrange(wishes, view);
   const { ideas, shown, isFiltered } = arranged;
+  const hasPictures = wishes.some(({ picture }) => picture !== null);
   return (
     <section aria-labelledby="ideas">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -93,6 +95,7 @@ export function Ideas({ list, batches, links }: Props) {
             <Row
               key={wish.id}
               wish={wish}
+              hasPictures={hasPictures}
               isHidden={!shown.has(wish)}
               isSaved={saved === wish.id}
               hint={hintAbout(wish, links)}
@@ -100,12 +103,15 @@ export function Ideas({ list, batches, links }: Props) {
           ))}
         </ul>
       ) : (
-        <ul aria-labelledby="ideas" className="mt-4 grid gap-4 md:grid-cols-2">
+        <ul
+          aria-labelledby="ideas"
+          className={`mt-4 grid gap-4 md:grid-cols-2 ${hasPictures ? "items-start" : ""}`}
+        >
           {ideas.map((wish) => {
             const kind = publicKind(wish.kind);
             return (
               <li key={wish.id} hidden={!shown.has(wish)}>
-                <Card idea={{ ...wish, kind }}>
+                <Card idea={{ ...wish, kind }} picture={pictureOf(wish)}>
                   <Options kind={kind} options={wish.options} />
                 </Card>
               </li>
@@ -134,6 +140,8 @@ function hintAbout(wish: OwnWish, links: OwnLink[]): string | null {
 
 type RowProps = {
   wish: OwnWish;
+  /** Some idea on the list has one. Then they all leave room for it, so that the names line up. */
+  hasPictures: boolean;
   isHidden: boolean;
   /** The organiser just came back from changing it. */
   isSaved: boolean;
@@ -141,7 +149,7 @@ type RowProps = {
   hint: string | null;
 };
 
-function Row({ wish, isHidden, isSaved, hint }: RowProps) {
+function Row({ wish, hasPictures, isHidden, isSaved, hint }: RowProps) {
   const link = useRef<HTMLAnchorElement>(null);
   useLayoutEffect(() => {
     if (!isSaved) return;
@@ -149,7 +157,7 @@ function Row({ wish, isHidden, isSaved, hint }: RowProps) {
     link.current?.scrollIntoView({ block: "center" });
   }, [isSaved]);
 
-  const { kind, title, mostWanted, options, tags } = wish;
+  const { kind, title, mostWanted, options, picture, tags } = wish;
   const labels = options.map(({ label }) => label).filter(Boolean);
   const shops = options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url)));
   const details = [
@@ -165,6 +173,19 @@ function Row({ wish, isHidden, isSaved, hint }: RowProps) {
       hidden={isHidden}
       className={`relative flex min-h-16 items-center gap-3 px-4 py-2.5 hover:bg-tint ${isSaved ? "bg-tint" : ""}`}
     >
+      {hasPictures && (
+        <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-sm bg-tint text-edge">
+          <Icon name="picture" />
+          {picture && (
+            <OwnPicture
+              picture={picture}
+              size="small"
+              alt=""
+              className="absolute inset-0 size-full object-cover"
+            />
+          )}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <h3 className="text-lg leading-snug font-bold long-words">
           <Link ref={link} to={`wishes/${wish.id}`} className="after:absolute after:inset-0">
@@ -192,7 +213,10 @@ function Row({ wish, isHidden, isSaved, hint }: RowProps) {
         )}
       </div>
       {price && <p className="shrink-0 font-bold">{price}</p>}
-      <Icon name="next" className="size-5 text-accent" />
+      <Icon
+        name="next"
+        className={`size-5 text-accent ${hasPictures ? "max-[23rem]:hidden" : ""}`}
+      />
     </li>
   );
 }

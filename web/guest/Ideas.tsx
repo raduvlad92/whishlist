@@ -25,10 +25,10 @@ const idsOf = (wishes: Wish[], status: GuestWish["status"]) =>
   wishes.filter((wish) => statusOf(wish) === status).map(({ id }) => id);
 
 /**
- * Side by side as soon as two gifts have enough room each. A gift of your own is much taller than
- * the rest, and would stretch whatever is beside it.
+ * Side by side as soon as two gifts have enough room each. A gift of your own or one with a picture
+ * is much taller than the rest, and would stretch whatever is beside it.
  */
-const GRID = "mt-4 grid gap-4 xl:grid-cols-2 xl:has-data-mine:items-start";
+const GRID = "mt-4 grid gap-4 xl:grid-cols-2 xl:has-data-mine:items-start xl:has-[img]:items-start";
 
 /**
  * The ideas on a link: what this guest already has, what they can choose, and what others have.

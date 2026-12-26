@@ -3,7 +3,7 @@ import { api, internal } from "../../convex/_generated/api.js";
 import { servicePaths } from "../../shared/contracts.ts";
 import { randomSecret } from "../../shared/crypto.ts";
 import { FIGURES } from "../../shared/figures.ts";
-import { signServiceToken } from "../../shared/serviceToken.ts";
+import { SERVICE_TOKEN_HEADER, signServiceToken } from "../../shared/serviceToken.ts";
 import { type Link, withTelescope } from "../fixtures/leo.ts";
 import { party, plainLink, withOwners } from "./owners.ts";
 import { DAY } from "./setup.ts";
@@ -61,7 +61,7 @@ async function withFigures() {
   /** What the Worker does. */
   const call = async (path: string, payload: unknown) => {
     const body = JSON.stringify(payload);
-    const headers = { Authorization: `Bearer ${await signServiceToken(key, path, body)}` };
+    const headers = { [SERVICE_TOKEN_HEADER]: await signServiceToken(key, path, body) };
     return (await t.fetch(path, { method: "POST", headers, body })).status;
   };
   const operator = t.withIdentity({ subject: "vera", tokenIdentifier: "clerk|vera" });
