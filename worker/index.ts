@@ -30,6 +30,7 @@ import { callConvex, type ConvexReply } from "./convex.ts";
 import type { Env } from "./env.ts";
 import { load, makeCopies, readFile, type Refusal, store, sweep } from "./pictures.ts";
 import { guestPolicy, ownerPolicy } from "./policy.ts";
+import { addPreview } from "./preview.ts";
 import { findReleased } from "./releases.ts";
 import {
   extendSession,
@@ -86,7 +87,9 @@ function describeFailure(c: Ctx) {
 
 async function servePage(c: Ctx, asset: string, policy: string) {
   const page = await c.env.ASSETS.fetch(new URL(asset, c.req.url));
-  const response = new Response(page.body, page);
+  const response = new Response(addPreview(await page.text(), c.req.url), page);
+  // These describe the file as it was.
+  for (const name of ["Content-Length", "ETag"]) response.headers.delete(name);
   response.headers.set("Cache-Control", "no-cache");
   // The development server injects inline scripts, which the policy would block.
   if (!import.meta.env.DEV) response.headers.set("Content-Security-Policy", policy);

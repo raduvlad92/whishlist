@@ -86,10 +86,11 @@ test("a link has a language, unless whoever opens it chose one", async ({ page, 
   await expect(heading(page, "Nonna")).toBeVisible();
   await expect(page.getByText("Language of the page: Italiano")).toBeVisible();
   const field = page.getByLabel("Address of the link");
-  await expect(field).toHaveValue(/#.{43}$/);
+  await expect(field).toHaveValue(/\/g\/[\w-]+\?l=it#.{43}$/);
 
   // This browser prefers English.
   const guest = await openAddress(browser, await field.inputValue());
+  await expect(guest).toHaveURL(/\/g\/[\w-]+$/);
   await expect(guest.getByRole("button", { name: "Lo regalo io: One space puzzle" })).toBeVisible();
   await speaks(guest, "it");
   await guest.goto("/my-gifts");
@@ -118,6 +119,21 @@ test("a link without a language takes that of the browser", async ({ page, brows
   await expect(
     other.getByRole("button", { name: "I’ll get this: One space puzzle" }),
   ).toBeVisible();
+});
+
+test("chats show a link in the language of the organiser", async ({ page, request }) => {
+  await openLeosList(page);
+  const address = await createLink(page, "Neighbours", ["Moon"]);
+  expect(await (await request.get(address)).text()).toContain(
+    "<title>A list of gift ideas</title>",
+  );
+
+  await picker(page).selectOption("Deutsch");
+  const field = page.getByLabel("Adresse des Links");
+  await expect(field).toHaveValue(address.replace("#", "?l=de#"));
+  const text = await (await request.get(await field.inputValue())).text();
+  expect(text).toContain('<html lang="de">');
+  expect(text).toContain('<meta property="og:title" content="Eine Liste mit Geschenkideen" />');
 });
 
 for (const locale of ["de-DE", "it-IT", "ro-RO"]) {

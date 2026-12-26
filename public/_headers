@@ -5,3 +5,5 @@
   X-Content-Type-Options: nosniff
 /icon.svg
   X-Content-Type-Options: nosniff
+/*.png
+  X-Content-Type-Options: nosniff

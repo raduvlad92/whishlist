@@ -19,6 +19,13 @@ The organiser's screens never show a parcel around an idea, whatever happened. T
 - **An organiser's own cover is a photo on the tag,** above the title. The paper, the ribbon and the look stay, and the photo takes nothing away from the title. In the organiser's own lists, it stands in place of the gift.
 - Its place is there before it has loaded, so nothing jumps. If it never comes, the card closes up as if there were none.
 
+## Outside the app
+
+- **The icon** is the bow alone, because paper and ribbon turn to noise in a browser tab.
+- **Chats show a wrapped gift beside every link,** always the same one in the calm theme, with the name of the app on its tag. What matters is in the middle, because some apps cut it to a square. It has no other words, so it fits every language.
+
+Both are drawn in [assets](../assets). `node scripts/drawPictures.mjs` turns them into the PNG files that chats and phones need.
+
 ## Themes
 
 An organiser chooses one per list, and it covers everything a guest sees.

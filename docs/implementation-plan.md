@@ -128,7 +128,8 @@ A reveal is stored against that cookie and holds for an hour. Someone who follow
 - `shared/caps.ts` decides what fits, for the form, the preview, the transaction and once more for every guest read. An option with shops needs one shop that fits. Its own price then goes away if it is above the cap, and so do dearer shops. No price or another currency means that it does not fit. Contributions always fit, because the cap is about what one person pays, but the form leaves them unticked.
 - After an edit, the organiser says which links show it (D4). `shared/edits.ts` decides whether to ask, separately for each link: only if something that this link shows became a different gift, or if there is something new that it could show. The form asks after **Save**, and `wishes.update` refuses the edit if a working link that shows a different gift has no answer. Unticking a link takes the idea off it. The question depends on links only, so it is the same whether or not somebody chose the idea.
 - Guests are never told that a link has a cap. A link that shows nothing of an idea before and after a change gets no new marker, so an open page cannot notice that something happened.
-- The preview is computed with `shared/selection.ts` and drawn with the components guests see. Publishing sends the revision of the list and of every idea on it, and fails if any of them changed since.
+- **Chats show the same preview for every link,** with a drawn gift and no word about the list. Their servers know neither the list nor who is going to read it, and we don't look up whether the link exists. So the address names a language (`?l=de`): the one chosen for the link, or else the organiser's. `worker/preview.ts` puts the texts in. It changes nothing else, and the page removes it from the address when it opens the list.
+- The preview before publishing is computed with `shared/selection.ts` and drawn with the components guests see. Publishing sends the revision of the list and of every idea on it, and fails if any of them changed since.
 - Link secrets are 256-bit random values created in a Convex action. Only a SHA-256 digest is used for lookup. A separately encrypted copy in `shareSecrets` supports **Copy again**. Its keys are in `LINK_KEYS`, and losing them only means that existing links have to be replaced before they can be copied again.
 
 ### 4.5 Guest sessions and the service boundary
@@ -433,7 +434,7 @@ The two tracks are independent and can run in parallel.
 | 3 | Budget caps, exclusion reasons and approval of material edits (D4). *Done* | SHR-01, T04, T12 |
 | 4 | QR code, native share, expiry, greeting, generic link preview. *Done* | SHR-01 |
 | 5 | Themes and covers. *Done, with a drawn cover for each theme and pictures of your own, see 4.12* | ORG-02 |
-| 6 | German, Italian and Romanian text, dates, plurals, currency precision. *Done. Chats still show the preview of a link in English, because the page is the same for every link* | SHR-03, T12 |
+| 6 | German, Italian and Romanian text, dates, plurals, currency precision. *Done, including the previews in chats, see 4.4* | SHR-03, T12 |
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details. *Done, see 4.16. Links are called private links in the app. Emails are hidden on the live site until it has a key for Resend* | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5. Guests' data is deleted with ticket 10* | T13 |
 | 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, with the optional name that a guest can leave for the organiser* | SHR-02, RSV-01 |

@@ -6,7 +6,8 @@ import { api } from "../../convex/_generated/api.js";
 import { selectedWishes } from "../../shared/selection.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
-import { AddressField } from "../ui/AddressField.tsx";
+import { getLocale } from "../paraglide/runtime.js";
+import { AddressField, addressToShare } from "../ui/AddressField.tsx";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
@@ -165,7 +166,7 @@ function Contents({ ideas }: { ideas: Content[] }) {
   );
 }
 
-type AddressState = "loading" | "failed" | "unreadable" | { url: string };
+type AddressState = "loading" | "failed" | "unreadable" | { path: string; secret: string };
 
 function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: string) => void }) {
   const reveal = useAction(api.owner.shares.reveal);
@@ -176,7 +177,7 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
     setAddress("loading");
     try {
       const { publicId, secret } = await reveal({ shareId: share.id });
-      setAddress(secret ? { url: `${location.origin}/g/${publicId}#${secret}` } : "unreadable");
+      setAddress(secret ? { path: `/g/${publicId}`, secret } : "unreadable");
     } catch {
       setAddress("failed");
     }
@@ -195,7 +196,9 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
   }
   if (address === "unreadable") return <p className="font-medium">{m.link_unreadable()}</p>;
 
-  const url = address === "loading" ? "" : address.url;
+  // Whoever gets it most likely speaks the same language as the organiser.
+  const language = share.language ?? getLocale();
+  const url = address === "loading" ? "" : addressToShare(address.path, address.secret, language);
   return (
     <div>
       <AddressField label={m.link_address()} url={url} onStatus={onStatus}>

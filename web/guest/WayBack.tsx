@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { PrivateLink, Receipt } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
-import { AddressField } from "../ui/AddressField.tsx";
+import { getLocale } from "../paraglide/runtime.js";
+import { AddressField, addressToShare } from "../ui/AddressField.tsx";
 import { Button } from "../ui/Button.tsx";
 import { regionalLocale } from "../ui/language.ts";
 import { issueLink } from "./api.ts";
@@ -56,7 +57,7 @@ function Ways(props: Props) {
         <AddressField
           label={m.private_link()}
           hint={m.private_link_ends({ time: timeOf(link.expiresAt) })}
-          url={`${location.origin}/my-gifts#${link.secret}`}
+          url={addressToShare("/my-gifts", link.secret, getLocale())}
           isExtra
           takesFocus
           onStatus={setStatus}
