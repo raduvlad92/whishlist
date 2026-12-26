@@ -83,7 +83,8 @@ app.on("GET", ["/g/:publicId", "/my-gifts"], async (c) => {
 /** The organiser app. */
 const serveOwner = (c: Ctx) =>
   servePage(c, "/", ownerPolicy(c.env.CONVEX_URL, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY));
-app.on("GET", ["/", "/lists", "/lists/*", "/private", "/private/*", "/sign-in"], serveOwner);
+const ownerPages = ["/", "/lists", "/lists/*", "/private", "/private/*", "/account", "/sign-in"];
+app.on("GET", ownerPages, serveOwner);
 
 /**
  * Cookies travel with requests that other sites trigger, so writes must prove they came from our

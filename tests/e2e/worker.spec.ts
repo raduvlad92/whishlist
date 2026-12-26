@@ -83,6 +83,7 @@ test("the organiser app may only talk to Convex", async ({ request }) => {
     "/lists/anything/edit",
     "/private",
     "/private/new",
+    "/account",
   ]) {
     const page = await request.get(path);
     expect(page.status()).toBe(200);

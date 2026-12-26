@@ -45,7 +45,8 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 5. Save is always in reach at the bottom of the screen, and whatever went wrong is said right above it.
 6. What was typed survives leaving the page. Cancel means that it is no longer wanted.
 7. Never hint at a reservation. Warnings use the same words whether or not a gift was chosen, and the way to **What was chosen** always looks the same.
-8. Cancelling what a guest took on says what to do first and what the guest will see. The app never does it by itself.
+8. What belongs to no list, such as downloading all data, is on **Your account**. The way there is at the bottom of every page, beside the language.
+9. Cancelling what a guest took on says what to do first and what the guest will see. The app never does it by itself.
 
 ## Buttons
 

@@ -1,7 +1,8 @@
 import { encodeQR } from "qr";
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
+import { download } from "./download.ts";
 
 /** Modules of empty space that scanners need around the code. */
 const BORDER = 4;
@@ -10,7 +11,6 @@ const SCALE = 24;
 
 /** Drawn here, in the browser. A service that draws QR codes would get to know the link. */
 export function QrCode({ url }: { url: string }) {
-  const picture = useRef<HTMLAnchorElement>(null);
   const rows = useMemo(() => encodeQR(url, "raw", { ecc: "medium", border: BORDER }), [url]);
   const dark = rows.flatMap((row, y) => row.flatMap((on, x) => (on ? [{ x, y }] : [])));
 
@@ -23,12 +23,8 @@ export function QrCode({ url }: { url: string }) {
     pen.fillStyle = "black";
     for (const { x, y } of dark) pen.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
-    if (!blob || !picture.current) return;
-    const address = URL.createObjectURL(blob);
-    picture.current.href = address;
-    picture.current.click();
-    // Not at once, because the browser reads it only after this function is done.
-    setTimeout(() => URL.revokeObjectURL(address), 60_000);
+    // Named without the organiser's private label, because the picture may be passed on.
+    if (blob) download(blob, "wishlist-qr.png");
   }
 
   return (
@@ -46,8 +42,6 @@ export function QrCode({ url }: { url: string }) {
       <Button look="quiet" className="-ml-2" onClick={() => void save()}>
         {m.save_picture()}
       </Button>
-      {/* Named without the organiser's private label, because the picture may be passed on. */}
-      <a ref={picture} download="wishlist-qr.png" hidden />
     </div>
   );
 }
