@@ -42,6 +42,14 @@ export async function ownerClient(subject: string): Promise<ConvexHttpClient> {
   return client;
 }
 
+/** Every email to an address that scripts/mailbox.mjs took instead of sending it, oldest first. */
+export async function mailsTo(address: string) {
+  const { mails } = (await (await fetch("http://127.0.0.1:4174")).json()) as {
+    mails: { to: string[]; subject: string; text: string; html: string }[];
+  };
+  return mails.filter(({ to }) => to.includes(address));
+}
+
 /** Deletes everything of an owner. Their sign-in stays, because only a browser deletes that. */
 export async function deleteAccount(subject: string): Promise<boolean> {
   const client = await ownerClient(subject);

@@ -1,9 +1,10 @@
 import { v } from "convex/values";
 import { isHeld } from "../../shared/commitments.ts";
 import { internal } from "../_generated/api";
-import { internalMutation } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
+import { internalMutation, type MutationCtx } from "../_generated/server";
 import { happened } from "../lib/happened.ts";
-import { findGift, findSession, openReceipt, RECEIPT_GRANT_LIFETIME } from "./access.ts";
+import { findGift, findSession, openOwn, openReceipt, RECEIPT_GRANT_LIFETIME } from "./access.ts";
 import { type Entry, enter, visitor } from "./sessions.ts";
 
 /**
@@ -18,31 +19,39 @@ const MAX_LINKS = 5;
 /** Makes a link for whoever holds the gift. The Worker keeps the secret and sends its digest. */
 export const issue = internalMutation({
   args: { sessionDigest: v.string(), receiptId: v.string(), secretDigest: v.string() },
-  handler: async (ctx, args): Promise<{ expiresAt: number } | null> => {
-    const { secretDigest: digest } = args;
+  handler: async (ctx, { secretDigest, ...whose }): Promise<{ expiresAt: number } | null> => {
     const now = Date.now();
-    const session = await findSession(ctx, args.sessionDigest, now);
-    const commitmentId = ctx.db.normalizeId("commitments", args.receiptId);
-    if (!session || !commitmentId) return null;
-    const receipt = await openReceipt(ctx, session, commitmentId, now);
-    if (!receipt || !isHeld(receipt.state)) return null;
-
-    const earlier = await ctx.db
-      .query("recoveries")
-      .withIndex("by_commitment", (q) => q.eq("commitmentId", commitmentId))
-      .take(MAX_LINKS);
-    // The Worker asks a second time if it got no answer.
-    const same = earlier.find((link) => link.digest === digest);
-    if (same) return { expiresAt: same.expiresAt };
-    const [oldest] = earlier;
-    if (oldest && earlier.length === MAX_LINKS) await ctx.db.delete("recoveries", oldest._id);
-
-    const expiresAt = now + LIFETIME;
-    const id = await ctx.db.insert("recoveries", { commitmentId, digest, expiresAt, usedBy: null });
-    await ctx.scheduler.runAt(expiresAt, internal.guest.recovery.purge, { id });
-    return { expiresAt };
+    const held = await openOwn(ctx, whose, now);
+    if (!held || !isHeld(held.receipt.state)) return null;
+    return { expiresAt: await addLink(ctx, held.commitmentId, secretDigest, now) };
   },
 });
+
+/**
+ * Lets a secret open a gift for a day. If it could before, the day starts again: either the Worker
+ * got no answer and asks a second time, or an email is sent for the second time.
+ */
+export async function addLink(
+  ctx: MutationCtx,
+  commitmentId: Id<"commitments">,
+  digest: string,
+  now: number,
+): Promise<number> {
+  const expiresAt = now + LIFETIME;
+  const earlier = await ctx.db
+    .query("recoveries")
+    .withIndex("by_commitment", (q) => q.eq("commitmentId", commitmentId))
+    .take(MAX_LINKS);
+  let id = earlier.find((link) => link.digest === digest)?._id;
+  if (id) await ctx.db.patch("recoveries", id, { expiresAt });
+  else {
+    const [oldest] = earlier;
+    if (oldest && earlier.length === MAX_LINKS) await ctx.db.delete("recoveries", oldest._id);
+    id = await ctx.db.insert("recoveries", { commitmentId, digest, expiresAt, usedBy: null });
+  }
+  await ctx.scheduler.runAt(expiresAt, internal.guest.recovery.purge, { id });
+  return expiresAt;
+}
 
 /**
  * Trades the secret of a private link for permission to manage its gift, once. The link says
@@ -89,6 +98,7 @@ export const recover = internalMutation({
 export const purge = internalMutation({
   args: { id: v.id("recoveries") },
   handler: async (ctx, { id }): Promise<void> => {
-    if (await ctx.db.get("recoveries", id)) await ctx.db.delete("recoveries", id);
+    const link = await ctx.db.get("recoveries", id);
+    if (link && link.expiresAt <= Date.now()) await ctx.db.delete("recoveries", id);
   },
 });

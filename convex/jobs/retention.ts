@@ -4,6 +4,7 @@ import { KEPT_AFTER_CLOSING } from "../../shared/lists.ts";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
+import { forgetContact } from "../lib/contacts.ts";
 import { heldFor } from "../lib/held.ts";
 import { jobFinished, jobStarted } from "../lib/jobRuns.ts";
 
@@ -24,6 +25,8 @@ const FAILURE_LIFETIME = 14 * DAY;
 const RECORD_LIFETIME = 90 * DAY;
 /** An organiser who has not decided about a pasted link for this long won't any more. */
 const ABANDONED_AFTER = 30 * DAY;
+/** As long as the right to manage a gift. Nobody has asked for anything there since. */
+const CONTACT_LIFETIME = 365 * DAY;
 /** No backup may be older than this. Restoring one needs to know who has left since. */
 const BACKUP_LIFETIME = 90 * DAY;
 
@@ -35,6 +38,8 @@ const task = v.union(
   v.literal("receiptGrants"),
   v.literal("requests"),
   v.literal("happenings"),
+  v.literal("contacts"),
+  v.literal("outbox"),
   v.literal("markers"),
   v.literal("finishedPastes"),
   v.literal("abandonedPastes"),
@@ -143,6 +148,25 @@ const sweeps: Record<Task, Sweep> = {
       .paginate(options);
     for (const { _id } of happenings.page) await ctx.db.delete("happenings", _id);
     return happenings;
+  },
+
+  contacts: async (ctx, now, options) => {
+    const contacts = await ctx.db
+      .query("contacts")
+      .withIndex("by_used", (q) => q.lte("usedAt", now - CONTACT_LIFETIME))
+      .paginate(options);
+    for (const { _id } of contacts.page) await ctx.db.delete("contacts", _id);
+    return contacts;
+  },
+
+  /** Long after the last attempt to send any of them. */
+  outbox: async (ctx, now, options) => {
+    const mails = await ctx.db
+      .query("outbox")
+      .withIndex("by_creation_time", (q) => q.lte("_creationTime", now - REQUEST_LIFETIME))
+      .paginate(options);
+    for (const { _id } of mails.page) await ctx.db.delete("outbox", _id);
+    return mails;
   },
 
   /** Guests only ever compare with the newest value of a link, however old that one is. */
@@ -317,7 +341,7 @@ export const forgetGuests = internalMutation({
   },
 });
 
-/** Takes away every way to look up or change what somebody chose. */
+/** Takes away every way to look up or change what somebody chose, and where to write to them. */
 export async function dropAccess(ctx: MutationCtx, commitmentId: Id<"commitments">): Promise<void> {
   const grants = await ctx.db
     .query("receiptGrants")
@@ -329,4 +353,5 @@ export async function dropAccess(ctx: MutationCtx, commitmentId: Id<"commitments
     .collect();
   for (const grant of grants) await ctx.db.delete("receiptGrants", grant._id);
   for (const link of links) await ctx.db.delete("recoveries", link._id);
+  await forgetContact(ctx, commitmentId);
 }

@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { changeRequest, nameRequest, reserveRequest } from "../../shared/contracts.ts";
+import {
+  askRequest,
+  changeRequest,
+  mailRequest,
+  nameRequest,
+  reserveRequest,
+} from "../../shared/contracts.ts";
 
 const reservation = {
   publicId: "abcdefgh12345678",
@@ -37,4 +43,37 @@ test("a name can be written in any language, on one line", () => {
     expect(isName(name)).toBe(true);
   for (const name of ["two\nlines", "half \ud83d", "\udf81 half", " "])
     expect(isName(name)).toBe(false);
+});
+
+test("an email address is always written the same way, because we compare them", () => {
+  const ask = (address: string) =>
+    askRequest.safeParse({ address, reference: "K7Q42XMN", action: "send" });
+  expect(ask(" Maria@Example.COM ").data?.address).toBe("maria@example.com");
+  for (const address of [
+    "maria",
+    "maria@example",
+    "maria@example.com, leo@example.com",
+    "Maria <maria@example.com>",
+    "maria@example.com\nBcc: leo@example.com",
+    `${"m".repeat(250)}@example.com`,
+  ]) {
+    expect(ask(address).success).toBe(false);
+  }
+});
+
+test("each thing to do about emails says only what it needs", () => {
+  const requestKey = "k".repeat(20);
+  const send = { action: "send", language: "de", requestKey };
+  const leave = { ...send, action: "leave", address: "maria@example.com", remind: true };
+  for (const request of [send, leave, { action: "remind", on: false }, { action: "forget" }]) {
+    expect(mailRequest.safeParse(request).success).toBe(true);
+  }
+  for (const request of [
+    { ...send, address: "maria@example.com" },
+    { ...leave, language: "fr" },
+    { action: "forget", address: "maria@example.com" },
+    { action: "remind" },
+  ]) {
+    expect(mailRequest.safeParse(request).success).toBe(false);
+  }
 });

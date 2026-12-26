@@ -113,7 +113,7 @@ export function OwnPledge({ receipt, pledge, disabled = false, ...props }: Props
       {!receipt.readOnly && (
         <GuestName receipt={receipt} disabled={busy} {...{ onChanged, onOutdated }} />
       )}
-      {!receipt.readOnly && <WayBack receiptId={receipt.id} />}
+      <WayBack receipt={receipt} {...{ onChanged, onOutdated }} />
     </div>
   );
 }

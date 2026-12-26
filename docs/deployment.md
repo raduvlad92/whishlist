@@ -19,6 +19,7 @@ It uses the sign-ins of two command-line tools. Check them with `npx convex logi
 | Files of pictures | Cloudflare R2 bucket `wishlist-pictures`, private and with EU jurisdiction. That cannot be changed later. Only the Worker can reach it |
 | Files of the app, also of earlier versions | Cloudflare R2 bucket `wishlist-releases`, private and with EU jurisdiction. A rule of the bucket deletes each file 90 days after a deployment last stored it. The Worker only looks there for files that the current version does not have, see [the plan](implementation-plan.md#414-when-something-fails) |
 | Copies of uploaded pictures | Cloudflare Images, through the Worker. No plan is needed for up to 5,000 copies a month, which is 2,500 pictures. After that, uploads fail until the next month, and nothing is charged |
+| Emails to guests | Resend, sent from the EU (`eu-west-1`) and stored in the USA. **Not set up yet**, see [below](#emails-to-guests) |
 | Organisers' sign-in | Clerk application `Wishlist`, with an email code or Google and no passwords |
 
 ## Clerk still runs in development mode
@@ -45,11 +46,14 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | `SUPPORT_OPERATORS` | Convex | JSON array of the Clerk user IDs that may open `/support`. Not set means nobody |
 | `PAUSED` | Convex | What is switched off, see [below](#switching-things-off). Not set means nothing |
 | `SERVICE_KEYS` | Convex | JSON object of key ID to secret. Proves that a request comes from the Worker |
-| `LINK_KEYS` | Convex | JSON array of `{id, secret}`. Encrypts the copy of each link that organisers can fetch again |
+| `LINK_KEYS` | Convex | JSON array of `{id, secret}`. Encrypts the copy of each link that organisers can fetch again, and the email addresses of guests |
+| `RESEND_KEY`, `MAIL_FROM`, `APP_URL` | Convex | See [Emails to guests](#emails-to-guests). While one of them is missing, nobody is offered an email |
 | `CONVEX_URL`, `CONVEX_SITE_URL` | Worker | Addresses of the Convex deployment |
 | `SERVICE_KEY_ID`, `SERVICE_KEY_SECRET` | Worker | The entry of `SERVICE_KEYS` that the Worker signs with |
 
-**Do not lose `LINK_KEYS`.** Links keep working without it, but organisers could no longer copy their existing ones.
+**Do not lose `LINK_KEYS`.** Links keep working without it, but organisers could no longer copy their existing ones, and we could no longer write to guests who left an address.
+
+**To replace it:** put a new entry in front of the old one and leave the old one there. The first encrypts, and all of them decrypt. Emails that are waiting at that moment may be given up, because their text changes with the key.
 
 **To replace the service key:** add a second entry to `SERVICE_KEYS`, give the Worker the new ID and secret, then remove the old entry. Guests notice nothing.
 
@@ -66,7 +70,8 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | `guest_errors` | At least five requests by guests got no answer within an hour | The table `failures` says which kind and when. The reason is in the logs of Convex and of the Worker |
 | `overdue_jobs` | A scheduled job did not finish within a day, or guests are still known more than 32 days after a list was closed | The table `jobRuns` says which. The reason is in the Convex logs, and for `pictures` in those of the Worker. To start it again, see below |
 | `deletion_stuck` | An account was deleted two days ago and still has data | The reason is in the Convex logs, under `jobs/deletion:erase`. To go on, run `jobs/deletion:resume`. If only rows in `pictures` are left, the clean-up below does not work |
-| `sign_in_left` | An account was deleted two weeks ago, and its email address is still at Clerk | See the next section |
+| `sign_in_left` | An account was deleted two weeks ago, and its email address is still at Clerk | See [Sign-ins that were left behind](#sign-ins-that-were-left-behind) |
+| `mail_failing` | Within a day, an email did not get through four times, three addresses were refused, or there were as many as we send in a day | The table `outbox` says which by its `problem`. See [Emails to guests](#emails-to-guests) |
 
 The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume`, `jobs/consistency:start` or `jobs/figures:start`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
 
@@ -112,9 +117,36 @@ It works at once and needs no deployment. The support page shows what is switche
 | `everything` | The whole app, for guests and organisers. They see that we are working on it | While restoring a backup, or when going on would do harm |
 | `links` | Creating links. Those that exist go on working | When links are being misused, or before reaching a limit of Convex |
 | `pictures` | Uploading pictures. Those that exist stay | When people upload what they should not, or when the bucket or the image service has a problem |
+| `mail` | All emails. Guests who left an address can still delete it | When emails are being misused, or while something is wrong with Resend |
 | `accounts` | Joining with a new account. Everyone else goes on | When there are as many people as we can look after, or as the budget allows |
 
 To try it on this machine, set it before starting the app: `PAUSED=links npm run dev`.
+
+## Emails to guests
+
+Guests can have the private link to their gift sent to them, see [the plan](implementation-plan.md#416-email). This needs an account at Resend. The free one sends 100 emails a day and 3,000 a month.
+
+1. Add the domain `wishlist.deletecookies.dev` at Resend, in the region `eu-west-1`. Leave tracking of opens and clicks off.
+2. Add the DNS records that Resend shows to `deletecookies.dev` at Cloudflare. They are below `send.wishlist` and `resend._domainkey.wishlist`, so they don't touch the app itself. Wait until Resend calls the domain verified.
+3. Create an API key at Resend that may only send, and only from this domain.
+4. Tell Convex. The app offers emails from that moment on, without a deployment:
+
+```sh
+npx convex env set --prod MAIL_FROM 'Wishlist <gifts@wishlist.deletecookies.dev>'
+npx convex env set --prod APP_URL https://wishlist.deletecookies.dev
+npx convex env set --prod RESEND_KEY     # asks for the key, so that it is not in the history of the terminal
+```
+
+If `/healthz` says `mail_failing`, the column `problem` in the table `outbox` has the reason that Resend gave:
+
+| `problem` | What to do |
+| --- | --- |
+| Something about the key, the domain or permissions | Put it right at Resend. Whatever is still waiting goes out by itself |
+| Something about the recipient | Usually a typing mistake, and the guest was told. Many of them at once can be misuse: switch `mail` off |
+| `no_answer` | Resend did not answer in time. Look at its status page |
+| Nothing, but there were 90 in a day | That is our own limit. If all of them are real, a paid plan at Resend and a higher `PER_DAY` in `convex/mail/outbox.ts` help |
+
+On your own machine, `npm run dev` delivers nothing. It prints the link of each email in the terminal, and <http://127.0.0.1:4174> has all of them in full. Addresses that start with `refused` or `broken` show what happens when something fails.
 
 ## Reports
 
@@ -145,7 +177,8 @@ There are no scheduled backups yet. They come before the pilot, and this has to 
 4. Replace its `deletionLedger` with the one from step 2.
 5. Run `npx convex run --prod jobs/deletion:reapply`. It answers how many accounts it is deleting again.
 6. Links that were stopped after the backup was made work again. The `auditEvents` from step 2 name them. Stop them on the support page.
-7. Pictures are not part of the backup. Ideas can name some that were deleted since, and then show none. Files that were added since stay in the bucket without anything that names them. A script that finds and deletes those is still missing.
-8. Let everyone in again: `npx convex env remove --prod PAUSED`.
+7. Empty the tables `contacts` and `outbox`. Email addresses that guests have deleted since then would be back otherwise, and they can leave them again.
+8. Pictures are not part of the backup. Ideas can name some that were deleted since, and then show none. Files that were added since stay in the bucket without anything that names them. A script that finds and deletes those is still missing.
+9. Let everyone in again: `npx convex env remove --prod PAUSED`.
 
 Never keep a backup for more than 90 days. The ledger forgets a deletion after that.

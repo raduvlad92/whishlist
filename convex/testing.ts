@@ -131,6 +131,20 @@ export const setClosed = internalMutation({
   },
 });
 
+/** Forgets emails that no test waits for any more. They soon add up to all that we send in a day. */
+export const forgetOldMails = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    assertNotProduction();
+    const aMinuteAgo = Date.now() - 60 * 1000;
+    const mails = await ctx.db
+      .query("outbox")
+      .withIndex("by_creation_time", (q) => q.lt("_creationTime", aMinuteAgo))
+      .take(1000);
+    for (const { _id } of mails) await ctx.db.delete("outbox", _id);
+  },
+});
+
 export const removeOption = internalMutation({
   args: { publicId: v.string(), wishId: v.id("wishes"), optionId: v.id("options") },
   handler: async (ctx, { publicId, wishId, optionId }) => {

@@ -111,6 +111,7 @@ const source = v.union(
   v.literal("shareGrants"),
   v.literal("commitments"),
   v.literal("operations"),
+  v.literal("outbox"),
   v.literal("happenings"),
 );
 type Source = Infer<typeof source>;
@@ -140,6 +141,13 @@ const added =
 type MaybeList = Id<"lists"> | undefined;
 const listOfWish = async (ctx: QueryCtx, wishId: Id<"wishes">): Promise<MaybeList> =>
   (await ctx.db.get("wishes", wishId))?.listId;
+const listOfGift = async (
+  ctx: QueryCtx,
+  { commitmentId }: { commitmentId: Id<"commitments"> },
+): Promise<MaybeList> => {
+  const commitment = await ctx.db.get("commitments", commitmentId);
+  return commitment ? listOfWish(ctx, commitment.wishId) : undefined;
+};
 const itsList = (_: QueryCtx, { listId }: { listId: Id<"lists"> }) => listId;
 
 const sources: Record<Source, Read> = {
@@ -184,11 +192,9 @@ const sources: Record<Source, Read> = {
       const change = changeIn(payload);
       return change && changes[change];
     },
-    async (ctx, { commitmentId }) => {
-      const commitment = await ctx.db.get("commitments", commitmentId);
-      return commitment ? listOfWish(ctx, commitment.wishId) : undefined;
-    },
+    listOfGift,
   ),
+  outbox: added("outbox", ({ kind, state }) => (state === "sent" ? mails[kind] : null), listOfGift),
   // Left out when they happened, because nothing says which list they were about.
   happenings: added(
     "happenings",
@@ -204,6 +210,8 @@ const changes = {
   // Somebody corrected a slip.
   undo: null,
 } as const;
+
+const mails = { link: "linksMailed", reminder: "reminders" } as const;
 
 type Page = { found: Figure[]; next: string | null };
 

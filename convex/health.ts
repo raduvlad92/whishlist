@@ -3,6 +3,7 @@ import type { Attention } from "../shared/health.ts";
 import { KEPT_AFTER_CLOSING } from "../shared/lists.ts";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { isPaused } from "./lib/pauses.ts";
+import { countRecent, PER_DAY } from "./mail/outbox.ts";
 
 /** What somebody has to look into. See shared/health.ts. */
 
@@ -10,6 +11,10 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 /** Within an hour. Fewer can be somebody's bad connection. */
 const TOO_MANY_FAILURES = 5;
+/** Within a day. A single one is usually a mistyped address. */
+const TOO_MANY_REFUSALS = 3;
+/** By then, more than an hour has passed. */
+const TOO_MANY_ATTEMPTS = 4;
 
 export const attention = internalQuery({
   args: { now: v.number() },
@@ -84,7 +89,28 @@ const checks: Record<Attention, (ctx: QueryCtx, now: number) => Promise<boolean>
       .first();
     return removal !== null;
   },
+
+  mail_failing: isMailFailing,
 };
+
+async function isMailFailing(ctx: QueryCtx, now: number): Promise<boolean> {
+  const recent = (state: "waiting" | "failed") =>
+    ctx.db
+      .query("outbox")
+      .withIndex("by_state", (q) => q.eq("state", state).gt("_creationTime", now - DAY));
+  const stuck = await recent("waiting")
+    .filter((q) =>
+      q.and(
+        q.gte(q.field("attempts"), TOO_MANY_ATTEMPTS),
+        // Whoever switched emails off knows that.
+        q.neq(q.field("problem"), "held_back"),
+      ),
+    )
+    .first();
+  const failed = await recent("failed").take(TOO_MANY_REFUSALS);
+  if (stuck || failed.length === TOO_MANY_REFUSALS) return true;
+  return (await countRecent(ctx, PER_DAY)) === PER_DAY;
+}
 
 async function hasFault(ctx: QueryCtx, fault: "allocation" | "exposure"): Promise<boolean> {
   const slot = await ctx.db

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Receipt } from "../../shared/contracts.ts";
+import type { MyGifts as Gifts, Receipt } from "../../shared/contracts.ts";
+import { readGiftAddress } from "../../shared/mail.ts";
 import { DEFAULT_THEME } from "../../shared/themes.ts";
 import { m } from "../paraglide/messages.js";
 import { getReceipts } from "./api.ts";
@@ -8,22 +9,23 @@ import { Icon } from "../ui/Icon.tsx";
 import { Gift } from "./Gift.tsx";
 import { Invitation } from "./Invitation.tsx";
 import { lastList } from "./lastList.ts";
+import { NewLink } from "./NewLink.tsx";
 import { OpenGift } from "./OpenGift.tsx";
 import { Paused } from "./Paused.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
 
-/** What a private link has after the #. */
-const secretInAddress = () => location.hash.slice(1);
-
-type State = { status: "loading" | "failed" | "paused" } | { status: "ready"; receipts: Receipt[] };
+type State = { status: "loading" | "failed" | "paused" } | ({ status: "ready" } & Gifts);
 
 /** Everything this browser can manage, even from links that no longer work. */
 export function MyGifts() {
-  const [secret, setSecret] = useState(secretInAddress);
+  const [hash, setHash] = useState(location.hash);
+  const { secret, reference } = readGiftAddress(hash.slice(1));
+  const isAway = secret !== null || reference !== null;
+  const [isAsking, setIsAsking] = useState(false);
   useEffect(() => {
     // Opening a private link while this page is open only changes the part after the #.
-    const onHashChange = () => setSecret(secretInAddress());
+    const onHashChange = () => setHash(location.hash);
     addEventListener("hashchange", onHashChange);
     return () => removeEventListener("hashchange", onHashChange);
   }, []);
@@ -38,8 +40,8 @@ export function MyGifts() {
     else setState({ status: result.code === "paused" ? "paused" : "failed" });
   }, []);
   useEffect(() => {
-    if (!secret) void load();
-  }, [secret, load]);
+    if (!isAway) void load();
+  }, [isAway, load]);
   const isReady = state.status === "ready";
   useLayoutEffect(() => {
     if (hasArrived && isReady) heading.current?.focus();
@@ -49,7 +51,7 @@ export function MyGifts() {
     setState((current) =>
       current.status === "ready"
         ? {
-            status: "ready",
+            ...current,
             receipts: current.receipts.map((old) => (old.id === changed.id ? changed : old)),
           }
         : current,
@@ -70,13 +72,21 @@ export function MyGifts() {
         <OpenGift
           key={secret}
           secret={secret}
+          reference={reference}
           onOpened={() => {
             history.replaceState(null, "", location.pathname);
-            setSecret("");
+            setHash("");
             setHasArrived(true);
             setAnnouncement(m.gift_opened());
           }}
         />
+      </ThemeContext>
+    );
+  }
+  if (reference || isAsking) {
+    return (
+      <ThemeContext value={theme}>
+        <NewLink key={reference} reference={reference} />
       </ThemeContext>
     );
   }
@@ -92,6 +102,11 @@ export function MyGifts() {
         </MessagePage>
       ) : state.status === "ready" && state.receipts.length === 0 ? (
         <MessagePage {...page} heading={m.no_gifts_title()} body={m.no_gifts_body()}>
+          {state.canAsk && (
+            <Button look="secondary" className="mt-4 mb-1" onClick={() => setIsAsking(true)}>
+              {m.ask_open()}
+            </Button>
+          )}
           {back && <div className="mt-3">{back}</div>}
         </MessagePage>
       ) : (

@@ -1,9 +1,13 @@
 import type {
   AdjustRequest,
+  AskRequest,
   ChangeRequest,
   ErrorBody,
   ErrorCode,
   ListView,
+  MailReply,
+  MailRequest,
+  MyGifts,
   NameRequest,
   PledgeRequest,
   PrivateLink,
@@ -63,12 +67,17 @@ export const reserve = (request: ReserveRequest) =>
   call<{ receipt: Receipt }>("/api/guest/reservations", request);
 export const pledge = (request: PledgeRequest) =>
   call<{ receipt: Receipt }>("/api/guest/pledges", request);
-export const getReceipts = () => call<{ receipts: Receipt[] }>("/api/receipts");
+export const getReceipts = () => call<MyGifts>("/api/receipts");
 /** Makes a private link, with which another browser can manage this gift as well. */
 export const issueLink = (receiptId: string) =>
   call<PrivateLink>(`/api/receipts/${receiptId}/recovery`, {});
 /** Uses a private link. */
 export const recover = (request: RecoverRequest) => call<object>("/api/recovery/exchange", request);
+/** Everything about emails for one gift. */
+export const changeMail = (receiptId: string, request: MailRequest) =>
+  call<MailReply>(`/api/receipts/${receiptId}/mail`, request);
+/** Asks for a private link by email without having the gift here. */
+export const askForLink = (request: AskRequest) => call<object>("/api/recovery/request", request);
 export const changeReceipt = (receiptId: string, request: ChangeRequest) =>
   call<{ receipt: Receipt }>(`/api/receipts/${receiptId}/change`, request);
 export const leaveName = (receiptId: string, request: NameRequest) =>

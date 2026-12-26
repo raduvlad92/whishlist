@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { exportJWK, generateKeyPair } from "jose";
 import { randomSecret } from "../shared/crypto.ts";
+import { MAILBOX, startMailbox } from "./mailbox.mjs";
 
 const KEYS_FILE = ".local/keys.json";
 const isWindows = process.platform === "win32";
@@ -58,6 +59,11 @@ writeFileSync(
     `SUPPORT_OPERATORS='["support"]'`,
     // Set it in the terminal to see what people see then. The word has no meaning.
     `PAUSED=${process.env.PAUSED || "nothing"}`,
+    "RESEND_KEY=local",
+    "MAIL_FROM=Wishlist <gifts@wishlist.test>",
+    // Where the tests run. `npm run dev` has another port, which it shows in the terminal.
+    "APP_URL=http://127.0.0.1:4173",
+    `RESEND_URL=${MAILBOX}`,
   ].join("\n"),
 );
 await run("npx convex env set --force --from-file .local/convex.env");
@@ -76,6 +82,7 @@ writeFileSync(
   ].join("\n"),
 );
 
+startMailbox();
 const backend = start("npx convex dev --tail-logs disable", ["ignore", "inherit", "pipe"]);
 let task;
 const finish = (code) => {

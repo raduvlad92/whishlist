@@ -318,6 +318,49 @@ export default defineSchema({
     .index("by_digest", ["digest"])
     .index("by_commitment", ["commitmentId"]),
 
+  /** Email addresses that guests left with a gift. At most one for each. See convex/lib/contacts.ts. */
+  contacts: defineTable({
+    commitmentId: v.id("commitments"),
+    /** The address, encrypted. */
+    sealed: v.string(),
+    /** In our emails, so that whoever has one can say which gift they mean. Opens nothing. */
+    reference: v.string(),
+    language,
+    /** When the only reminder goes out, or went. Null if they don't want one. */
+    remindAt: v.union(v.number(), v.null()),
+    /** When the guest last asked for something. */
+    usedAt: v.number(),
+  })
+    .index("by_commitment", ["commitmentId"])
+    .index("by_reference", ["reference"])
+    .index("by_used", ["usedAt"]),
+
+  /** Emails, sent or not. See convex/mail/outbox.ts. Deleted after a week. */
+  outbox: defineTable({
+    kind: v.union(v.literal("link"), v.literal("reminder")),
+    contactId: v.id("contacts"),
+    commitmentId: v.id("commitments"),
+    /** The same for the same address, which only we can work out. For counting. */
+    recipient: v.string(),
+    /** Null if no browser with the gift asked for it. */
+    sessionId: v.union(v.id("guestSessions"), v.null()),
+    requestKey: v.union(v.string(), v.null()),
+    state: v.union(
+      v.literal("waiting"),
+      v.literal("sent"),
+      /** Refused, or given up after many attempts. */
+      v.literal("failed"),
+      /** Not needed any more. */
+      v.literal("dropped"),
+    ),
+    attempts: v.number(),
+    /** What went wrong last, in one word. */
+    problem: v.union(v.string(), v.null()),
+  })
+    .index("by_recipient", ["recipient"])
+    .index("by_session", ["sessionId"])
+    .index("by_state", ["state"]),
+
   /** Exactly one row per wish. Every competing reservation reads and writes this row. */
   wishSlots: defineTable({
     wishId: v.id("wishes"),

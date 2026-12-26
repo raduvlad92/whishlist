@@ -8,6 +8,8 @@ export const PAUSES = [
   "accounts",
   /** Nobody can upload another picture. The ones that exist stay. */
   "pictures",
+  /** Nobody gets an email. Guests can still delete the address that they left. */
+  "mail",
 ] as const;
 export type Pause = (typeof PAUSES)[number];
 

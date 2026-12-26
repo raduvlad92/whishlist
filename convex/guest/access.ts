@@ -3,6 +3,7 @@ import type { Progress, Receipt } from "../../shared/contracts.ts";
 import { KEPT_AFTER_CLOSING } from "../../shared/lists.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { describeMail } from "../lib/contacts.ts";
 import { getGoal, progressOf } from "../lib/pledges.ts";
 import { isWorking } from "../lib/shares.ts";
 
@@ -132,6 +133,23 @@ export async function openReceipt(
   return held && held.receipt;
 }
 
+/** The same for a request, which only has what the browser sent. */
+export async function openOwn(
+  ctx: QueryCtx,
+  { sessionDigest, receiptId }: { sessionDigest: string; receiptId: string },
+  now: number,
+): Promise<{
+  session: Doc<"guestSessions">;
+  commitmentId: Id<"commitments">;
+  receipt: Receipt;
+} | null> {
+  const session = await findSession(ctx, sessionDigest, now);
+  const commitmentId = ctx.db.normalizeId("commitments", receiptId);
+  if (!session || !commitmentId) return null;
+  const receipt = await openReceipt(ctx, session, commitmentId, now);
+  return receipt && { session, commitmentId, receipt };
+}
+
 /**
  * What this session pledged for a contribution. Only someone who pledged in two browsers and then
  * brought both pledges together has more than one, and gets the one that came last.
@@ -173,7 +191,7 @@ export async function heldGifts(
   return held.filter((gift) => gift !== null).filter(({ receipt }) => receipt.state !== "released");
 }
 
-type Gift = {
+export type Gift = {
   commitment: Doc<"commitments">;
   wish: Doc<"wishes"> | null;
   list: Doc<"lists"> | null;
@@ -214,11 +232,12 @@ async function openGrant(
     withdrawn: wish?.state !== "listed",
     canOpenList: Boolean(canOpen),
     progress: isShared ? progressOf(await getGoal(ctx, wishId)) : null,
+    mail: await describeMail(ctx, gift, now),
   });
   return { receipt, wishId, listId: list?._id ?? null };
 }
 
-type Circumstances = Pick<Receipt, "readOnly" | "withdrawn"> & {
+type Circumstances = Pick<Receipt, "readOnly" | "withdrawn" | "mail"> & {
   canOpenList: boolean;
   progress: Progress | null;
 };
