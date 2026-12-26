@@ -9,7 +9,7 @@ import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
 import { chooseText } from "../ui/words.ts";
 import { BeforeYouGo } from "./BeforeYouGo.tsx";
-import { Commitment, ideaOf, Progress } from "./Commitment.tsx";
+import { Commitment, ideaOf, lookOf, Progress } from "./Commitment.tsx";
 import { SinceThen } from "./SinceThen.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
@@ -68,7 +68,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
     return (
       <Card
         idea={{ ...ideaOf(receipt), note: wish.note }}
-        look="mine"
+        look={lookOf(receipt)}
         status={<Progress receipt={receipt} />}
         answers={answers}
       >
@@ -81,9 +81,14 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
             // The page may have learned by itself how an uncertain reservation ended.
             forget();
             onReceipt(changed);
+            setProblem(null);
             setWasReleased(changed.state === "released");
           }}
-          onOutdated={onOutdated}
+          onOutdated={() => {
+            // In case the gift is gone, and with it the card that would have said so.
+            setProblem(m.receipt_changed());
+            return onOutdated();
+          }}
           onAnswer={answered}
         />
       </Card>

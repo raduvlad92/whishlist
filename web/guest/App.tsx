@@ -1,15 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { isHeld } from "../../shared/commitments.ts";
 import type { GuestWish, Receipt } from "../../shared/contracts.ts";
 import { DEFAULT_THEME } from "../../shared/themes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Cover } from "../ui/Cover.tsx";
+import { Coverage } from "../ui/Coverage.tsx";
 import { Options } from "../ui/Options.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
-import { Bar } from "./Bar.tsx";
 import { ContributionCard } from "./ContributionCard.tsx";
-import { Dot } from "../ui/Parcel.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
 import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
@@ -50,7 +50,15 @@ export function App({ publicId }: { publicId: string }) {
               greeting={list.greeting}
               className="lg:min-h-full lg:[--x:4.75rem] lg:[--y:18dvh]"
             >
-              {wishes.length > 0 && <Status wishes={wishes} />}
+              {wishes.length > 0 && (
+                <div className="mt-4 border-t-2 border-dashed border-line pt-3">
+                  <Coverage
+                    covered={wishes.filter(isCovered).length}
+                    total={wishes.length}
+                    complete={m.all_covered()}
+                  />
+                </div>
+              )}
               {hasGifts && <MyGiftsLink />}
             </Cover>
           }
@@ -155,46 +163,11 @@ export function App({ publicId }: { publicId: string }) {
   }
 }
 
-/** With more ideas than this, a row of parcels is no longer something to take in at a glance. */
-const COUNTABLE = 12;
-
 /** Your own part in a contribution does not complete it. */
-const isCovered = ({ status, progress }: GuestWish) =>
-  progress ? progress.missing.amountMinor === 0 : status !== "available";
-
-/** How far the list has come: a wrapped parcel for everything that somebody has. */
-function Status({ wishes }: { wishes: GuestWish[] }) {
-  const total = wishes.length;
-  const covered = wishes.filter(isCovered);
-  const open = wishes.filter((wish) => !isCovered(wish));
-  const free = open.length;
-  const isCountable = total <= COUNTABLE;
-  return (
-    <div className="mt-4 border-t-2 border-dashed border-line pt-3">
-      {isCountable && (
-        <div
-          aria-hidden
-          className="mb-1.5 grid auto-cols-[minmax(0,1.75rem)] grid-flow-col gap-1.5"
-        >
-          {covered.map(({ id }) => (
-            <Dot key={id} />
-          ))}
-          {open.map(({ id }) => (
-            <span
-              key={id}
-              className="aspect-square rounded-xs border-2 border-dashed border-edge"
-            />
-          ))}
-        </div>
-      )}
-      {/* An empty bar would look like something that is still loading. */}
-      {!isCountable && free < total && <Bar part={covered.length / total} className="mt-1 mb-2" />}
-      <p className="text-lg font-bold">
-        {free === 0 ? m.all_covered() : m.still_free({ free, total })}
-      </p>
-    </div>
-  );
-}
+const isCovered = (wish: GuestWish) => {
+  if (wish.progress) return wish.progress.missing.amountMinor === 0;
+  return wish.status === "mine" ? isHeld(wish.receipt.state) : wish.status === "covered";
+};
 
 /** A reservation outlives the link it was made through, so there has to be a way to it from here. */
 function ChoseEarlier() {

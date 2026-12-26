@@ -154,6 +154,7 @@ type WishView = {
   options: OptionView[];
 };
 
+/** "mine" may also be something that the organiser cancelled. The state of the receipt says so. */
 export type GuestWish = WishView & {
   view: string;
   /** Only for contributions. */
@@ -168,7 +169,7 @@ export type GuestView = {
   greeting: string | null;
   language: Language | null;
   wishes: GuestWish[];
-  /** This guest's own gifts from the same list that the link no longer shows. */
+  /** This guest's own gifts from the same list that are not with any of these wishes. */
   unlistedGifts: Receipt[];
 };
 

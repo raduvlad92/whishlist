@@ -111,7 +111,8 @@ Every place where a reservation could show itself to the owner or recipient:
 | Live query refreshes when a gift is reserved | Owner queries never read `wishSlots`, `commitments` or `shareMarkers`, so nothing re-runs |
 | Reserving changes a wish's revision or timestamp | Reservations never write to `wishes`, `options` or `lists` |
 | Withdrawing or editing a reserved wish shows a different warning | The same wording always appears, whether or not someone chose it |
-| Changing a contribution target fails only when pledges exist | The ordinary form never changes a shared target. A page of its own always warns first, then shows the total, even if it is zero. It asks every time and records nothing, because the reveal in M3 ticket 9 is about the whole list |
+| Changing a contribution target fails only when pledges exist | The ordinary form never changes a shared target. A page of its own always warns first, then shows the total, even if it is zero. It asks every time and records nothing, just like the page with everything that was chosen |
+| The way to what was chosen only appears, or looks different, once something was | It is on every list that has had a link, always with the same words. Nothing is fetched before the organiser agrees |
 | The type of an idea can be changed unless somebody pledged | It is locked for good as soon as the idea was on any link (`wishes.wasShared`) |
 | Export, usage page or error text mentions commitments | Export states only that coordination data is excluded. Errors use generic codes |
 | Owner opens their own guest link | On sign-in the Worker sets a random HttpOnly cookie, and the app registers its digest with the account in Convex. It grants nothing. Every guest read recognises the list's owner and asks for the spoiler confirmation before returning any list |
@@ -224,14 +225,14 @@ The two tracks are independent and can run in parallel.
 | # | Ticket | PRD |
 | --- | --- | --- |
 | 1 | Remaining wish types: something like this, surprise me, experience. *Done* | ORG-03 |
-| 2 | Contribution pledges. *Done, except that the organiser sees single pledges and can void one with ticket 9* | PLG-01, T09 |
+| 2 | Contribution pledges. *Done* | PLG-01, T09 |
 | 3 | Budget caps, exclusion reasons and approval of material edits (D4). *Done* | SHR-01, T04, T12 |
 | 4 | QR code, native share, expiry, greeting, generic link preview. *Done* | SHR-01 |
 | 5 | Themes and covers. *Done, with a drawn cover for each theme. Your own pictures come with B2* | ORG-02 |
 | 6 | German, Italian and Romanian text, dates, plurals, currency precision. *Done. Chats still show the preview of a link in English, because the page is the same for every link* | SHR-03, T12 |
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details. *Links are done and are called private links in the app. Everything with email needs a Resend account* | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5, except that deleting the data after 30 days comes with ticket 10* | T13 |
-| 9 | Gift coordination reveal, stale flags, void, also for pledges. Guests read “The organiser isn’t told” in two places (`choose_hint`, `bought_next_step`), which then needs to mention the reveal | SHR-02, RSV-01 |
+| 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, except for the optional display name of a guest, which comes next* | SHR-02, RSV-01 |
 | 10 | Account export and deletion, retention sweeps, including batches that are finished | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches | §9.5, §11 |
@@ -337,6 +338,9 @@ Resolved as described.
 | The guest list endpoint is described with filters and pages | It has neither. A link shows at most 200 ideas, so the page loads all of them, then searches and filters by itself. A search can then never find something the link leaves out |
 | New ideas stay off existing links until selected, and nothing says how an organiser notices | The list names the ideas that came during this visit and that no link shows, and puts them on a link with one press. Every idea says when nobody else, or only part of it, can be seen |
 | Two pledges for one contribution can meet in one browser through a private link, although each browser makes only one | Both stay, and both can be changed. The list shows one with the idea and the other among the guest's own gifts |
+| Voiding is described for stale reservations only | An organiser can cancel any reservation that is not marked as bought. A guest who lost their browser on the first day would otherwise block a gift for a week. The app says to ask around first, and flags only those older than seven days |
+| The reveal has to be confirmed "again on a new session" | It is confirmed on every visit to the page, and nothing about it is stored. The organiser sees the option and the amount, but neither the link nor the exact time, because in a small group those would say who it was |
+| "Reservation cancelled" does not say how long a guest sees it, or where | In the place of the idea, on the list and in the guest's own gifts, until they say that they know. Then they can choose it again. If somebody else has it by then, the notice is among their own gifts |
 | "An authorised holder can issue another" does not say what happens to the links before it | They keep working until used or expired, up to five. Otherwise asking twice would break the link that someone has already sent to themselves |
 | A cap is per link, but nothing says how it treats contributions, ideas without a price or a shop that is cheaper than the others | Contributions pass, but have to be ticked one by one. Without a price in the currency of the list, an idea stays off, and its page says that it needs one. Of several shops, only those that fit are shown |
 | A price can rise above the cap after publication | The option leaves the link at once and comes back when it fits again. The list, the idea and the link all say so to the organiser. Saving the link again approves only what it shows at that moment |

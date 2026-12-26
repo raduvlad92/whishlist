@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Receipt } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
 import { Card } from "../ui/Card.tsx";
-import { Commitment, ideaOf, Progress } from "./Commitment.tsx";
+import { Commitment, ideaOf, lookOf, Progress } from "./Commitment.tsx";
 
 type Props = {
   receipt: Receipt;
@@ -27,7 +27,7 @@ export function Gift({
   return (
     <Card
       idea={ideaOf(receipt)}
-      look={receipt.state === "released" ? "open" : "mine"}
+      look={lookOf(receipt)}
       status={<Progress receipt={receipt} />}
       answers={answers}
     >

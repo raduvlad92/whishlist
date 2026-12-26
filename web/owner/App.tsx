@@ -11,6 +11,7 @@ import { forgetBrowser, recogniseBrowser } from "./browser.ts";
 import { Archive } from "./Archive.tsx";
 import { CopyListPage } from "./CopyListPage.tsx";
 import { CopyPage } from "./CopyPage.tsx";
+import { GiftsPage } from "./GiftsPage.tsx";
 import { Home, StartList } from "./Home.tsx";
 import { forgetForms } from "./kept.ts";
 import { forgetNewIdeas } from "./newIdeas.ts";
@@ -43,6 +44,7 @@ export function App() {
           <Route path="/lists/archive" element={<Archive />} />
           <Route path="/lists/:listId" element={<ListPage />} />
           <Route path="/lists/:listId/copy" element={<CopyListPage />} />
+          <Route path="/lists/:listId/gifts" element={<GiftsPage />} />
           <Route path="/lists/:listId" element={<OnlyOpen />}>
             <Route path="edit" element={<ListSettings />} />
             <Route path="links/new" element={<LinkEditor />} />

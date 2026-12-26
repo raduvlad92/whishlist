@@ -151,3 +151,33 @@ test("a private link used by ten browsers at once lets in one of them", async ()
   const attempts = await Promise.all(Array.from({ length: 10 }, () => recover(secret)));
   expect(tally(attempts.map(({ status }) => `${status}`))).toEqual({ "200": 1, "404": 9 });
 });
+
+// The request of the guest takes a little longer, so with these delays each of them wins sometimes.
+test.each([0, 1, 2, 3, 4, 5, 10])(
+  "an organiser cancels a gift %i ms after its guest marks it as bought",
+  async (headStart) => {
+    const { links, wish, listId, owner } = await seedLeo();
+    const guest = await openLink(links.class);
+    const { id, view, options } = guestWishes(guest.list)[0]!;
+    const { body } = await guest.reserve(id, options[0]!.id, view);
+    const receipt = body.receipt!;
+    const organiser = await ownerClient(owner);
+    const { gifts } = api.coordination;
+    const args = { commitmentId: receipt.id, revision: receipt.revision };
+
+    const confirming = guest.change(receipt, "confirm");
+    await new Promise((resolve) => setTimeout(resolve, headStart));
+    const cancelling = organiser.mutation(gifts.cancel, args).then(
+      () => true,
+      () => false,
+    );
+    const [cancelled, confirmed] = await Promise.all([cancelling, confirming]);
+
+    // Exactly one of them, whoever was first. A gift that was bought is never given away.
+    expect(cancelled).toBe(confirmed.status !== 200);
+    const truth = await runQuery(internal.testing.inspectWish, { wishId: wish.id });
+    expect(truth.holders).toEqual([cancelled ? null : receipt.id]);
+    const [seen] = (await organiser.query(gifts.review, { listId }))!;
+    expect(seen!.taken.map(({ state }) => state)).toEqual(cancelled ? [] : ["bought"]);
+  },
+);

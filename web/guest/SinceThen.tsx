@@ -1,3 +1,4 @@
+import { isHeld } from "../../shared/commitments.ts";
 import type { GuestWish, Receipt } from "../../shared/contracts.ts";
 import type { Term } from "../../shared/kinds.ts";
 import { m } from "../paraglide/messages.js";
@@ -16,7 +17,7 @@ export function SinceThen({ receipt, wish }: { receipt: Receipt; wish: GuestWish
     wish.kind === receipt.kind &&
     label === receipt.optionLabel &&
     asText(wish.terms) === asText(receipt.terms);
-  if (isSame) return null;
+  if (isSame || !isHeld(receipt.state)) return null;
   return (
     <div className="mt-3 rounded-md border-2 border-edge bg-surface p-3">
       <p className="text-muted">{m.changed_since()}</p>
