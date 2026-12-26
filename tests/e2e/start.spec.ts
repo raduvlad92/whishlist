@@ -91,6 +91,32 @@ test("an app that arrives very late still starts", async ({ page }) => {
   await expect(heading(page, LATE)).toHaveCount(0);
 });
 
+test("the list is on its way before the app is, and is asked for only once", async ({ page }) => {
+  const { links } = await seedLeo();
+  const list = `/api/guest/lists/${links.class.publicId}`;
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (["/api/guest/exchange", list].includes(pathname)) asked.push(pathname);
+  });
+  // Holds back the app until the answer is there, so it can't have been the app that asked.
+  let answer: Promise<unknown>;
+  await page.route(/\/assets\/guest-[^/]+\.js$/, async (route) => {
+    await answer;
+    await route.continue();
+  });
+  answer = page.waitForResponse("**/api/guest/exchange");
+  await page.goto(addressOf(links.class));
+  await expect(heading(page, "One space puzzle")).toBeVisible();
+  expect(asked).toEqual(["/api/guest/exchange"]);
+
+  // This browser is known by now, and the address has no secret any more.
+  answer = page.waitForResponse(`**${list}`);
+  await page.reload();
+  await expect(heading(page, "One space puzzle")).toBeVisible();
+  expect(asked).toEqual(["/api/guest/exchange", list]);
+});
+
 test("a page that breaks says so instead of staying white", async ({ page }) => {
   const { links } = await seedLeo();
   // No version of our server answers like this. It stands for any mistake in the page itself.

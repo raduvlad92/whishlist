@@ -22,10 +22,13 @@ type Props = {
   /** Empty if the words beside it say enough. */
   alt: string;
   className?: string | undefined;
+  /** At the top of the page, where people look first. All others wait until they are close. */
+  isUrgent?: boolean;
 };
 
 /** Has its place from the start, so nothing moves once it is there. Gives it up if it never comes. */
-export function PictureView({ picture, size, src, alt, className = looks[size] }: Props) {
+export function PictureView({ picture, size, src, alt, ...props }: Props) {
+  const { className = looks[size], isUrgent = false } = props;
   const [failed, setFailed] = useState<string | null>(null);
   const { width, height } = picture;
   const look = `block shrink-0 ${className}`;
@@ -37,7 +40,8 @@ export function PictureView({ picture, size, src, alt, className = looks[size] }
       alt={alt}
       width={width}
       height={height}
-      loading="lazy"
+      loading={isUrgent ? "eager" : "lazy"}
+      fetchPriority={isUrgent ? "high" : "auto"}
       decoding="async"
       onError={() => setFailed(src)}
       className={look}

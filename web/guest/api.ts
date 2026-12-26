@@ -17,15 +17,32 @@ export type Result<T> = { ok: true; data: T } | { ok: false; code: ErrorCode };
 
 const TIMEOUT_MS = 20_000;
 
+declare global {
+  interface Window {
+    /** What web/guest/early.js asked for before the app was here. */
+    early?: { path: string; body: string | undefined; response: Promise<Response> };
+  }
+}
+
+/** The answer to the very first request, if that is what the page has asked for already. */
+function takeEarly(path: string, body: string | undefined) {
+  const { early } = window;
+  delete window.early;
+  return early?.path === path && early.body === body ? early.response : undefined;
+}
+
 /** Any failure to get a clear answer becomes "temporary": we do not know what happened. */
-async function call<T>(path: string, body?: unknown): Promise<Result<T>> {
-  try {
-    const response = await fetch(path, {
-      method: body === undefined ? "GET" : "POST",
-      headers: body === undefined ? {} : { "Content-Type": "application/json", "X-Wishlist": "1" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+async function call<T>(path: string, input?: unknown): Promise<Result<T>> {
+  const body = input === undefined ? undefined : JSON.stringify(input);
+  const send = () =>
+    fetch(path, {
+      method: body ? "POST" : "GET",
+      headers: body ? { "Content-Type": "application/json", "X-Wishlist": "1" } : {},
+      body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+  try {
+    const response = await (takeEarly(path, body) ?? send());
     const reply = await response.json();
     return response.ok
       ? { ok: true, data: reply as T }

@@ -1,7 +1,9 @@
 type Sources = Record<string, string[]>;
 
-/** Of web/start.js, the only script that is part of a page and not a file of its own. */
+/** Of web/start.js, which is part of every page and not a file of its own. */
 const START_HASH = "sha256-xvtH0uzAlCIO30gf4w+49/mOZooVMaPDYqDCwE0Iupc=";
+/** Of web/guest/early.js, which is part of the guest page. */
+const EARLY_HASH = "sha256-oFlWUHZRKV2xHBpOwaBu1eC6XmMIeWtJJ1q3bcmHr7U=";
 
 const base: Sources = {
   "default-src": ["'none'"],
@@ -41,7 +43,7 @@ function policy(...extras: Sources[]) {
 }
 
 /** Guests load nothing from anyone else. */
-export const guestPolicy = policy();
+export const guestPolicy = policy({ "script-src": [`'${EARLY_HASH}'`] });
 
 /**
  * The organiser app talks to Convex over a WebSocket, so it needs both kinds of address. It
