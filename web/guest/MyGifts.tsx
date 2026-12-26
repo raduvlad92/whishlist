@@ -13,6 +13,7 @@ import { NewLink } from "./NewLink.tsx";
 import { OpenGift } from "./OpenGift.tsx";
 import { Paused } from "./Paused.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
+import { PrivacyLink } from "../ui/PrivacyLink.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
 
 type State = { status: "loading" | "failed" | "paused" } | ({ status: "ready" } & Gifts);
@@ -133,6 +134,7 @@ export function MyGifts() {
                 ))}
               </div>
               <Invitation />
+              <PrivacyLink className="mt-2 -ml-2" />
             </>
           )}
         </Page>

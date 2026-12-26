@@ -10,6 +10,7 @@ import { Coverage } from "../ui/Coverage.tsx";
 import { Options } from "../ui/Options.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
 import { ContributionCard } from "./ContributionCard.tsx";
+import { PrivacyLink } from "../ui/PrivacyLink.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
 import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
@@ -116,6 +117,7 @@ export function App({ publicId }: { publicId: string }) {
           </Ideas>
           {hasGifts && <Invitation />}
           <Report publicId={publicId} wishes={list.wishes} disabled={stale} onOutdated={refresh} />
+          <PrivacyLink className="-ml-2" />
         </Page>
       </ThemeContext>
     );

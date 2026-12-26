@@ -29,7 +29,8 @@ Agreed on 25 December 2026.
 | Two phones, one iOS and one Android, with WhatsApp | M0 ticket 4 |
 | Permission review for each merchant domain (terms, robots rules, feeds) | M2 track A |
 | Native-speaker review of the German, Italian and Romanian text | End of M3 |
-| Privacy notices, processor terms and recruiting 20–30 households | M4 |
+| A name, an address and an email address for the page about privacy. The page is ready, in four languages, but should be read by somebody who knows the law | Before inviting anyone |
+| Recruiting 20–30 households | M4 |
 
 ## 2. Approach
 
@@ -70,12 +71,13 @@ worker/      Guest API, media, service token, throttling, /healthz
 web/
   owner/     Signed-in app. Loads Clerk and the Convex client
   guest/     Separate entry point. Loads neither
+  privacy/   What happens to people's data. Another entry point, so that nobody else loads its texts
 messages/    en, de, it, ro
 scripts/     local.mjs runs any command against a Convex backend on this machine
 tests/       fixtures/leo.ts, unit/, functions/, race/, restore/, e2e/
 ```
 
-The two web entry points matter. Guest pages must load fast on an unfamiliar phone and carry no third-party scripts, so Clerk must not be reachable from the guest bundle. The build fails if they are, and a test blocks `convex/owner` from importing `convex/coordination` or naming a reservation table.
+The separate entry points matter. Guest pages must load fast on an unfamiliar phone and carry no third-party scripts, so Clerk must not be reachable from the guest bundle. The build fails if they are, and a test blocks `convex/owner` from importing `convex/coordination` or naming a reservation table.
 
 ## 4. Core design
 
@@ -221,7 +223,7 @@ Whoever has a link can press **Report a problem** at the end of the page and cho
 - **It never shows what is on a list**, who it belongs to or who chose something. So an operator can judge a shop by its name, but for the other two reasons has to decide with nothing but the reason and how often it was given.
 - A stopped link is closed for everyone at once. Other links of the same list still work, and gifts that were chosen stay reserved. The organiser sees that it was stopped after a report, can still change or turn it off, and is still asked about material edits, because the link may come back.
 
-Missing until M4: a contact address, for organisers whose link was stopped and for guests with the ID of a failed request.
+Organisers whose link was stopped find an email address beside it, as soon as there is one, see [deployment.md](deployment.md#who-runs-the-app).
 
 ### 4.10 Switches and limits
 
@@ -449,7 +451,7 @@ Tickets 1, 4, 5 and 6 are independent. Ticket 9 needs 2, ticket 10 needs 7 and 8
 
 ### M4 · Family pilot
 
-Move Clerk, Convex, R2 and Resend to production on the chosen domain. Before the first household: finish the privacy review and confirm the usage alerts fire. *Backups and a rehearsed restore, including the deletion ledger, are done, see 4.18.* Then run the paired timing tests and unassisted guest sessions from PRD section 12.3, and review weekly metrics, support load and actual cost.
+Move Clerk, Convex, R2 and Resend to production on the chosen domain. Before the first household: put a name on the page about privacy, have it reviewed, and confirm the usage alerts fire. *The page itself is done, and hidden until then.* *Backups and a rehearsed restore, including the deletion ledger, are done, see 4.18.* Then run the paired timing tests and unassisted guest sessions from PRD section 12.3, and review weekly metrics, support load and actual cost.
 
 ### M5 · Public release
 

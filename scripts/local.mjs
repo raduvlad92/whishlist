@@ -92,6 +92,13 @@ writeFileSync(
   ].join("\n"),
 );
 
+// Nobody real, for the page about privacy. The build puts it in.
+process.env.VITE_CONTACT ??= JSON.stringify({
+  name: "Alex Example",
+  address: "Example Street 1\n12345 Example Town",
+  email: "hello@wishlist.test",
+});
+
 startMailbox();
 startShops();
 const backend = start("npx convex dev --tail-logs disable", ["ignore", "inherit", "pipe"]);
