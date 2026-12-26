@@ -7,6 +7,9 @@ export type CommitmentState = "reserved" | "bought" | "cancelled" | "released";
 /** Whether it still counts. Then nobody else can have it. */
 export const isHeld = (state: CommitmentState) => state === "reserved" || state === "bought";
 
+/** A guest may leave a name for the organiser. A first name, a nickname or "Leo's aunt" is enough. */
+export const GUEST_NAME_LENGTH = 40;
+
 export const COMMITMENT_ACTIONS = ["confirm", "undo", "release"] as const;
 export type CommitmentAction = (typeof COMMITMENT_ACTIONS)[number];
 

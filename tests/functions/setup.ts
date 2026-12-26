@@ -106,6 +106,8 @@ export async function setup(fixture: Fixture = leo) {
       revision,
       requestKey,
     });
+  const leaveName = (sessionDigest: string, { id: receiptId }: Receipt, name: string | null) =>
+    t.mutation(internal.guest.receipts.name, { sessionDigest, receiptId, name });
   const mine = (sessionDigest: string) =>
     t.query(internal.guest.receipts.mine, { sessionDigest, now: Date.now() });
 
@@ -171,6 +173,7 @@ export async function setup(fixture: Fixture = leo) {
     reserve,
     change,
     mine,
+    leaveName,
     issue,
     recover,
     closeList,

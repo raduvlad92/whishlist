@@ -10,6 +10,7 @@ import { Icon } from "../ui/Icon.tsx";
 import { PriceTag } from "../ui/Labels.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { ShopLink, Shops } from "../ui/Shops.tsx";
+import { GuestName } from "./GuestName.tsx";
 import { OwnPledge } from "./OwnPledge.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
@@ -151,6 +152,7 @@ function OwnGift({ offers, ...props }: Props) {
           )}
         </div>
       )}
+      {!receipt.readOnly && <GuestName {...props} disabled={busy} />}
       {!receipt.readOnly && <WayBack receiptId={receipt.id} />}
     </div>
   );

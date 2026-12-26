@@ -7,6 +7,7 @@ import {
   changeRequest,
   exchangeRequest,
   type ListView,
+  nameRequest,
   pledgeRequest,
   type PrivateLink,
   type Receipt,
@@ -232,7 +233,11 @@ app.get("/api/receipts", async (c) => {
   return passOn(c, reply, (body) => body);
 });
 
-async function edit(c: Ctx, path: string, schema: typeof changeRequest | typeof adjustRequest) {
+async function edit(
+  c: Ctx,
+  path: string,
+  schema: typeof changeRequest | typeof adjustRequest | typeof nameRequest,
+) {
   const input = await readBody(c, schema);
   if (!input) return fail(c, 400, "invalid");
   const change = { ...input, receiptId: c.req.param("receiptId") };
@@ -240,6 +245,7 @@ async function edit(c: Ctx, path: string, schema: typeof changeRequest | typeof 
 }
 app.post("/api/receipts/:receiptId/change", (c) => edit(c, servicePaths.change, changeRequest));
 app.post("/api/receipts/:receiptId/pledge", (c) => edit(c, servicePaths.adjust, adjustRequest));
+app.post("/api/receipts/:receiptId/name", (c) => edit(c, servicePaths.name, nameRequest));
 
 /** Makes a private link to one gift. Only this answer ever contains its secret. */
 app.post("/api/receipts/:receiptId/recovery", async (c) => {

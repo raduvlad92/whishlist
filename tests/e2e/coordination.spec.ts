@@ -190,3 +190,62 @@ test("a gift that is bought at the last moment is not cancelled", async ({ page 
   await expect(page.locator(":focus")).toContainText("This was changed somewhere else.");
   await expectAccessible(page);
 });
+
+test("a guest leaves a name, changes it and takes it back", async ({ browser, page }) => {
+  const seeded = await seedLeo(withTelescope);
+  const maria = await openAddress(browser, addressOf(seeded.links.family));
+  const name = maria.getByLabel("Your name");
+  await button(maria, "I’ll get this: Mars").click();
+  await button(maria, "Leave your name").press("Enter");
+  await expect(name).toBeFocused();
+  await expect(card(maria, PUZZLE)).toContainText("Other guests never do.");
+  await expectAccessible(maria);
+  // Going back leads to where it started, and so does saving nothing.
+  await name.press("Escape");
+  await expect(button(maria, "Leave your name")).toBeFocused();
+  await button(maria, "Leave your name").press("Enter");
+  await name.press("Enter");
+  await expect(button(maria, "Leave your name")).toBeFocused();
+
+  await button(maria, "Leave your name").press("Enter");
+  await name.fill("  Maria ");
+  await maria.route("**/name", (route) => route.abort());
+  await name.press("Enter");
+  await expect(maria.getByRole("alert")).toContainText("We couldn’t save that.");
+  await expectAccessible(maria);
+  await maria.unroute("**/name");
+  await name.press("Enter");
+  await expect(card(maria, PUZZLE)).toContainText("You left the name “Maria”.");
+  await expect(button(maria, "Change my name")).toBeFocused();
+  await expectAccessible(maria);
+  // It does not get in the way of anything else on the card.
+  await button(maria, "I bought it").click();
+  await expect(card(maria, PUZZLE)).toContainText("You bought this");
+  await button(maria, "I haven’t bought it after all").click();
+
+  const grandma = await openAddress(browser, addressOf(seeded.links.family));
+  await expect(card(grandma, PUZZLE)).toBeVisible();
+  expect(await grandma.content()).not.toContain("Maria");
+
+  await openList(page, seeded);
+  await reveal(page);
+  await expect(section(page, "Chosen")).toContainText("From Maria");
+  await expectAccessible(page);
+  await freePuzzle(page).press("Enter");
+  await expect(page.getByText("Ask Maria first: it may be bought already.")).toBeVisible();
+
+  await button(maria, "Change my name").press("Enter");
+  await expect(name).toHaveValue("Maria");
+  await button(maria, "Remove my name").press("Enter");
+  await expect(button(maria, "Leave your name")).toBeFocused();
+  await expect(section(page, "Chosen")).not.toContainText("From Maria");
+  await expect(page.getByText("Ask around first")).toBeVisible();
+
+  await button(maria, `I’ll chip in: ${FUND}`).click();
+  await maria.getByLabel("Your part in EUR").fill("70");
+  await button(maria, "Pledge").click();
+  await card(maria, FUND).getByRole("button", { name: "Leave your name" }).click();
+  await name.fill("Maria and Tom");
+  await name.press("Enter");
+  await expect(section(page, "Chosen")).toContainText("€70 From Maria and Tom");
+});

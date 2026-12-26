@@ -232,7 +232,7 @@ The two tracks are independent and can run in parallel.
 | 6 | German, Italian and Romanian text, dates, plurals, currency precision. *Done. Chats still show the preview of a link in English, because the page is the same for every link* | SHR-03, T12 |
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details. *Links are done and are called private links in the app. Everything with email needs a Resend account* | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5, except that deleting the data after 30 days comes with ticket 10* | T13 |
-| 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, except for the optional display name of a guest, which comes next* | SHR-02, RSV-01 |
+| 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, with the optional name that a guest can leave for the organiser* | SHR-02, RSV-01 |
 | 10 | Account export and deletion, retention sweeps, including batches that are finished | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches | §9.5, §11 |
@@ -340,6 +340,7 @@ Resolved as described.
 | Two pledges for one contribution can meet in one browser through a private link, although each browser makes only one | Both stay, and both can be changed. The list shows one with the idea and the other among the guest's own gifts |
 | Voiding is described for stale reservations only | An organiser can cancel any reservation that is not marked as bought. A guest who lost their browser on the first day would otherwise block a gift for a week. The app says to ask around first, and flags only those older than seven days |
 | The reveal has to be confirmed "again on a new session" | It is confirmed on every visit to the page, and nothing about it is stored. The organiser sees the option and the amount, but neither the link nor the exact time, because in a small group those would say who it was |
+| A display name is optional, but nothing says when a guest is asked, or how long it is kept | On the gift, after it was chosen, so that it never stands in the way. Each gift has its own name of at most 40 characters, which the guest can change or remove. It is deleted as soon as they let go of the gift, and otherwise together with the list |
 | "Reservation cancelled" does not say how long a guest sees it, or where | In the place of the idea, on the list and in the guest's own gifts, until they say that they know. Then they can choose it again. If somebody else has it by then, the notice is among their own gifts |
 | "An authorised holder can issue another" does not say what happens to the links before it | They keep working until used or expired, up to five. Otherwise asking twice would break the link that someone has already sent to themselves |
 | A cap is per link, but nothing says how it treats contributions, ideas without a price or a shop that is cheaper than the others | Contributions pass, but have to be ticked one by one. Without a price in the currency of the list, an idea stays off, and its page says that it needs one. Of several shops, only those that fit are shown |

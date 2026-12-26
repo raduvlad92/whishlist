@@ -183,7 +183,7 @@ export async function beginChange(
 export async function amend(
   ctx: MutationCtx,
   { session, commitment, requestKey, payload }: Edit,
-  changed: Partial<Pick<Doc<"commitments">, "state" | "pledged">>,
+  changed: Partial<Pick<Doc<"commitments">, "state" | "pledged">> & { guestName?: undefined },
 ): Promise<void> {
   const { _id: commitmentId, revision } = commitment;
   await ctx.db.patch("commitments", commitmentId, { ...changed, revision: revision + 1 });
