@@ -45,6 +45,15 @@ export const theme = v.union(v.literal("calm"), v.literal("warm"), v.literal("br
 
 export const price = v.object({ amountMinor: v.number(), currency });
 
+/** Everything that a page needs to show a picture. Missing on whatever is older than pictures. */
+export const picture = v.union(
+  v.object({ id: v.id("pictures"), width: v.number(), height: v.number() }),
+  v.null(),
+);
+
+/** An uploaded picture, or null for none. If it is missing, everything stays as it is. */
+export const pictureId = v.optional(v.union(v.string(), v.null()));
+
 /** See shared/kinds.ts for what these mean. */
 export const kind = v.union(
   v.literal("exact"),

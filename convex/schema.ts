@@ -8,6 +8,7 @@ import {
   kind,
   language,
   offer,
+  picture,
   price,
   publicKind,
   reportReason,
@@ -81,6 +82,7 @@ export default defineSchema({
     details: v.string(),
     price: v.union(price, v.null()),
     url: v.string(),
+    picture: v.optional(picture),
     note: v.union(v.string(), v.null()),
     /** Such as "2027-03-14". */
     date: v.union(v.string(), v.null()),
@@ -91,7 +93,8 @@ export default defineSchema({
     revision: v.number(),
   })
     .index("by_account", ["accountId"])
-    .index("by_profile", ["profileId"]),
+    .index("by_profile", ["profileId"])
+    .index("by_picture", ["picture.id"]),
 
   // Nothing a reservation does may write to `lists`, `wishes` or `options`. Owners subscribe to
   // these, so even an unrelated-looking change would tell them that something happened.
@@ -110,19 +113,14 @@ export default defineSchema({
      * Missing on ideas from before we kept this.
      */
     wasShared: v.optional(v.boolean()),
-    /**
-     * Everything that a page needs to show it. Missing on ideas from before there were pictures.
-     * See `pictures`, which says the same the other way round.
-     */
-    picture: v.optional(
-      v.union(v.object({ id: v.id("pictures"), width: v.number(), height: v.number() }), v.null()),
-    ),
+    picture: v.optional(picture),
     state: v.union(v.literal("listed"), v.literal("withdrawn")),
     order: v.number(),
     revision: v.number(),
   })
     .index("by_list_and_order", ["listId", "order"])
-    .index("by_list_and_state_and_order", ["listId", "state", "order"]),
+    .index("by_list_and_state_and_order", ["listId", "state", "order"])
+    .index("by_picture_and_list", ["picture.id", "listId"]),
 
   options: defineTable({
     wishId: v.id("wishes"),
@@ -137,20 +135,30 @@ export default defineSchema({
   /**
    * Pictures that organisers uploaded. Their files are in a private bucket which only the Worker
    * can reach. A row is there before its files, and goes after them. See convex/jobs/pictures.ts.
+   * Several ideas can show the same one, if one of them was copied from the other.
    */
   pictures: defineTable({
     accountId: v.id("accounts"),
     /** What its files are called. Never leaves our servers. */
     key: v.string(),
-    state: v.union(v.literal("uploading"), v.literal("ready"), v.literal("removed")),
-    /** Null until the idea is saved. */
-    wishId: v.union(v.id("wishes"), v.null()),
+    state: v.union(
+      v.literal("uploading"),
+      /** Uploaded, and nothing shows it so far. */
+      v.literal("ready"),
+      v.literal("used"),
+      v.literal("removed"),
+    ),
+    /**
+     * Only on rows from when a picture could be on one idea at most. Those are still `ready`,
+     * although something shows them. The next sweep puts that right, and then this can go.
+     */
+    wishId: v.optional(v.union(v.id("wishes"), v.null())),
     /** Width and height of the large copy, and how much room the copies take. Null at first. */
     size: v.union(v.object({ width: v.number(), height: v.number(), bytes: v.number() }), v.null()),
     changedAt: v.number(),
   })
     .index("by_account", ["accountId"])
-    .index("by_state_and_wish_and_changed", ["state", "wishId", "changedAt"]),
+    .index("by_state_and_changed", ["state", "changedAt"]),
 
   /** Links pasted together, until the organiser has decided about each of them. */
   batches: defineTable({

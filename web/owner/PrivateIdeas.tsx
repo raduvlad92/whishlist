@@ -16,6 +16,7 @@ import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
 import { formatDate, formatDay } from "./dates.ts";
 import { Finder } from "./Finder.tsx";
+import { OwnPicture } from "./OwnPicture.tsx";
 import { named, type PrivateIdea } from "./privateIdea.ts";
 import { explain, explainRoom, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
@@ -207,7 +208,7 @@ function Card({ idea, onGone }: CardProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { name, text } = named(idea);
-  const { details, price, date, status, settledAt } = idea;
+  const { details, price, date, picture, status, settledAt } = idea;
 
   async function run(action: () => Promise<null>, announcement: string) {
     setBusy(true);
@@ -227,21 +228,25 @@ function Card({ idea, onGone }: CardProps) {
   return (
     <article ref={card} aria-labelledby={headingId}>
       <div className="group relative flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h3 id={headingId} tabIndex={-1} className="text-xl font-extrabold long-words">
-            <Link
-              to={idea.id}
-              className="decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0"
-            >
-              {name}
-            </Link>
-          </h3>
-          <p className="text-muted">
-            {m.for_person({ name: idea.profileName })}
-            {date && ` · ${formatDate(date, regionalLocale())}`}
-          </p>
+        {picture && <OwnPicture picture={picture} size="small" alt="" />}
+        {/* The price moves below the name if a picture leaves too little room beside it. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="min-w-0 flex-1 basis-32">
+            <h3 id={headingId} tabIndex={-1} className="text-xl font-extrabold long-words">
+              <Link
+                to={idea.id}
+                className="decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0"
+              >
+                {name}
+              </Link>
+            </h3>
+            <p className="text-muted">
+              {m.for_person({ name: idea.profileName })}
+              {date && ` · ${formatDate(date, regionalLocale())}`}
+            </p>
+          </div>
+          {price && <PriceTag>{formatPrice(price, regionalLocale())}</PriceTag>}
         </div>
-        {price && <PriceTag>{formatPrice(price, regionalLocale())}</PriceTag>}
         <Icon name="next" className="size-5 text-accent" />
       </div>
       {settledAt !== null && (

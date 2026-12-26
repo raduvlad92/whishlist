@@ -70,6 +70,7 @@ test("the file has everything the organiser entered, in words", async () => {
         details: "Size 38",
         price: { amount: "25.00", currency: "EUR" },
         shop: "https://example.com/slippers",
+        picture: null,
         note: "Red ones",
         date: "2027-05-01",
         tags: ["warm"],

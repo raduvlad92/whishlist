@@ -13,19 +13,28 @@ export const fileOf = (pictureId: string, size: PictureSize) =>
   files.get(`${pictureId}/${size}`) ?? null;
 
 /**
- * Fetches one of the organiser's own pictures, and says whether that worked. An image element
- * can't do it by itself, because it can't say who is signed in.
+ * One of the organiser's own pictures, or null if that did not work. An image element can't fetch
+ * it by itself, because it can't say who is signed in.
  */
-export async function fetchPicture(pictureId: string, size: PictureSize, getToken: GetToken) {
-  const name = `${pictureId}/${size}`;
+export async function readPicture(
+  pictureId: string,
+  size: PictureSize,
+  getToken: GetToken,
+): Promise<Blob | null> {
   try {
-    const response = await fetch(`/api/pictures/${name}`, { headers: await signedIn(getToken) });
-    if (!response.ok) return false;
-    files.set(name, URL.createObjectURL(await response.blob()));
-    return true;
+    const headers = await signedIn(getToken);
+    const response = await fetch(`/api/pictures/${pictureId}/${size}`, { headers });
+    return response.ok ? await response.blob() : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Gets a picture ready to be shown, and says whether that worked. */
+export async function fetchPicture(pictureId: string, size: PictureSize, getToken: GetToken) {
+  const file = await readPicture(pictureId, size, getToken);
+  if (file) files.set(`${pictureId}/${size}`, URL.createObjectURL(file));
+  return file !== null;
 }
 
 /** The next person to sign in here must not see any of them. */

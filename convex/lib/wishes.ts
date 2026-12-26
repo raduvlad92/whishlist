@@ -11,11 +11,14 @@ import {
 } from "./shares.ts";
 import { addSlot } from "./slots.ts";
 
+/** An idea on its way to a list. Copies already have a picture. */
+export type NewWish = WishInput & Pick<Doc<"wishes">, "picture">;
+
 /** The only way to create a wish, so that none can exist without its slot. */
 export async function insertWish(
   ctx: MutationCtx,
   listId: Id<"lists">,
-  { options, ...wish }: WishInput,
+  { options, ...wish }: NewWish,
 ): Promise<Id<"wishes">> {
   const last = await ctx.db
     .query("wishes")

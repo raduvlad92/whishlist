@@ -193,10 +193,25 @@
   "my_lists": "Meine Listen",
   "account_title": "Dein Konto",
   "data_title": "Deine Daten",
-  "data_body": "Lade eine Datei mit allem herunter, was du eingegeben hast: Listen, Ideen, Links und private Ideen. Was Gäste ausgesucht haben, steht nicht darin, damit sie keine Überraschung verrät.",
+  "data_body": "Lade eine Datei mit allem herunter, was du eingegeben hast: Listen, Ideen, Bilder, Links und private Ideen. Was Gäste ausgesucht haben, steht nicht darin, damit sie keine Überraschung verrät.",
   "data_download": "Meine Daten herunterladen",
   "data_preparing": "Datei wird erstellt…",
   "data_saved": "Die Datei {name} liegt bei deinen Downloads.",
+  "data_incomplete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Ein Bild fehlt in der Datei, weil wir es nicht abrufen konnten. Alles andere ist darin. Versuch es später noch einmal, um auch das Bild zu bekommen.",
+        "countPlural=other": "{count} Bilder fehlen in der Datei, weil wir sie nicht abrufen konnten. Alles andere ist darin. Versuch es später noch einmal, um auch die Bilder zu bekommen."
+      }
+    }
+  ],
   "data_about": "Alles, was du in Wishlist eingegeben hast. Was Gäste ausgesucht haben, steht hier nicht, weil es eine Überraschung verraten könnte. In der App kannst du es nachsehen. Auch die Adressen deiner Links stehen hier nicht, denn wer eine hat, kann die Liste öffnen.",
   "signed_in_as": "Angemeldet als {name}",
   "delete_title": "Konto löschen",
@@ -497,6 +512,7 @@
   "private_price": "Preis oder Budget in {currency} (optional)",
   "private_note": "Private Notiz (optional)",
   "private_note_hint": "Nur für dich. Sie wird nie auf eine Liste kopiert.",
+  "private_picture_hint": "Nur für dich, solange du es nicht auf eine Liste kopierst.",
   "copy_to_list": "Auf eine Liste kopieren",
   "copy_idea": "Auf eine Liste kopieren: {title}",
   "copy_intro": "Wähl aus, was mitkommen soll. Du kannst es prüfen und ändern, bevor es dazukommt.",
@@ -508,6 +524,7 @@
   "copy_details": "Einzelheiten",
   "copy_link_part": "Link zum Shop",
   "copy_price": "Preis oder Budget",
+  "copy_picture": "Bild",
   "copy_stays": "Deine private Notiz, Schlagwörter und Daten bleiben hier. Diese Idee ändert sich nicht.",
   "copy_next": "Kopie prüfen",
   "copy_review_title": "Kopie prüfen",

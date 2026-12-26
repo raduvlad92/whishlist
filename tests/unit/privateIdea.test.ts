@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { Id } from "../../convex/_generated/dataModel.js";
 import {
   copyable,
   named,
@@ -42,11 +43,18 @@ test("a copy has room for nothing but what guests may know", () => {
     details: "Size 54",
     url: LINK,
     price: { amountMinor: 8_050, currency: "RON" },
+    picture: { id: "1" as Id<"pictures">, width: 960, height: 720 },
     note: "Do not tell Tom",
     tags: ["Secret"],
     date: "2027-05-02",
   });
-  expect(Object.keys(copyable(all)).sort()).toEqual(["details", "price", "title", "url"]);
+  expect(Object.keys(copyable(all)).sort()).toEqual([
+    "details",
+    "picture",
+    "price",
+    "title",
+    "url",
+  ]);
   const { wish } = readFields(fieldsFrom(copyable(all), "EUR"));
   expect(wish).toEqual({
     kind: "exact",

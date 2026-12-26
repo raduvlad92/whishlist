@@ -1,26 +1,27 @@
 import { useId, useRef } from "react";
-import { type Picture, PICTURE_TYPES } from "../../shared/pictures.ts";
+import { PICTURE_TYPES } from "../../shared/pictures.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { OwnPicture } from "./OwnPicture.tsx";
-import type { Upload } from "./useUpload.ts";
+import type { PictureChoice } from "./usePicture.ts";
 
 type Props = {
-  picture: Picture | null;
+  choice: PictureChoice;
+  /** Says who will see it. */
+  hint: string;
   /** The idea that it belongs to. */
   title: string;
-  /** Because the preview beside the form shows it large already. */
-  isSmall: boolean;
-  upload: Upload;
-  onRemove: () => void;
+  /** For a form that shows it large somewhere else already. */
+  isSmall?: boolean;
 };
 
 /** Whatever goes wrong here, the rest of the form can still be saved. */
-export function PictureField({ picture, title, isSmall, upload, onRemove }: Props) {
+export function PictureField({ choice, hint, title, isSmall = false }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const { isBusy, isDone, problem } = upload.status;
+  const { shown: picture, status, start, remove } = choice;
+  const { isBusy, isDone, problem } = status;
   const news = isBusy ? m.picture_adding() : isDone && picture ? m.picture_added() : problem;
   return (
     <div role="group" aria-labelledby={`${id}-name`}>
@@ -28,7 +29,7 @@ export function PictureField({ picture, title, isSmall, upload, onRemove }: Prop
         {m.picture()}
       </p>
       <p id={`${id}-hint`} className="text-muted">
-        {m.picture_hint()}
+        {hint}
       </p>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2">
         {picture && (
@@ -55,7 +56,7 @@ export function PictureField({ picture, title, isSmall, upload, onRemove }: Prop
             className="absolute inset-0 w-full cursor-[inherit] opacity-0"
             onChange={({ target }) => {
               const [file] = target.files ?? [];
-              if (file) upload.start(file);
+              if (file) start(file);
               // So that the same file can be chosen again.
               target.value = "";
             }}
@@ -66,7 +67,7 @@ export function PictureField({ picture, title, isSmall, upload, onRemove }: Prop
             look="plain"
             onClick={() => {
               input.current?.focus();
-              onRemove();
+              remove();
             }}
           >
             <Icon name="remove" />

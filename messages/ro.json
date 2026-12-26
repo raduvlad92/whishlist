@@ -194,10 +194,26 @@
   "my_lists": "Listele mele",
   "account_title": "Contul tău",
   "data_title": "Datele tale",
-  "data_body": "Descarcă un fișier cu tot ce ai introdus: liste, idei, linkuri și idei private. Nu conține ce au ales invitații, ca să nu strice nicio surpriză.",
+  "data_body": "Descarcă un fișier cu tot ce ai introdus: liste, idei, imagini, linkuri și idei private. Nu conține ce au ales invitații, ca să nu strice nicio surpriză.",
   "data_download": "Descarcă datele mele",
   "data_preparing": "Se pregătește fișierul…",
   "data_saved": "Fișierul {name} este printre descărcările tale.",
+  "data_incomplete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Din fișier lipsește o imagine, pentru că nu am putut-o prelua. Restul se află în el. Încearcă din nou mai târziu ca să ai și imaginea.",
+        "countPlural=few": "Din fișier lipsesc {count} imagini, pentru că nu le-am putut prelua. Restul se află în el. Încearcă din nou mai târziu ca să ai și imaginile.",
+        "countPlural=other": "Din fișier lipsesc {count} de imagini, pentru că nu le-am putut prelua. Restul se află în el. Încearcă din nou mai târziu ca să ai și imaginile."
+      }
+    }
+  ],
   "data_about": "Tot ce ai introdus în Wishlist. Aici nu apare ce au ales invitații, pentru că ar putea strica o surpriză. Poți vedea asta în aplicație. Nu apar nici adresele linkurilor tale, pentru că oricine are una poate deschide lista.",
   "signed_in_as": "Ești în contul {name}",
   "delete_title": "Șterge-ți contul",
@@ -504,6 +520,7 @@
   "private_price": "Preț sau buget în {currency} (opțional)",
   "private_note": "Notiță privată (opțional)",
   "private_note_hint": "Doar pentru tine. Nu se copiază niciodată pe o listă.",
+  "private_picture_hint": "Doar pentru tine, dacă nu o copiezi pe o listă.",
   "copy_to_list": "Copiază pe o listă",
   "copy_idea": "Copiază pe o listă: {title}",
   "copy_intro": "Alege ce să se copieze. Poți verifica și schimba înainte să fie adăugat.",
@@ -515,6 +532,7 @@
   "copy_details": "Detalii",
   "copy_link_part": "Linkul magazinului",
   "copy_price": "Preț sau buget",
+  "copy_picture": "Imagine",
   "copy_stays": "Notița privată, etichetele și datele rămân aici. Ideea aceasta nu se schimbă.",
   "copy_next": "Verifică copia",
   "copy_review_title": "Verifică copia",

@@ -4,9 +4,8 @@ import { moveBefore } from "../../shared/order.ts";
 import { LIMITS, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
-import { discard } from "../lib/pictures.ts";
 import { approvedBy, isCurrent } from "../lib/shares.ts";
-import { kind, offer, price, terms } from "../lib/validators.ts";
+import { kind, offer, pictureId, price, terms } from "../lib/validators.ts";
 import {
   announceMove,
   insertWish,
@@ -20,7 +19,7 @@ import {
 } from "../lib/wishes.ts";
 import { requireEditableList } from "./account.ts";
 import { check, refuse, refuseMore } from "./input.ts";
-import { setPicture } from "./pictures.ts";
+import { changePicture, release } from "./pictures.ts";
 
 const wishFields = v.object({
   kind,
@@ -39,9 +38,6 @@ const wishFields = v.object({
   ),
 });
 
-/** An uploaded picture, or null for none. If it is missing, everything stays as it is. */
-const pictureId = v.optional(v.union(v.string(), v.null()));
-
 export const add = mutation({
   args: { listId: v.string(), wish: wishFields, pictureId },
   handler: async (ctx, { listId, wish, pictureId = null }): Promise<Id<"wishes">> => {
@@ -50,7 +46,9 @@ export const add = mutation({
       throw refuseMore("wishesPerList");
     }
     const wishId = await insertWish(ctx, list._id, check(wishInput, wish));
-    await setPicture(ctx, { _id: wishId }, list.accountId, pictureId);
+    await changePicture(ctx, list.accountId, null, pictureId, (picture) =>
+      ctx.db.patch("wishes", wishId, { picture }),
+    );
     return wishId;
   },
 });
@@ -102,7 +100,9 @@ export const update = mutation({
     await ctx.db.patch("wishes", wish._id, { ...fields, revision: wish.revision + 1 });
     if (pictureId !== undefined) {
       const { accountId } = (await ctx.db.get("lists", wish.listId))!;
-      await setPicture(ctx, wish, accountId, pictureId);
+      await changePicture(ctx, accountId, wish.picture, pictureId, (picture) =>
+        ctx.db.patch("wishes", wish._id, { picture }),
+      );
     }
     await saveOptions(ctx, wish._id, options);
     await refreshLinks(ctx, wish._id, links);
@@ -165,9 +165,9 @@ export const withdraw = mutation({
   args: { wishId: v.string(), revision: v.number() },
   handler: async (ctx, { wishId, revision }): Promise<null> => {
     const wish = await requireWish(ctx, wishId, revision);
-    if (wish.picture) await discard(ctx, wish.picture.id);
     const gone = { state: "withdrawn" as const, picture: null };
     await ctx.db.patch("wishes", wish._id, { ...gone, revision: revision + 1 });
+    if (wish.picture) await release(ctx, wish.picture.id);
     await removeFromLinks(ctx, wish._id);
     return null;
   },

@@ -5,7 +5,7 @@ import { randomSecret } from "../../shared/crypto.ts";
 import { type Picture, PICTURES_PER_DAY } from "../../shared/pictures.ts";
 import { SERVICE_TOKEN_HEADER, signServiceToken } from "../../shared/serviceToken.ts";
 import { type Link, withTelescope } from "../fixtures/leo.ts";
-import { editable, party, refused, simpleWish, withOwners } from "./owners.ts";
+import { editable, party, plainLink, refused, simpleWish, withOwners } from "./owners.ts";
 import { DAY } from "./setup.ts";
 
 const { lists, shares, wishes } = api.owner;
@@ -47,8 +47,7 @@ async function withPictures() {
   const session = async (link: Link) => (await exchange(link))!;
   const states = () =>
     t.run(async (ctx) => {
-      const rows = await ctx.db.query("pictures").collect();
-      return rows.map(({ state, wishId }) => [state, wishId !== null]);
+      return (await ctx.db.query("pictures").collect()).map(({ state }) => state);
     });
   /** One run of the Worker's clean-up. Returns the keys of the files that it deleted. */
   const sweep = async () => {
@@ -137,9 +136,8 @@ test("only its owner can use a picture", async () => {
     expect(await person.query(find, { pictureId })).toBeNull();
   }
   await expect(save(PUZZLE, theirs.id)).rejects.toMatchObject(refused("picture_gone"));
-  // Not finished yet, already used, or nothing of the kind.
-  await save(PUZZLE, mine.id);
-  for (const id of [pictureId, mine.id, "nonsense", (await list()).id]) {
+  // Not finished yet, or nothing of the kind.
+  for (const id of [pictureId, "nonsense", (await list()).id]) {
     await expect(save(TELESCOPE, id)).rejects.toMatchObject(refused("picture_gone"));
   }
   expect(await t.mutation(begin, {})).toBe("signed_out");
@@ -158,8 +156,8 @@ test("a new idea can start with a picture", async () => {
   await owner.mutation(wishes.add, { listId, wish: simpleWish("Ball") });
   const [, , kite, ball] = (await list()).wishes;
   expect([kite!.picture, ball!.picture]).toEqual([picture, null]);
-  const again = { listId, wish: simpleWish("Second kite"), pictureId: picture.id };
-  await expect(owner.mutation(wishes.add, again)).rejects.toMatchObject(refused("picture_gone"));
+  const broken = { listId, wish: simpleWish("Lamp"), pictureId: "nonsense" };
+  await expect(owner.mutation(wishes.add, broken)).rejects.toMatchObject(refused("picture_gone"));
   expect((await list()).wishes).toHaveLength(4);
 });
 
@@ -213,7 +211,7 @@ test("what never became part of an idea goes by itself, but not too early", asyn
   expect(await sweep()).toEqual([]);
   vi.advanceTimersByTime(2 * MINUTE);
   expect(await sweep()).toEqual([unused.key]);
-  expect(await states()).toEqual([["ready", true]]);
+  expect(await states()).toEqual(["used"]);
   await expect(save(TELESCOPE, unused.id)).rejects.toMatchObject(refused("picture_gone"));
   vi.advanceTimersByTime(400 * DAY);
   expect(await sweep()).toEqual([]);
@@ -229,7 +227,7 @@ test("a picture is not forgotten while its files may still be there", async () =
   expect(await sweep([])).toEqual([{ id: first.id, key: first.key }]);
   expect(await sweep([])).toEqual([{ id: first.id, key: first.key }]);
   expect(await sweep([first.id, second.id, "nonsense"])).toEqual([]);
-  expect(await states()).toEqual([["ready", false]]);
+  expect(await states()).toEqual(["ready"]);
 });
 
 test("a clean-up that does not get to its end is noticed", async () => {
@@ -288,7 +286,7 @@ test("an account is only gone once its files are", async () => {
   expect(await sweep()).toEqual([unfinished.key]);
   await run();
   expect((await ledger()).erasedAt).not.toBeNull();
-  expect(await states()).toEqual([["ready", false]]);
+  expect(await states()).toEqual(["ready"]);
   expect(await stranger.query(find, { pictureId: theirs.id })).toEqual({ key: theirs.key });
 });
 
@@ -350,14 +348,118 @@ test("through the Worker, everyone is who they are signed in as", async () => {
   expect(await call(owner, beginPicture)).toMatchObject({ status: 409 });
 });
 
-test("a copied list starts without pictures", async () => {
-  const { owner, listId, list, upload, save } = await withPictures();
-  const { id } = await upload();
-  await save(PUZZLE, id);
+/** Next year's list with everything from this one, and a link to it. */
+async function withCopy() {
+  const context = await withPictures();
+  const { owner, listId, list, upload, save } = context;
+  const picture = await upload();
+  await save(PUZZLE, picture.id);
   const { title, occasionDate } = party;
   const wishIds = (await list()).wishes.map((wish) => wish.id);
-  const copy = { listId, draftKey: "copy", title, occasionDate, wishIds };
-  const copied = await owner.query(lists.get, { listId: await owner.mutation(lists.copy, copy) });
-  expect(copied!.wishes.map(({ picture }) => picture)).toEqual([null, null]);
-  expect((await list()).wishes[PUZZLE]!.picture?.id).toBe(id);
+  const args = { listId, draftKey: "copy", title, occasionDate, wishIds };
+  const copyId = await owner.mutation(lists.copy, args);
+  const copy = async () => (await owner.query(lists.get, { listId: copyId }))!;
+  const { revision: listRevision, wishes: copied } = await copy();
+  const { id: wishId, revision, options } = copied[PUZZLE]!;
+  const shareId = await owner.action(shares.publish, {
+    listId: copyId,
+    draftKey: "link",
+    role: "guest",
+    label: "Class",
+    ...plainLink,
+    listRevision,
+    wishes: [{ wishId, revision, optionIds: options.map(({ id }) => id), offerIds: [] }],
+  });
+  const { publicId, secret } = await owner.action(shares.reveal, { shareId });
+  const removeFromCopy = async () => {
+    const { id: wishId, revision } = (await copy()).wishes[PUZZLE]!;
+    await owner.mutation(wishes.withdraw, { wishId, revision });
+  };
+  return { ...context, picture, copy, copyLink: { publicId, secret: secret! }, removeFromCopy };
+}
+
+test("a copied list has the same pictures, each for its own guests", async () => {
+  const { links, picture, list, copy, copyLink, open, session } = await withCopy();
+  const { key, ...shown } = picture;
+  expect((await copy()).wishes.map((wish) => wish.picture)).toEqual([shown, null]);
+  const [parent, guest] = [await session(links.class), await session(copyLink)];
+  expect(await open(links.class, parent, picture.id)).toEqual({ key });
+  expect(await open(copyLink, guest, picture.id)).toEqual({ key });
+  expect(await open(copyLink, parent, picture.id)).toBeNull();
+  expect((await list()).wishes[PUZZLE]!.picture).toEqual(shown);
+});
+
+test("files stay until the last idea with them is gone", async () => {
+  const context = await withCopy();
+  const { links, picture, copyLink, save, states, open, session, sweep, removeFromCopy } = context;
+  const [parent, guest] = [await session(links.class), await session(copyLink)];
+  await save(PUZZLE, null);
+  expect(await open(links.class, parent, picture.id)).toBeNull();
+  expect(await open(copyLink, guest, picture.id)).not.toBeNull();
+  vi.advanceTimersByTime(30 * DAY);
+  expect(await sweep()).toEqual([]);
+  expect(await states()).toEqual(["used"]);
+  await removeFromCopy();
+  expect(await sweep()).toEqual([picture.key]);
+  expect(await states()).toEqual([]);
+});
+
+const { mine, add, update, remove } = api.owner.privateIdeas;
+const SCARF = {
+  profileName: "Grandma",
+  title: "Scarf",
+  details: "",
+  price: null,
+  url: "",
+  note: null,
+  date: null,
+  tags: [],
+};
+
+test("a private idea can have a picture, and share it with a copy on a list", async () => {
+  const { owner, stranger, listId, list, upload, sweep } = await withPictures();
+  const { key, ...picture } = await upload();
+  const ideaId = await owner.mutation(add, { idea: SCARF, pictureId: picture.id });
+  const saved = async () => (await owner.query(mine, {})).ideas[0]!;
+  expect((await saved()).picture).toEqual(picture);
+  // Saving something else leaves it alone.
+  await owner.mutation(update, { ideaId, revision: 1, idea: { ...SCARF, details: "Red" } });
+  expect((await saved()).picture).toEqual(picture);
+  expect(await stranger.query(find, { pictureId: picture.id })).toBeNull();
+
+  await owner.mutation(wishes.add, { listId, wish: simpleWish("Scarf"), pictureId: picture.id });
+  await owner.mutation(update, { ideaId, revision: 2, idea: SCARF, pictureId: null });
+  expect((await saved()).picture).toBeNull();
+  expect(await sweep()).toEqual([]);
+  expect((await list()).wishes.at(-1)!.picture).toEqual(picture);
+
+  const second = await upload();
+  await owner.mutation(update, { ideaId, revision: 3, idea: SCARF, pictureId: second.id });
+  await owner.mutation(remove, { ideaId, revision: 4 });
+  expect(await sweep()).toEqual([second.key]);
+  expect(await owner.query(find, { pictureId: picture.id })).toEqual({ key });
+});
+
+test("no link leads to the picture of a private idea", async () => {
+  const { owner, links, upload, open, session } = await withPictures();
+  const { id: pictureId } = await upload();
+  await owner.mutation(add, { idea: SCARF, pictureId });
+  for (const link of Object.values(links)) {
+    expect(await open(link, await session(link), pictureId)).toBeNull();
+  }
+});
+
+test("a picture from before they could be shared is recognised as used", async () => {
+  const { t, upload, save, list, states, sweep, open, session, links } = await withPictures();
+  const old = await upload();
+  await save(PUZZLE, old.id);
+  const wishId = (await list()).wishes[PUZZLE]!.id;
+  await t.run(async (ctx) => {
+    const id = ctx.db.normalizeId("pictures", old.id)!;
+    await ctx.db.patch("pictures", id, { state: "ready", wishId });
+  });
+  expect(await open(links.class, await session(links.class), old.id)).not.toBeNull();
+  vi.advanceTimersByTime(2 * DAY);
+  expect(await sweep()).toEqual([]);
+  expect(await states()).toEqual(["used"]);
 });

@@ -1,9 +1,9 @@
 import { useConvex } from "convex/react";
 import { useState } from "react";
-import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
-import { useWho } from "./auth.tsx";
+import { useToken, useWho } from "./auth.tsx";
+import { collect } from "./collect.ts";
 import { today } from "./dates.ts";
 import { DeleteAccount } from "./DeleteAccount.tsx";
 import { download } from "./download.ts";
@@ -27,31 +27,21 @@ export function AccountPage() {
 
 function YourData() {
   const convex = useConvex();
+  const getToken = useToken();
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-
-  /** One list after the other, because all of them together can be too much for one answer. */
-  async function collect() {
-    const { listIds, privateIdeas, ...rest } = await convex.query(api.owner.data.overview);
-    const lists = [];
-    for (const listId of listIds) {
-      const list = await convex.query(api.owner.data.list, { listId });
-      if (list) lists.push(list);
-    }
-    const savedAt = new Date().toISOString();
-    return { about: m.data_about(), savedAt, ...rest, lists, privateIdeas };
-  }
 
   async function save() {
     setBusy(true);
     setSaved("");
     setProblem(null);
     try {
-      const text = JSON.stringify(await collect(), null, 2);
-      const name = `wishlist-${today()}.json`;
-      download(new Blob([text], { type: "application/json" }), name);
+      const { file, type, missing } = await collect(convex, getToken);
+      const name = `wishlist-${today()}.${type}`;
+      download(file, name);
       setSaved(m.data_saved({ name }));
+      if (missing > 0) setProblem(m.data_incomplete({ count: missing }));
     } catch (error) {
       setProblem(explain(error));
     }

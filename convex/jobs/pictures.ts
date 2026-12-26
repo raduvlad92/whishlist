@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import { jobFinished, jobStarted } from "../lib/jobRuns.ts";
 import { discard } from "../lib/pictures.ts";
+import { isShown, markUsed } from "../owner/pictures.ts";
 
 /**
  * Only the Worker can delete the files of a picture, so it calls this several times a day. A row
@@ -29,7 +30,7 @@ export const sweep = internalMutation({
     await discardOld(ctx, "ready", now - UNUSED_LIFETIME);
     const removed = await ctx.db
       .query("pictures")
-      .withIndex("by_state_and_wish_and_changed", (q) => q.eq("state", "removed"))
+      .withIndex("by_state_and_changed", (q) => q.eq("state", "removed"))
       .take(STEP);
     if (removed.length === 0) await jobFinished(ctx, "pictures");
     return removed.map(({ _id: id, key }) => ({ id, key }));
@@ -56,9 +57,11 @@ async function discardOld(
 ): Promise<void> {
   const old = await ctx.db
     .query("pictures")
-    .withIndex("by_state_and_wish_and_changed", (q) =>
-      q.eq("state", state).eq("wishId", null).lt("changedAt", before),
-    )
+    .withIndex("by_state_and_changed", (q) => q.eq("state", state).lt("changedAt", before))
     .take(STEP);
-  for (const { _id } of old) await discard(ctx, _id);
+  for (const { _id } of old) {
+    // Never on the word of its state alone. See `wishId` in the schema.
+    if (await isShown(ctx, _id)) await markUsed(ctx, _id);
+    else await discard(ctx, _id);
+  }
 }
