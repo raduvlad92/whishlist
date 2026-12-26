@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { SHOP_IDS } from "../../shared/shops.ts";
 
 export const currency = v.union(
   v.literal("EUR"),
@@ -82,6 +83,9 @@ export const terms = v.array(
     text: v.string(),
   }),
 );
+
+/** A shop whose pages we can read, see shared/shops.ts. */
+export const shopId = v.union(...SHOP_IDS.map((id) => v.literal(id)));
 
 /** One shop that sells an option. */
 export const offer = v.object({

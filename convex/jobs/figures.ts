@@ -107,6 +107,8 @@ const source = v.union(
   v.literal("closedLists"),
   v.literal("wishes"),
   v.literal("batches"),
+  v.literal("batchRows"),
+  v.literal("lookups"),
   v.literal("shares"),
   v.literal("shareGrants"),
   v.literal("commitments"),
@@ -148,6 +150,10 @@ const listOfGift = async (
   const commitment = await ctx.db.get("commitments", commitmentId);
   return commitment ? listOfWish(ctx, commitment.wishId) : undefined;
 };
+const listOfBatch = async (
+  ctx: QueryCtx,
+  { batchId }: { batchId: Id<"batches"> },
+): Promise<MaybeList> => (await ctx.db.get("batches", batchId))?.listId;
 const itsList = (_: QueryCtx, { listId }: { listId: Id<"lists"> }) => listId;
 
 const sources: Record<Source, Read> = {
@@ -175,6 +181,8 @@ const sources: Record<Source, Read> = {
   },
   wishes: added("wishes", () => "ideas", itsList),
   batches: added("batches", () => "pastes", itsList),
+  batchRows: added("batchRows", ({ url }) => (url ? "pastedLinks" : null), listOfBatch),
+  lookups: added("lookups", ({ state }) => pages[state], listOfBatch),
   shares: added("shares", () => "links", itsList),
   shareGrants: added(
     "shareGrants",
@@ -209,6 +217,14 @@ const changes = {
   amount: "pledgesChanged",
   // Somebody corrected a slip.
   undo: null,
+} as const;
+
+const pages = {
+  read: "pagesRead",
+  failed: "pagesFailed",
+  waiting: null,
+  running: null,
+  dropped: null,
 } as const;
 
 const mails = { link: "linksMailed", reminder: "reminders" } as const;

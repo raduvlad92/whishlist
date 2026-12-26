@@ -6,6 +6,7 @@ A private place to save gift ideas and coordinate who gets what across groups.
 
 - [Product requirements](docs/PRD.md)
 - [Implementation plan and progress](docs/implementation-plan.md)
+- [Shops whose pages we can read](docs/shops.md)
 - [Deployment](docs/deployment.md), online at <https://wishlist.deletecookies.dev>
 
 ## Run it
@@ -21,6 +22,7 @@ npm run seed    # in another: adds Leo's birthday and prints its three links
 Open the class link in one browser and the family link in another, then reserve something.
 
 Emails to guests are never really sent from your machine. Their links appear in the first terminal.
+Shops are never really asked either. `scripts/shops.mjs` answers in their place.
 
 To organise lists, open the address that `npm run dev` prints. Signing in only asks for a name,
 and every name is a separate account. This works on your machine only.

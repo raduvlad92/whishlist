@@ -5,7 +5,9 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { exportJWK, generateKeyPair } from "jose";
 import { randomSecret } from "../shared/crypto.ts";
+import { SHOPS } from "../shared/shops.ts";
 import { MAILBOX, startMailbox } from "./mailbox.mjs";
+import { SHOP_PROXY, startShops } from "./shops.mjs";
 
 const KEYS_FILE = ".local/keys.json";
 const isWindows = process.platform === "win32";
@@ -64,6 +66,9 @@ writeFileSync(
     // Where the tests run. `npm run dev` has another port, which it shows in the terminal.
     "APP_URL=http://127.0.0.1:4173",
     `RESEND_URL=${MAILBOX}`,
+    // Set SHOPS=none in the terminal to see the app without any.
+    `SHOPS=${process.env.SHOPS || Object.keys(SHOPS).join(" ")}`,
+    `SHOP_PROXY=${SHOP_PROXY}`,
   ].join("\n"),
 );
 await run("npx convex env set --force --from-file .local/convex.env");
@@ -83,6 +88,7 @@ writeFileSync(
 );
 
 startMailbox();
+startShops();
 const backend = start("npx convex dev --tail-logs disable", ["ignore", "inherit", "pipe"]);
 let task;
 const finish = (code) => {

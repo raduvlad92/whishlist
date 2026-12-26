@@ -20,7 +20,9 @@ export type Attention =
   /** An account was deleted, but its email address is still at Clerk. */
   | "sign_in_left"
   /** Emails to guests don't get through, or there were as many as we may send in a day. */
-  | "mail_failing";
+  | "mail_failing"
+  /** We can't read most pages of a shop any more. */
+  | "shops_failing";
 
 /** `ok` is about right now: whether the app answers at all. */
 export type Health = { ok: boolean; attention: Attention[] };

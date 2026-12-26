@@ -7,6 +7,10 @@ export const FIGURES = [
   "lists",
   "ideas",
   "pastes",
+  "pastedLinks",
+  /** Pages of shops that gave us a name, and those that did not. */
+  "pagesRead",
+  "pagesFailed",
   "links",
   "linksOff",
   /** Browsers that opened a link for the first time. */

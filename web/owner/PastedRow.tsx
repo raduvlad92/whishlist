@@ -2,7 +2,7 @@ import { useMutation } from "convex/react";
 import { useId, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api.js";
 import type { Id } from "../../convex/_generated/dataModel";
-import { amountText, formatPrice, parseAmount } from "../../shared/money.ts";
+import { amountText, formatPrice, parseAmount, type Price } from "../../shared/money.ts";
 import { parseShopLink, shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { regionalLocale } from "../ui/language.ts";
@@ -10,6 +10,7 @@ import { AmountField } from "../ui/AmountField.tsx";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { ShopLink } from "../ui/Shops.tsx";
+import { formatDay } from "./dates.ts";
 import { JoinForm } from "./JoinForm.tsx";
 import type { OwnList } from "./ListPage.tsx";
 import { explain } from "./refusals.ts";
@@ -29,6 +30,7 @@ export function PastedRow({ row, batchId, list }: Props) {
   const add = useMutation(api.owner.imports.add);
   const accept = useMutation(api.owner.imports.accept);
   const skip = useMutation(api.owner.imports.skip);
+  const lookAgain = useMutation(api.owner.imports.lookAgain);
 
   const { id: rowId, status } = row;
   const link = parseShopLink(row.url);
@@ -53,6 +55,9 @@ export function PastedRow({ row, batchId, list }: Props) {
 
   const isDecided = status === "added" || status === "skipped";
   const note = noteFor(row);
+  const shopNote = row.shopProblem && shopNotes[row.shopProblem]();
+  const canLookAgain = row.shopProblem === "unreadable" || row.shopProblem === "limit";
+  const canJoin = status === "ready" || status === "unnamed" || status === "duplicate";
   return (
     <article
       aria-labelledby={headingId}
@@ -94,12 +99,26 @@ export function PastedRow({ row, batchId, list }: Props) {
                 {m.view_shop({ shop: shopHost(link) })}
               </ShopLink>
             )}
-            {row.price && (
-              <span className="text-muted">{formatPrice(row.price, regionalLocale())}</span>
-            )}
+            {row.price && <span className="text-muted">{priceOf(row.price, row.seenAt)}</span>}
           </div>
           {status === "bad_link" && row.title && <p className="wrap-anywhere">{row.url}</p>}
           {note && <p className="font-medium">{note}</p>}
+          {shopNote && (
+            <div className="flex flex-wrap items-center gap-x-2">
+              <p className="text-muted">{shopNote}</p>
+              {canLookAgain && (
+                <Button
+                  look="quiet"
+                  className="-ml-2"
+                  disabled={busy}
+                  aria-label={m.look_again({ name })}
+                  onClick={() => void run(() => lookAgain({ rowId }))}
+                >
+                  {m.try_again()}
+                </Button>
+              )}
+            </div>
+          )}
           {form === "edit" && <EditForm row={row} list={list} onDone={closeForm} />}
           {form === "join" && <JoinForm row={row} list={list} onDone={closeForm} />}
           {form === null && (
@@ -130,7 +149,7 @@ export function PastedRow({ row, batchId, list }: Props) {
               >
                 {m.edit()}
               </Button>
-              {list.wishes.length > 0 && status !== "bad_link" && status !== "no_link" && (
+              {list.wishes.length > 0 && canJoin && (
                 <Button look="quiet" disabled={busy} onClick={() => setForm("join")}>
                   {m.join_idea()}
                 </Button>
@@ -152,6 +171,19 @@ export function PastedRow({ row, batchId, list }: Props) {
   );
 }
 
+const shopNotes = {
+  unreadable: m.shop_unreadable,
+  several_prices: m.shop_several_prices,
+  no_price: m.shop_no_price,
+  limit: m.shop_limit,
+};
+
+/** A price that a shop showed says when, because it may be another one by now. */
+function priceOf(known: Price, seenAt: number | null): string {
+  const price = formatPrice(known, regionalLocale());
+  return seenAt ? m.price_seen({ price, date: formatDay(seenAt, regionalLocale()) }) : price;
+}
+
 function noteFor({ status, match }: BatchRow): string | null {
   switch (status) {
     case "added":
@@ -162,6 +194,8 @@ function noteFor({ status, match }: BatchRow): string | null {
       return m.row_bad_link();
     case "no_link":
       return m.row_no_link();
+    case "fetching":
+      return m.row_fetching();
     case "unnamed":
       return m.row_unnamed();
     case "ready":
@@ -182,9 +216,14 @@ type FormProps = { row: BatchRow; list: OwnList; onDone: () => void };
 
 function EditForm({ row, list, onDone }: FormProps) {
   const edit = useMutation(api.owner.imports.edit);
-  const [title, setTitle] = useState(row.title);
-  const [url, setUrl] = useState(row.url);
-  const [amount, setAmount] = useState(row.price ? amountText(row.price, regionalLocale()) : "");
+  // What nobody has touched follows the row, because the shop's answer may come in the meantime.
+  const [typed, setTyped] = useState<{ title?: string; url?: string; amount?: string }>({});
+  const { title, url, amount } = {
+    title: row.title,
+    url: row.url,
+    amount: row.price ? amountText(row.price, regionalLocale()) : "",
+    ...typed,
+  };
   const currency = row.price?.currency ?? list.currency;
   const amountMinor = parseAmount(amount);
   const errors = {
@@ -209,7 +248,7 @@ function EditForm({ row, list, onDone }: FormProps) {
               value={title}
               maxLength={120}
               autoComplete="off"
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) => setTyped({ ...typed, title: event.target.value })}
             />
           )}
         </Field>
@@ -217,7 +256,7 @@ function EditForm({ row, list, onDone }: FormProps) {
           label={m.price_in({ currency })}
           error={showErrors ? errors.amount : undefined}
           value={amount}
-          onChange={setAmount}
+          onChange={(amount) => setTyped({ ...typed, amount })}
         />
       </div>
       <Field label={m.shop_link_optional()} error={showErrors ? errors.url : undefined}>
@@ -227,7 +266,7 @@ function EditForm({ row, list, onDone }: FormProps) {
             type="url"
             value={url}
             autoComplete="off"
-            onChange={(event) => setUrl(event.target.value)}
+            onChange={(event) => setTyped({ ...typed, url: event.target.value })}
           />
         )}
       </Field>

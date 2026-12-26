@@ -1,10 +1,13 @@
 import { v } from "convex/values";
 import { readPaste } from "../../shared/paste.ts";
 import { assess, isDecided } from "../../shared/pasteReview.ts";
+import { SHOPS } from "../../shared/shops.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
 import { LIMITS, pastedRow, pastedText, type WishInput, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
+import { lookUp } from "../jobs/lookups.ts";
+import { shopsOn } from "../lib/shopPages.ts";
 import { price } from "../lib/validators.ts";
 import { insertWish, listedWishes, optionsOf, saveOptions, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
@@ -66,9 +69,13 @@ export const get = query({
       listId: list._id,
       /** How many more were pasted than one batch can hold. */
       waiting: readPaste(batch.rest).length,
-      rows: rows.map(({ _id, position, text, title, url, price }, index) => {
-        const row = { id: _id, position, text, title, url, price };
-        return { ...row, ...assessed[index]! };
+      /** Shops that names and prices are taken from. */
+      shops: shopsOn().map((id) => SHOPS[id].name),
+      rows: rows.map((row, index) => {
+        const { _id: id, position, text, title, url, price } = row;
+        const { seenAt = null, shopProblem = null } = row;
+        const shown = { id, position, text, title, url, price, seenAt, shopProblem };
+        return { ...shown, ...assessed[index]! };
       }),
     };
   },
@@ -126,6 +133,7 @@ async function saveBatch(
     const undecided = { price: null, accepted: false, skipped: false, wishId: null };
     await ctx.db.insert("batchRows", { batchId, position: index + 1, ...row, ...undecided });
   }
+  await lookUp(ctx, list, await rowsOf(ctx, batchId));
   return batchId;
 }
 
@@ -277,13 +285,39 @@ export const edit = mutation({
     row: v.object({ title: v.string(), url: v.string(), price: v.union(price, v.null()) }),
   },
   handler: async (ctx, { rowId, row: input }): Promise<null> => {
-    const { row, batch } = await requireRow(ctx, rowId);
+    const { row, batch, list } = await requireRow(ctx, rowId);
     if (row.wishId) return null;
     const fields = check(pastedRow, input);
-    // Saving without a link means that it is not needed. A different link is a new question.
-    const accepted = !fields.url || (row.accepted && fields.url === row.url);
-    await ctx.db.patch("batchRows", row._id, { ...fields, accepted, skipped: false });
+    const isSameLink = fields.url === row.url;
+    const isSamePrice =
+      fields.price?.amountMinor === row.price?.amountMinor &&
+      fields.price?.currency === row.price?.currency;
+    await ctx.db.patch("batchRows", row._id, {
+      ...fields,
+      // Saving without a link means that it is not needed. A different link is a new question.
+      accepted: !fields.url || (row.accepted && isSameLink),
+      skipped: false,
+      // From now on it says what the organiser wants, even if the shop answers later.
+      lookupId: undefined,
+      shopProblem: undefined,
+      seenAt: isSameLink && isSamePrice ? row.seenAt : undefined,
+    });
+    if (!isSameLink && !fields.price) {
+      await lookUp(ctx, list, [(await ctx.db.get("batchRows", row._id))!]);
+    }
     await updateDone(ctx, batch._id);
+    return null;
+  },
+});
+
+/** Looks at the shop's page once more, after that did not work. */
+export const lookAgain = mutation({
+  args: { rowId: v.string() },
+  handler: async (ctx, { rowId }): Promise<null> => {
+    const { row, list } = await requireRow(ctx, rowId);
+    const { shopProblem } = row;
+    if (isDecided(row) || (shopProblem !== "unreadable" && shopProblem !== "limit")) return null;
+    await lookUp(ctx, list, [row]);
     return null;
   },
 });

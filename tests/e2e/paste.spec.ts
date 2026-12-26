@@ -96,6 +96,54 @@ test("a mixed paste keeps every row through a reload and adds each idea once", a
   await expect(ideaRow(page, "Toy 27")).toHaveCount(1);
 });
 
+test("the shop's page gives the name and the price, and what was typed first stays", async ({
+  page,
+}) => {
+  await openLeosList(page);
+  await paste(
+    page,
+    [
+      "https://www.ikea.com/de/de/p/slow-toy-train-12345678/",
+      "Socks for Leo https://www.tchibo.de/products/1/socks-sizes",
+      "https://www.tchibo.de/products/2/kite-gone",
+      "https://www.tchibo.de/products/3/moved-story-book",
+      "https://example.com/wooden-blocks",
+    ].join("\n"),
+  );
+  await expect(page.getByText(/for links to hugendubel\.de, ikea\.com\/de/)).toBeVisible();
+  const progress = page.getByRole("status");
+  await expect(progress).toHaveText("Looking at the shops’ pages…");
+  const train = row(page, /^1\. /);
+  await expect(train).toContainText("Looking at the shop’s page…");
+  await expect(train.getByRole("button", { name: /^Add / })).toHaveCount(0);
+  await press(train, "Edit Slow toy train");
+  await train.getByLabel("What is it?").fill("A train");
+  // The shop answers while the form is open.
+  await expect(train.getByLabel("Price in EUR")).toHaveValue("19.99", { timeout: 15_000 });
+  await expect(train.getByLabel("What is it?")).toHaveValue("A train");
+  await expect(progress).toHaveText("We’ve looked at the shops’ pages.");
+  await expectAccessible(page);
+  await press(train, "Save");
+  await expect(row(page, "1. A train")).toContainText(/€19\.99 · Seen on \w+ \d+, \d{4}/);
+
+  const socks = row(page, "2. Socks for Leo");
+  await expect(socks).toContainText("The price depends on the size or version.");
+  const kite = row(page, "3. Kite gone");
+  await expect(kite).toContainText("We couldn’t read the shop’s page.");
+  await press(kite, "Try again: Kite gone");
+  await expect(page.getByRole("heading", { name: "3. Kite gone" })).toBeFocused();
+  await expect(kite).toContainText("We couldn’t read the shop’s page.");
+  await expect(row(page, "4. Story book, from the shop")).toContainText("€19.99 · Seen on");
+  await expect(row(page, "5. Wooden blocks")).not.toContainText("Seen on");
+  await expectAccessible(page);
+
+  await button(page, "Add 5 ready ideas").click();
+  await expect(heading(page, "Everything here is decided")).toBeFocused();
+  await page.getByRole("link", { name: "Back to the list" }).click();
+  await expect(ideaRow(page, "A train")).toContainText("€19.99");
+  await expect(ideaRow(page, "Story book, from the shop")).toContainText("€19.99");
+});
+
 test("a pasted link can become another shop or another option", async ({ page }) => {
   await openLeosList(page);
   await paste(

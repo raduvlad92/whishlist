@@ -1,8 +1,10 @@
 import { v } from "convex/values";
 import type { Attention } from "../shared/health.ts";
 import { KEPT_AFTER_CLOSING } from "../shared/lists.ts";
+import type { ShopId } from "../shared/shops.ts";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { isPaused } from "./lib/pauses.ts";
+import { shopsOn } from "./lib/shopPages.ts";
 import { countRecent, PER_DAY } from "./mail/outbox.ts";
 
 /** What somebody has to look into. See shared/health.ts. */
@@ -15,6 +17,10 @@ const TOO_MANY_FAILURES = 5;
 const TOO_MANY_REFUSALS = 3;
 /** By then, more than an hour has passed. */
 const TOO_MANY_ATTEMPTS = 4;
+/** Of one shop within a day, if no more than that could be read. A few are always gone. */
+const TOO_MANY_PAGES = 5;
+/** Counting more would not change the answer much. */
+const ENOUGH_PAGES = 100;
 
 export const attention = internalQuery({
   args: { now: v.number() },
@@ -91,6 +97,24 @@ const checks: Record<Attention, (ctx: QueryCtx, now: number) => Promise<boolean>
   },
 
   mail_failing: isMailFailing,
+
+  shops_failing: async (ctx, now) => {
+    const recent = (shop: ShopId, state: "read" | "failed") =>
+      ctx.db
+        .query("lookups")
+        .withIndex("by_shop_and_state", (q) =>
+          q
+            .eq("shop", shop)
+            .eq("state", state)
+            .gt("_creationTime", now - DAY),
+        )
+        .take(ENOUGH_PAGES);
+    for (const shop of shopsOn()) {
+      const failed = (await recent(shop, "failed")).length;
+      if (failed >= TOO_MANY_PAGES && failed >= (await recent(shop, "read")).length) return true;
+    }
+    return false;
+  },
 };
 
 async function isMailFailing(ctx: QueryCtx, now: number): Promise<boolean> {

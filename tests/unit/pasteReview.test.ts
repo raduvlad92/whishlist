@@ -66,10 +66,27 @@ test("only a repeated row is held back, and only while the first one is undecide
 });
 
 test("sizes of the same product stay separate rows, and names of nothing never match", () => {
-  const sizes = [row(1, "Blue jumper", `${MOON}?size=128`), row(2, "Blue jumper", `${MOON}?size=140`)];
+  const sizes = [
+    row(1, "Blue jumper", `${MOON}?size=128`),
+    row(2, "Blue jumper", `${MOON}?size=140`),
+  ];
   expect(assess(sizes, [])[1]?.match).toEqual({ sameLink: false, idea: null, row: 1 });
   expect(statuses([row(1, "", `${MOON}?id=1`), row(2, "", `${MOON}?id=2`)])).toEqual([
     "unnamed",
     "unnamed",
   ]);
+});
+
+test("while the shop is asked, a row waits, unless its link already says that it repeats something", () => {
+  const waiting = { lookupId: "lookup" };
+  const moon = row(1, "Moon", "https://example.com/m", waiting);
+  expect(statuses([moon], [puzzle])).toEqual(["fetching"]);
+  expect(statuses([row(1, "", "https://example.com/m", waiting)])).toEqual(["fetching"]);
+  expect(statuses([row(1, "Moon", MOON, waiting)], [puzzle])).toEqual(["duplicate"]);
+  // Kept although it repeats something. The name can still change.
+  expect(statuses([row(1, "Moon", MOON, { ...waiting, accepted: true })], [puzzle])).toEqual([
+    "fetching",
+  ]);
+  expect(statuses([{ ...moon, skipped: true }])).toEqual(["skipped"]);
+  expect(statuses([{ ...moon, lookupId: undefined }], [puzzle])).toEqual(["duplicate"]);
 });
