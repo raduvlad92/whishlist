@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import tailwindcss from "@tailwindcss/vite";
@@ -6,7 +7,13 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { localSignIn } from "./scripts/localSignIn.ts";
 
-/** Fails the build if the guest page could load sign-in code or talk to Convex directly. */
+/** All the code of the guest page, compressed. More than this, and it gets slow on a weak phone. */
+const GUEST_BUDGET_KB = 115;
+
+/**
+ * Fails the build if the guest page could load sign-in code or talk to Convex directly, or if it
+ * has become too large.
+ */
 function guestBundleGuard(): Plugin {
   const forbidden = /node_modules\/(@clerk|convex|react-router|zod)\/|\/web\/owner\/|\/convex\//;
   return {
@@ -20,27 +27,34 @@ function guestBundleGuard(): Plugin {
       );
       if (queue.length === 0) this.error("The guest page is missing from the build.");
       const reachable = new Set(queue);
+      let bytes = 0;
       for (const name of reachable) {
         const file = bundle[name];
         if (file?.type !== "chunk") continue;
         const leak = file.moduleIds.find((id) => forbidden.test(id.replaceAll("\\", "/")));
         if (leak) this.error(`The guest page must not include ${leak}`);
+        bytes += gzipSync(file.code).length;
         for (const next of [...file.imports, ...file.dynamicImports]) reachable.add(next);
+      }
+      const size = Math.round(bytes / 1000);
+      if (size > GUEST_BUDGET_KB) {
+        this.error(`The guest page has ${size} KB of code, more than ${GUEST_BUDGET_KB} KB.`);
       }
     },
   };
 }
 
-/** Puts web/start.js into both pages, before anything that it has to notice. */
-function startScript(): Plugin {
+/** Puts scripts that can't wait for the app into the pages themselves, where they are named. */
+function inlineScripts(): Plugin {
   return {
-    name: "start-script",
+    name: "inline-scripts",
     transformIndexHtml: {
       order: "post",
-      handler: (html) => {
-        const script = `<script>${readFileSync("web/start.js", "utf8")}</script>`;
-        return html.replace("<!-- web/start.js -->", () => script);
-      },
+      handler: (html) =>
+        html.replace(
+          /<!-- (web\/.+\.js) -->/g,
+          (_, file) => `<script>${readFileSync(file, "utf8")}</script>`,
+        ),
     },
   };
 }
@@ -61,7 +75,7 @@ export default defineConfig({
     tailwindcss(),
     cloudflare(),
     guestBundleGuard(),
-    startScript(),
+    inlineScripts(),
   ],
   environments: {
     client: {

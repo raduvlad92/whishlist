@@ -282,7 +282,7 @@ What stays open is in [8 Risks](#8-risks).
 | What fails | What happens | Tested in |
 | --- | --- | --- |
 | **An update is on its way.** For some seconds, one place at Cloudflare has the new version and another one the old. A page can then ask for files that are not there | The files of every version are in a bucket before anything else changes. Whatever a version doesn't have, the Worker takes from there (`worker/releases.ts`). So a page that was opened days ago can still load its other parts as well | `worker.test.ts` |
-| **A file of the app gets lost on the way**, or never arrives | The page loads itself again, once. If that doesn't help, or nothing has happened for ten seconds, it says so and has a button to try again. This is in the page itself (`web/start.js`), because nothing else is certain to be there. Its text is the only one that the content policy allows by its hash. The part of the address that opens a list stays | `start.spec.ts` |
+| **A file of the app gets lost on the way**, or never arrives | The page loads itself again, once. If that doesn't help, or nothing has happened for ten seconds, it says so and has a button to try again. This is in the page itself (`web/start.js`), because nothing else is certain to be there. The content policy allows it by the hash of its text. The part of the address that opens a list stays | `start.spec.ts` |
 | **A page breaks** because of a mistake of ours | A message instead of white, for guests and organisers (`Boundary.tsx`) | `start.spec.ts`, `account.spec.ts` |
 | **Convex does not answer the Worker** | The Worker repeats a change once, with the same request key. If that fails too, the guest is told that we don't know, and can check. Nothing ever says "reserved" without an answer | `worker.test.ts`, `guest.spec.ts` |
 | **The answer to a guest gets lost** | Checking again sends the same request key, so the first attempt counts and there is no second one | `guest.spec.ts`, `reservation.test.ts` |
@@ -290,6 +290,25 @@ What stays open is in [8 Risks](#8-risks).
 | **A clean-up or a nightly job stops half-way** | The next run goes on, and `/healthz` says so if none gets to its end | `retention.test.ts`, `health.test.ts` |
 
 Email and shop pages join this list as soon as they exist.
+
+### 4.15 How fast it is
+
+Measured in Chromium as a weak phone: four times slower than this computer, 1.6 Mbit/s and 150 ms for each request. The list had 30 ideas, 20 pictures and a cover. A phone needs up to half a second more for its first connection, which this leaves out. Files were compressed as on the live site.
+
+| What | Goal (PRD §8) | Measured |
+| --- | --- | --- |
+| Guest page: the largest thing on screen is there | Under 2.5 s for three of four visits | 1.4 s, before the changes below 1.8 s |
+| Guest page: the first gift can be chosen | | 1.2 s, before 1.6 s |
+| Guest page: answers to a tap | Under 0.2 s | 0.04 s |
+| Guest page: things move while it loads | | Nothing does |
+| From the tap to "Reserved for you" | Under 1.5 s for 19 of 20 | 0.23 s, with the server on the same computer |
+| Start page for organisers, on the live site | | 2.0 s |
+
+- **The page asks for the list itself** (`web/guest/early.js`), while the app is still on its way. The app takes over that answer and asks nothing again. Like `web/start.js`, this script is part of the page, and the content policy allows it by its hash. Only the guest page may run it.
+- **The cover loads first.** Pictures of ideas wait until they are nearly on screen.
+- **The code of the guest page has a limit.** The build fails if it has more than 115 KB, compressed. It has 105 now, and three quarters of that are React.
+
+These are measurements on one computer. Guest pages send us no timings, so how fast they are for real visitors has to be seen on the phones of the pilot.
 
 ## 5. Milestones and tickets
 
@@ -369,7 +388,7 @@ The two tracks are independent and can run in parallel.
 | 10 | Account export and deletion, retention sweeps, including batches that are finished. *Done, see 4.7. Guests' addresses join with ticket 7. Alerts for deletions that got stuck came with ticket 11* | §10.2, T14 |
 | 11 | Reports, restricted support view, `/healthz`, alerts. *Done, see 4.8 and 4.9* | §10.2 |
 | 12 | Product events, usage meter, limits, feature switches. *Done, see 4.10 and 4.11. R2 and email join with B2 and ticket 7* | §9.5, §11 |
-| 13 | Hardening: failure injection, accessibility, performance, security review. *The review and what it found are done, see 4.13. So are failures, including the few seconds after a deployment in which new visitors could get an empty page, see 4.14. So is accessibility, see [design.md](design.md#accessibility). Performance is left* | T10, T15, §8 |
+| 13 | Hardening: failure injection, accessibility, performance, security review. *The review and what it found are done, see 4.13. So are failures, including the few seconds after a deployment in which new visitors could get an empty page, see 4.14. So is accessibility, see [design.md](design.md#accessibility). Performance is done as far as it can be measured without real visitors, see 4.15* | T10, T15, §8 |
 
 Tickets 1, 4, 5 and 6 are independent. Ticket 9 needs 2, ticket 10 needs 7 and 8, ticket 13 comes last.
 

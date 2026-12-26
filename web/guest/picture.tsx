@@ -16,6 +16,7 @@ export const coverOf = (publicId: string, cover: Picture | null) =>
           src={addressOf(publicId, cover, size)}
           alt=""
           className={className}
+          isUrgent
         />
       )
     : undefined;

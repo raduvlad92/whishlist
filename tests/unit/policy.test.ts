@@ -13,13 +13,19 @@ const allowed = (policy: string, directive: string) =>
     .slice(1);
 
 // Browsers treat every kind of line ending as the same one.
-const start = readFileSync("web/start.js", "utf8").replaceAll("\r\n", "\n");
-const startHash = `'sha256-${createHash("sha256").update(start).digest("base64")}'`;
+const read = (file: string) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+const hashOf = (text: string) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
+const start = read("web/start.js");
+const startHash = hashOf(start);
 
-test("pages may only contain the script that they start with", () => {
-  for (const policy of [guestPolicy, ownerPolicy(CONVEX, undefined)]) {
-    expect(allowed(policy, "script-src")).toEqual(["'self'", startHash]);
-  }
+test("pages may only contain the scripts that they start with", () => {
+  const own = allowed(ownerPolicy(CONVEX, undefined), "script-src");
+  expect(own).toEqual(["'self'", startHash]);
+  expect(allowed(guestPolicy, "script-src")).toEqual([
+    "'self'",
+    startHash,
+    hashOf(read("web/guest/early.js")),
+  ]);
 });
 
 test("it says the same as the app does when something can't be loaded", () => {
