@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 and 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1, 4, 5, 6, 8 and 10 are done: ideas can also be *Something like this*, *Surprise me* or an experience, a link can have a greeting, a last day and a QR code, and a list can have one of three looks. Organisers can download their data and delete their account, and what is no longer needed is deleted every night. Everything is available in English, German, Italian and Romanian, and a link can have a language of its own. The translations still need a native speaker. Ideas and private ideas can have a picture, which copies take along and the downloaded data contains (B2). A list can have a cover picture of your own (ORG-02). A2 and A5 are done as far as they go without fetching. Reading names, prices and pictures from shop pages (A3, A4) waits for the import probe in M0 ticket 5 and the permission review per shop.
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 and 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1, 4, 5, 6, 8 and 10 are done: ideas can also be *Something like this*, *Surprise me* or an experience, a link can have a greeting, a last day and a QR code, and a list can have one of three looks. Organisers can download their data and delete their account, and what is no longer needed is deleted every night. Everything is available in English, German, Italian and Romanian, and a link can have a language of its own. The translations still need a native speaker. Ideas and private ideas can have a picture, which copies take along and the downloaded data contains (B2). A list can have a cover picture of your own (ORG-02). The app can read names and prices from the pages of five shops (A2 to A5), but none of them is switched on until somebody has decided that we may ([shops.md](shops.md)).
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -64,8 +64,9 @@ convex/
   owner/     Public functions. Identity required. Never import coordination/
   guest/     Internal functions only, reached through http.ts
   coordination/  What guests chose. Only behind a spoiler warning
-  jobs/      Imports, mail, media cleanup, deletion
-worker/      Guest API, media, import fetcher, service token, throttling, /healthz
+  jobs/      Looking at shops' pages, media cleanup, deletion, figures
+  mail/      Emails to guests
+worker/      Guest API, media, service token, throttling, /healthz
 web/
   owner/     Signed-in app. Loads Clerk and the Convex client
   guest/     Separate entry point. Loads neither
@@ -157,7 +158,7 @@ These are added:
 | `batchRows` | The pasted entries of a batch, until the organiser has decided about each. What a row still needs is worked out from the current list on every read and never stored, so it cannot be out of date |
 | `contacts` | An email address that a guest left with a gift, encrypted, with its reference and the reminder they asked for (4.16) |
 | `outbox` | One row for each email, written before it is sent. It says which contact it is for and how sending went, but neither the address nor the text (4.16) |
-| `quotas` | Import counters per owner. Uploads and emails need none, because their rows in `pictures` and `outbox` can be counted |
+| `lookups` | The PRD's `jobs`. One row for each page of a shop that is looked at for a batch (4.17). Counting them, like uploads in `pictures` and emails in `outbox`, makes the PRD's `quotas` unnecessary |
 | `pictures` | The PRD's `media`. One row for each uploaded picture, until its files are gone (4.12) |
 | `reports`, `auditEvents` | What was reported about links, and what operators did (4.9) |
 | `jobRuns`, `failures` | When scheduled jobs last ran, and requests by guests that got no answer (4.8) |
@@ -177,7 +178,7 @@ These are added:
 | Emails in `outbox` | After 7 days |
 | An organiser's browser session, with its reveals | 30 days after the last visit |
 | Request keys | After 7 days |
-| Pasted links | Six days after the last decision, so that the seven days in the PRD are never exceeded. Undecided ones 30 days after the last decision. Closing the list counts as the last decision |
+| Pasted links | Six days after the last decision, so that the seven days in the PRD are never exceeded. Undecided ones 30 days after the last decision. Closing the list counts as the last decision. What we know about looking at their pages goes with them |
 | Requests that got no answer | After 14 days |
 | Reports about links, and what operators did | 90 days after the decision. Reports also go with the account. Open ones stay until somebody has decided |
 | Values in `shareMarkers` | After a day, except for the newest of each share |
@@ -222,7 +223,7 @@ Missing until M4: a contact address, for organisers whose link was stopped and f
 
 ### 4.10 Switches and limits
 
-- **Five things can be switched off** with the setting `PAUSED` at Convex: `everything`, `links` (creating new ones), `accounts` (new people), `pictures` (uploading more) and `mail` (sending any). `shared/pauses.ts` names them, and [deployment.md](deployment.md#switching-things-off) says when to use which. Importers get a switch of their own as soon as they exist.
+- **Five things can be switched off** with the setting `PAUSED` at Convex: `everything`, `links` (creating new ones), `accounts` (new people), `pictures` (uploading more) and `mail` (sending any). `shared/pauses.ts` names them, and [deployment.md](deployment.md#switching-things-off) says when to use which. Shops are the other way round: each is off until the setting `SHOPS` names it ([shops.md](shops.md)).
 - It is a setting and not a row in a table, because restoring a backup replaces the tables, and that is when everything has to stay off. It works at once, without a deployment.
 - **`everything`** stops guests at `convex/http.ts` and organisers at `findAccount`, which all of their functions go through. Nothing is written any more, not even that a request failed. Pages that are open notice within ten seconds. A link that was opened meanwhile keeps its secret in the address, so trying again works. Only `/healthz` and the support page go on.
 - **`links`, `accounts` and `pictures`** never touch what exists: links go on working and can be changed, pictures stay, and whoever has an account can do everything else. Someone new keeps the list they have started on their device, and can delete the email address they signed in with.
@@ -231,7 +232,7 @@ Missing until M4: a contact address, for organisers whose link was stopped and f
 
 ### 4.11 Figures and usage
 
-- **Every night, `convex/jobs/figures.ts` counts the days that are over** and keeps one row of plain numbers for each, in UTC. It counts what is stored anyway: new accounts, lists, ideas and links, browsers that opened one, gifts, pledges, and what became of them, links sent by email and reminders. So these events cannot be lost or counted twice, and using the app costs nothing extra.
+- **Every night, `convex/jobs/figures.ts` counts the days that are over** and keeps one row of plain numbers for each, in UTC. It counts what is stored anyway: new accounts, lists, ideas and links, browsers that opened one, gifts, pledges, and what became of them, links sent by email and reminders, pasted links and pages of shops that could be read or not. So these events cannot be lost or counted twice, and using the app costs nothing extra.
 - **Four things leave no other trace:** an attempt that came too late, a private link that was used, a link that was turned off, and an organiser who looked at what was chosen. For these, a row in `happenings` says what happened and nothing else. An attempt still writes nothing in its own transaction, so it is never in anyone's way.
 - **The most important figure** is how many newly shared lists had something chosen from them within a week. It is worked out for each day once that week is over. A gift that was given up does not count.
 - **Operators' own lists are left out of all of it.** They are often for trying something out. Above all, whoever reads the figures may be waiting for a surprise of their own.
@@ -332,6 +333,20 @@ A guest can have the private link to a gift sent to them, and be reminded once. 
 
 What we don't notice: an email that Resend accepted and that came back later. It would tell us through a webhook, which is worth building once there are more than a few emails a day.
 
+### 4.17 Looking at shops' pages
+
+Somebody who pastes a link should not have to type what is written there. This works for a few named shops, and only if they are switched on. [shops.md](shops.md) says which, how well, and what they allow.
+
+- **A row waits while its page is looked at,** and says so. It can be edited or skipped at any time. Whatever the organiser typed stays, even if the answer comes while the form is open.
+- **Only what a page says to machines counts** (`shared/productPage.ts`): the product data that shops publish for search engines. We never guess from the rest of the page. If the price depends on the size and the link does not say which, the row says that, and no price is filled in.
+- **A price from a shop says when we saw it,** because it does not follow the shop afterwards.
+- **We take the name and the price,** and nothing else. Pictures belong to the shop or the maker. For everything else that the PRD lists, such as the brand or the article number, there is no place where anyone would see it.
+- **Each page is a row in `lookups`** (`convex/jobs/lookups.ts`), and rows of a batch with the same page share one. At most two run at one shop and four for one batch. An attempt that has not come back after 30 seconds is given up. If a shop has trouble, there are two more attempts, after 5 and 20 seconds.
+- **A shop that turns us away is left alone for an hour.** Nothing tries to get around it.
+- **Only product pages are ever requested** (`shared/shops.ts`), without cookies and with an honest name. Of the parameters in a link, only the one that selects a variant is sent. A redirect has to lead to another product page of the same shop. After eight seconds or three megabytes, it is over.
+- **Limits:** 100 pages a day for one organiser.
+- On this machine, `scripts/shops.mjs` stands in for the shops, so no test ever asks a real one.
+
 ## 5. Milestones and tickets
 
 Each ticket lists what proves it done. IDs in brackets refer to the PRD.
@@ -344,13 +359,13 @@ Each ticket lists what proves it done. IDs in brackets refer to the PRD.
 | 2 | **Leo's puzzle in Convex.** Three options, two shares, the reservation mutation (RSV-01) | 50 parallel attempts through both shares leave one holder. Replaying the winner returns the same receipt. Reusing its key with another payload fails | Done |
 | 3 | Worker guest path: exchange, session, service token, minimal guest page | Reserving Mars in one browser closes Moon in another. The class response never contains Galaxy | Done |
 | 4 | Deploy to a test environment and try real phones | A results table for WhatsApp, SMS, iMessage and QR scanners on iOS and Android: does the secret survive, and does the cookie persist after reopening | Online. Phones missing |
-| 5 | Import probe on five merchant domains | Per domain: structured data present, blocked or not, CPU time used, permission status | |
+| 5 | Import probe on five merchant domains | Per domain: structured data present, blocked or not, CPU time used, permission status | Done, results in [shops.md](shops.md). Missing: whether they answer our servers, and a decision about permission |
 | 6 | Image probe with the Images binding | Verified handling of a 16-megapixel JPEG, rotated photo, animated WebP and corrupt file. Output confirmed free of metadata | Done, results in 4.12 |
 | 7 | Clerk probe | Session ID and re-authentication age readable inside Convex functions | |
 
 Ticket 6 had a specific concern: by default Cloudflare keeps copyright and content-credential metadata, and the binding does not expose the setting that changes this. The probe confirmed it for the copyright, so the Worker strips everything but the picture itself before storing it.
 
-**Gate:** ticket 2 must pass before anything else is built on it. If secrets do not survive in a messenger, design the "reopen the full link" screen before M1. If fewer than five domains are usable, reduce the import promise before M2.
+**Gate:** ticket 2 must pass before anything else is built on it. If secrets do not survive in a messenger, design the "reopen the full link" screen before M1. If fewer than five domains are usable, reduce the import promise before M2. *Five can be read, but none of the big names that people think of first. So the app promises nothing: it names the shops that are switched on, and says that others have to be typed in.*
 
 ### M1 · End-to-end birthday
 
@@ -376,10 +391,10 @@ The two tracks are independent and can run in parallel.
 | # | Ticket | PRD |
 | --- | --- | --- |
 | A1 | Link parsing: tracking removal, variant preservation, invalid rows, 30-row limit with overflow kept. *Done* | IMP-01 |
-| A2 | Batches, jobs, leases, retries and the reclaim sweep. Four at a time per batch, two per merchant. *Batches are saved and can be continued. Jobs come with A3* | IMP-01, §9.5 |
-| A3 | Import fetcher: allowlisted hosts, redirects checked manually, time and size limits, JSON-LD then page metadata | IMP-01, §10.1 |
-| A4 | Adapters per permitted domain, 20 stored test pages each, a feature switch each | IMP-02 |
-| A5 | Review screen: per-row progress, edit, retry, bulk approve, resume after reload. *Done except for the progress and retry of fetching* | T02 |
+| A2 | Batches, jobs, leases, retries and the reclaim sweep. Four at a time per batch, two per merchant. *Done, see 4.17* | IMP-01, §9.5 |
+| A3 | Import fetcher: allowlisted hosts, redirects checked manually, time and size limits, JSON-LD. *Done, without page metadata, because a guess can be wrong* | IMP-01, §10.1 |
+| A4 | Adapters per permitted domain, 20 stored test pages each, a feature switch each. *Five domains with 24 pages each, all switched off for now* | IMP-02 |
+| A5 | Review screen: per-row progress, edit, retry, bulk approve, resume after reload. *Done* | T02 |
 | A6 | Duplicate handling: skip, keep separate, add store, group as alternatives. *Done* | T03 |
 
 **Track B · Organise**
@@ -483,7 +498,7 @@ A pilot of 30 lists with 30 guests each, visiting three times, is about 2,700 vi
 
 | Risk | Early signal | Response |
 | --- | --- | --- |
-| Merchants block fetches from Cloudflare | M0 ticket 5 | Reduce the supported list. Manual entry is a complete path, not an error state |
+| Merchants block our servers, or don't want us to read their pages | `shops_failing` at `/healthz` | Reduce the supported list. Manual entry is a complete path, not an error state |
 | In-app browsers drop the secret or the cookie | M0 ticket 4 | Reopen screen, and offer the recovery link immediately after reserving |
 | A new query leaks a reservation to the owner | Spoiler check fails | The boundary test and byte comparison block the merge |
 | Reservations on a busy list block each other | A function test checks which rows a reservation updates, and a race test covers 100 different gifts | Happened in M0 and fixed (4.2). A reservation must never update a row that another wish's reservation also touches |
@@ -503,9 +518,11 @@ Resolved as described.
 | A bought gift has no direct way back to available | The guest first undoes the purchase, then releases. A single slip can never reopen a gift that someone already has |
 | Also missing: version check, my gifts, issue recovery link, remove contact, report | Add `GET /api/guest/lists/{id}/version`, `GET /api/receipts`, `POST /api/receipts/{id}/recovery`, `POST /api/receipts/{id}/mail`, `POST /api/recovery/request`, `POST /api/reports`. The first of the two for email also changes the reminder and removes the address |
 | "Broken or suspicious shop link … allow reporting" does not say who gets a report about a link that is merely broken | Nobody. Telling the organiser would hint that somebody is interested in that gift, and support can't repair it. Guests can report links that look fake or unsafe, and still choose the gift without a shop link |
+| Section 9 gives fetching shops' pages to the Worker | Convex does it. It goes on when the organiser leaves, needs no second secret between the two, and starts, limits and repeats attempts in transactions. Like the Worker, it runs none of the page's scripts |
+| Prices are "seen on" a date, but nothing says what happens when the organiser changes one | From then on it is their price, without a date |
 | "Material change" is undefined | Title, budget of a surprise, size, colour, edition, condition, required characteristics, and option or offer destination. Notes, tags, order, priority and images are not material. Price changes only re-run the cap. Removing something is not material either, because nobody has to agree to less. The target of a contribution has a page of its own that says who sees the new one, so it does not ask again |
 | "Accessible only through a fresh owner authorisation" for copying a link again does not say how fresh | Convex checks the sign-in and the owner anew each time. It does not ask for another code, because organisers copy links often, and whoever holds their unlocked device could simply create a new one |
-| The egress policy asks to exclude private addresses, but a Worker cannot inspect the resolved address before connecting | Rely on the strict host allowlist, HTTPS on port 443 only, no IP addresses, and a check on every redirect |
+| The egress policy asks to exclude private addresses, but neither a Worker nor a Convex function can see the resolved address before connecting | Rely on the strict host allowlist, HTTPS on port 443 only, no IP addresses, and a check on every redirect |
 | Section 9.3 keeps tags with the published parts of a wish, but nothing says whether guests see them | Only the organiser does. A tag like "maybe from Grandma" is a note to oneself. Priority is a single mark, **Most wanted**, and everyone who sees the idea sees it |
 | A private idea's price is private in ORG-04, yet copying takes "selected fields" to a list | Name, details, shop link and picture are ticked at first. The price is offered but not ticked, because it may be a budget. The note, tags, dates and history are never offered, and a note never becomes the name of a copy |
 | Nothing says how many private ideas an organiser may keep, or when a person made for them goes away | 500 per organiser. A person disappears once no list and no private idea is for them, so a misspelt nickname does not use up one of the ten |

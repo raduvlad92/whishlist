@@ -12,6 +12,7 @@ import {
   price,
   publicKind,
   reportReason,
+  shopId,
   terms,
   theme,
 } from "./lib/validators.ts";
@@ -191,7 +192,46 @@ export default defineSchema({
     accepted: v.boolean(),
     skipped: v.boolean(),
     wishId: v.union(v.id("wishes"), v.null()),
+    /** What it is waiting for. */
+    lookupId: v.optional(v.id("lookups")),
+    /** When the shop's page showed this price. Missing if the organiser entered it. */
+    seenAt: v.optional(v.number()),
+    /** What the organiser has to fill in, although we know the shop. */
+    shopProblem: v.optional(
+      v.union(
+        v.literal("unreadable"),
+        v.literal("several_prices"),
+        v.literal("no_price"),
+        /** The organiser has had as many pages looked at as anyone can in a day. */
+        v.literal("limit"),
+      ),
+    ),
   }).index("by_batch_and_position", ["batchId", "position"]),
+
+  /** One page of a shop, for all rows of a batch that link to it. See convex/jobs/lookups.ts. */
+  lookups: defineTable({
+    batchId: v.id("batches"),
+    accountId: v.id("accounts"),
+    shop: shopId,
+    address: v.string(),
+    state: v.union(
+      v.literal("waiting"),
+      v.literal("running"),
+      v.literal("read"),
+      v.literal("failed"),
+      /** Nobody needed it any more. */
+      v.literal("dropped"),
+    ),
+    attempts: v.number(),
+    /** When to start it while it waits, and when to give up on the attempt while it runs. */
+    dueAt: v.number(),
+    /** Why the last attempt failed. */
+    problem: v.union(v.string(), v.null()),
+  })
+    .index("by_state_and_due", ["state", "dueAt"])
+    .index("by_shop_and_state", ["shop", "state"])
+    .index("by_batch", ["batchId"])
+    .index("by_account", ["accountId"]),
 
   shares: defineTable({
     listId: v.id("lists"),

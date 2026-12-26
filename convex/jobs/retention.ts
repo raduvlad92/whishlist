@@ -7,6 +7,7 @@ import { internalMutation, type MutationCtx } from "../_generated/server";
 import { forgetContact } from "../lib/contacts.ts";
 import { heldFor } from "../lib/held.ts";
 import { jobFinished, jobStarted } from "../lib/jobRuns.ts";
+import { deleteLookups } from "./lookups.ts";
 
 /**
  * Deletes what nobody needs any more, once a day. Every sweep goes through its rows page by page,
@@ -262,6 +263,7 @@ export async function deleteBatch(ctx: MutationCtx, batchId: Id<"batches">): Pro
     .withIndex("by_batch_and_position", (q) => q.eq("batchId", batchId))
     .collect();
   for (const { _id } of rows) await ctx.db.delete("batchRows", _id);
+  await deleteLookups(ctx, batchId);
   await ctx.db.delete("batches", batchId);
 }
 

@@ -119,6 +119,16 @@ async function useEverything(context: Awaited<ReturnType<typeof withFigures>>) {
   await owner.mutation(api.coordination.gifts.reveal, { listId: context.listId });
   await stranger.mutation(api.coordination.gifts.reveal, { listId: context.listId });
   await stranger.mutation(api.owner.lists.create, { draftKey: "a", list: party, wishes: ["Ball"] });
+  const text = "A ball https://example.com/ball\nA kite";
+  const paste = { listId: context.listId, draftKey: "p", text };
+  const batchId = await owner.mutation(api.owner.imports.start, paste);
+  await t.run(async (ctx) => {
+    const { accountId } = (await ctx.db.get("lists", context.listId))!;
+    const page = { batchId, accountId, shop: "tchibo", address: "a" } as const;
+    for (const state of ["read", "failed", "dropped"] as const) {
+      await ctx.db.insert("lookups", { ...page, state, attempts: 1, dueAt: 0, problem: null });
+    }
+  });
   await context.closeList();
 }
 
@@ -131,7 +141,10 @@ test("a day is counted by what is left of it", async () => {
     accounts: 2,
     lists: 2,
     ideas: 3,
-    pastes: 0,
+    pastes: 1,
+    pastedLinks: 1,
+    pagesRead: 1,
+    pagesFailed: 1,
     links: 3,
     linksOff: 1,
     visits: 2,

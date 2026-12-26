@@ -48,6 +48,7 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | `SERVICE_KEYS` | Convex | JSON object of key ID to secret. Proves that a request comes from the Worker |
 | `LINK_KEYS` | Convex | JSON array of `{id, secret}`. Encrypts the copy of each link that organisers can fetch again, and the email addresses of guests |
 | `RESEND_KEY`, `MAIL_FROM`, `APP_URL` | Convex | See [Emails to guests](#emails-to-guests). While one of them is missing, nobody is offered an email |
+| `SHOPS` | Convex | Shops whose pages we may look at, such as `tchibo ikea_de`, see [shops.md](shops.md). Not set means none |
 | `CONVEX_URL`, `CONVEX_SITE_URL` | Worker | Addresses of the Convex deployment |
 | `SERVICE_KEY_ID`, `SERVICE_KEY_SECRET` | Worker | The entry of `SERVICE_KEYS` that the Worker signs with |
 
@@ -72,8 +73,9 @@ Nobody needs a copy of the secrets. They exist only where they are used.
 | `deletion_stuck` | An account was deleted two days ago and still has data | The reason is in the Convex logs, under `jobs/deletion:erase`. To go on, run `jobs/deletion:resume`. If only rows in `pictures` are left, the clean-up below does not work |
 | `sign_in_left` | An account was deleted two weeks ago, and its email address is still at Clerk | See [Sign-ins that were left behind](#sign-ins-that-were-left-behind) |
 | `mail_failing` | Within a day, an email did not get through four times, three addresses were refused, or there were as many as we send in a day | The table `outbox` says which by its `problem`. See [Emails to guests](#emails-to-guests) |
+| `shops_failing` | Within a day, at least five pages of a shop could not be read, and no more than that could | See [shops.md](shops.md#switching-a-shop-on). Nobody is stuck, because organisers can type what is missing |
 
-The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume`, `jobs/consistency:start` or `jobs/figures:start`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
+The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume`, `jobs/consistency:start`, `jobs/figures:start` or `jobs/lookups:dispatch`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
 
 The job `pictures` deletes files that nothing shows any more. The Worker starts it every four hours, at 37 minutes past, and nobody can start it by hand. If it fails, the next run goes on with whatever is left.
 
@@ -119,6 +121,8 @@ It works at once and needs no deployment. The support page shows what is switche
 | `pictures` | Uploading pictures. Those that exist stay | When people upload what they should not, or when the bucket or the image service has a problem |
 | `mail` | All emails. Guests who left an address can still delete it | When emails are being misused, or while something is wrong with Resend |
 | `accounts` | Joining with a new account. Everyone else goes on | When there are as many people as we can look after, or as the budget allows |
+
+Shops have a setting of their own, `SHOPS`, see [shops.md](shops.md#switching-a-shop-on).
 
 To try it on this machine, set it before starting the app: `PAUSED=links npm run dev`.
 

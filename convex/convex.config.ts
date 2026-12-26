@@ -21,6 +21,10 @@ export default defineApp({
     APP_URL: v.optional(v.string()),
     /** Only on machines of our own, which have a mailbox instead. See scripts/mailbox.mjs. */
     RESEND_URL: v.optional(v.string()),
+    /** Whose pages we may look at, such as "ikea_de tchibo". None if missing. See docs/shops.md. */
+    SHOPS: v.optional(v.string()),
+    /** Only on machines of our own, which have small shops instead. See scripts/shops.mjs. */
+    SHOP_PROXY: v.optional(v.string()),
     /** Public keys of the test sign-in issuer. Ignored in production. */
     TEST_AUTH_JWKS: v.optional(v.string()),
   },

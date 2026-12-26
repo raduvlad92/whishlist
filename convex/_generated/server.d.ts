@@ -39,6 +39,8 @@ type Env = {
   readonly RESEND_KEY: string | undefined;
   readonly RESEND_URL: string | undefined;
   readonly SERVICE_KEYS: string;
+  readonly SHOPS: string | undefined;
+  readonly SHOP_PROXY: string | undefined;
   readonly SUPPORT_OPERATORS: string | undefined;
   readonly TEST_AUTH_JWKS: string | undefined;
 };

@@ -42,6 +42,7 @@ const attentions: Record<Attention, string> = {
   deletion_stuck: "A deleted account still has data",
   sign_in_left: "A deleted account still has a sign-in",
   mail_failing: "Emails don’t get through, or there were too many for one day",
+  shops_failing: "Most pages of a shop can’t be read any more",
 };
 
 const reasons: Record<ReportReason, string> = {
@@ -243,6 +244,9 @@ const figureNames: Record<Figure, string> = {
   lists: "New lists",
   ideas: "Ideas added",
   pastes: "Pastes of several links",
+  pastedLinks: "Links pasted",
+  pagesRead: "Pages of shops read",
+  pagesFailed: "Pages of shops that could not be read",
   links: "Links created",
   linksOff: "Links turned off",
   visits: "Browsers opening a link",
