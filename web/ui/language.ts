@@ -45,6 +45,9 @@ export function drawInLanguage(draw: () => void) {
   redraw();
 }
 
+/** What they chose themselves, if they did. web/guest/early.js looks for it as well. */
+export const ownLanguage = (): Language | undefined => chosen;
+
 export function chooseLanguage(language: Language) {
   chosen = language;
   keep(CHOSEN, language);
@@ -74,6 +77,9 @@ export function regionalLocale(): string {
 export const languageNames: Record<Language, string> = {
   en: "English",
   de: "Deutsch",
+  es: "Español",
+  fr: "Français",
   it: "Italiano",
+  nl: "Nederlands",
   ro: "Română",
 };

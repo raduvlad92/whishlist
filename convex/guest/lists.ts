@@ -7,6 +7,8 @@ import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
 import { getGoal, progressOf } from "../lib/pledges.ts";
 import { getSlot, holdersOf } from "../lib/slots.ts";
+import { sourceOf, translationOf } from "../lib/translations.ts";
+import { language } from "../lib/validators.ts";
 import {
   findHeld,
   findSession,
@@ -92,7 +94,13 @@ const access = {
 type Refused = "own_list" | null;
 
 export const view = internalQuery({
-  args: access,
+  args: {
+    ...access,
+    /** What this guest reads. Null if they left that to the link and their browser. */
+    language: v.union(language, v.null()),
+    /** What their browser prefers, if it is one of ours. */
+    preferred: v.union(language, v.null()),
+  },
   handler: async (ctx, args): Promise<ListView | Refused> => {
     const { publicId, sessionDigest, ownerDigest, now } = args;
     const session = await findSession(ctx, sessionDigest, now);
@@ -108,6 +116,11 @@ export const view = internalQuery({
       cover: list.cover ?? null,
       greeting: share.greeting,
       language: share.language ?? null,
+      translation: await translationOf(
+        ctx,
+        args.language ?? share.language ?? args.preferred ?? "en",
+        shown.map(({ wish, options }) => sourceOf(wish, options)),
+      ),
     };
     if (share.role === "recipient") {
       return { role: "recipient", ...common, wishes: shown.map(published) };

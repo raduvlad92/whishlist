@@ -17,27 +17,36 @@ import {
   readPrivateFields,
 } from "./privateIdea.ts";
 import { MissingPrivateIdea, PRIVATE_IDEAS } from "./PrivateIdeas.tsx";
+import { usePrivateReading } from "./reading.ts";
 import { Loading, Screen, Unsaved } from "./Screen.tsx";
 import { TagsField } from "./TagsField.tsx";
 import { useForm } from "./useForm.ts";
 import { type PictureDraft, usePicture } from "./usePicture.ts";
 import { ShopPage, useShopPages } from "./useShopPages.tsx";
 import { forgetView } from "./views.ts";
+import { shownAs } from "./wishForm.ts";
 
 /** Saves something for a person, or edits the idea that the address names. */
 export function PrivateIdeaPage() {
   const { ideaId } = useParams();
   const saved = useQuery(api.owner.privateIdeas.mine);
-  if (!saved) return <Loading />;
+  const reading = usePrivateReading();
+  if (!saved || !reading) return <Loading />;
   const idea = saved.ideas.find(({ id }) => id === ideaId) ?? null;
   if (ideaId && !idea) return <MissingPrivateIdea />;
-  return <Editor idea={idea} {...saved} />;
+  return <Editor idea={idea} readAs={idea && reading.read(idea.title)} {...saved} />;
 }
 
 type Draft = PictureDraft & { fields: PrivateFields; revision: number };
-type Props = { idea: PrivateIdea | null; ideas: PrivateIdea[]; people: string[] };
+type Props = {
+  idea: PrivateIdea | null;
+  /** What it is called in the language of the organiser. Here they edit the original. */
+  readAs: string | null;
+  ideas: PrivateIdea[];
+  people: string[];
+};
 
-function Editor({ idea, ideas, people }: Props) {
+function Editor({ idea, readAs, ideas, people }: Props) {
   const navigate = useNavigate();
   const add = useMutation(api.owner.privateIdeas.add);
   const update = useMutation(api.owner.privateIdeas.update);
@@ -94,7 +103,12 @@ function Editor({ idea, ideas, people }: Props) {
           error={shown.profileName}
           onChange={(profileName) => change({ profileName })}
         />
-        <Field label={m.idea_title()} example={m.private_title_hint()} error={shown.title}>
+        <Field
+          label={m.idea_title()}
+          example={m.private_title_hint()}
+          hint={shownAs(readAs, idea, fields)}
+          error={shown.title}
+        >
           {(control) => (
             <input
               {...control}

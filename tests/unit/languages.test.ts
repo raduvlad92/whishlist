@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { type Language, LANGUAGES } from "../../shared/languages.ts";
+import { type Language, LANGUAGES, preferredLanguage } from "../../shared/languages.ts";
 import { baseLocale, locales } from "../../web/paraglide/runtime.js";
 
 type Forms = { match: Record<string, string> }[];
@@ -44,4 +44,18 @@ test.each(LANGUAGES)("%s has a form for every number", (language) => {
     const forms = Object.keys(text[0]!.match).map((form) => form.replace("countPlural=", ""));
     expect(new Set(forms), key).toEqual(needed);
   }
+});
+
+test.each([
+  ["de-AT,de;q=0.9,en;q=0.8", "de"],
+  ["pl-PL,pl;q=0.9,fr;q=0.8,en;q=0.7", "fr"],
+  ["en;q=0.5, nl", "nl"],
+  ["es-419", "es"],
+  ["RO-ro", "ro"],
+  ["pl, it;q=0", null],
+  ["*", null],
+  ["", null],
+  [undefined, null],
+])("a browser that says %j gets %j", (header, language) => {
+  expect(preferredLanguage(header)).toBe(language);
 });

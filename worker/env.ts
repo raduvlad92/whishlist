@@ -17,6 +17,9 @@ type Input = {
   }): Promise<{ response(): Response }>;
 };
 
+/** The part we use of https://developers.cloudflare.com/workers-ai/. */
+export type Ai = { run(model: string, input: object): Promise<unknown> };
+
 /** Files that nobody can reach except through this Worker. */
 type Bucket = {
   get(name: string): Promise<{ body: File } | null>;
@@ -36,6 +39,8 @@ export type Env = {
   WRITE_LIMIT: RateLimit;
   PICTURE_LIMIT: RateLimit;
   IMAGES: Images;
+  /** Translates ideas, see worker/translate.ts. Only there where the app is online. */
+  AI: Ai;
   PICTURES: Bucket;
   /** See worker/backup.ts. */
   BACKUPS: Pick<Bucket, "put">;

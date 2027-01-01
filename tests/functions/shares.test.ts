@@ -302,7 +302,9 @@ test("a link can have a language, which guests can also see change", async () =>
   const approval = await approve(await pick("Moon"));
   await owner.mutation(api.owner.shares.update, { shareId, ...approval, language: "ro" });
   const after = await guest.see();
-  expect(after).toEqual({ ...before, language: "ro", marker: expect.any(String) });
+  const translation = { ...before.translation, language: "ro" };
+  const marker = expect.any(String);
+  expect(after).toEqual({ ...before, language: "ro", translation, marker });
   expect(after.marker).not.toBe(before.marker);
   expect(await owner.query(api.owner.shares.get, { shareId })).toMatchObject({ language: "ro" });
 });

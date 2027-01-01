@@ -8,6 +8,7 @@ import { randomSecret } from "../shared/crypto.ts";
 import { createBackupKey, publicHalf } from "./backupKey.ts";
 import { MAILBOX, startMailbox } from "./mailbox.mjs";
 import { SHOP_PROXY, startShops } from "./shops.mjs";
+import { startTranslator, TRANSLATOR } from "./translator.mjs";
 
 const KEYS_FILE = ".local/keys.json";
 const isWindows = process.platform === "win32";
@@ -98,8 +99,12 @@ process.env.VITE_CONTACT ??= JSON.stringify({
   email: "hello@wishlist.test",
 });
 
+// The same for the real translator, which only the app online has.
+process.env.VITE_TRANSLATOR = TRANSLATOR;
+
 startMailbox();
 startShops();
+startTranslator();
 const backend = start("npx convex dev --tail-logs disable", ["ignore", "inherit", "pipe"]);
 let task;
 const finish = (code) => {

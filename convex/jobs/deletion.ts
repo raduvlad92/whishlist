@@ -159,6 +159,16 @@ async function eraseSome(ctx: MutationCtx, accountId: Id<"accounts">): Promise<b
     .withIndex("by_account", (q) => q.eq("accountId", accountId))
     .take(STEP);
   for (const { _id } of lookups) await ctx.db.delete("lookups", _id);
+  const translations = await ctx.db
+    .query("translations")
+    .withIndex("by_account", (q) => q.eq("accountId", accountId))
+    .take(STEP);
+  for (const { _id } of translations) await ctx.db.delete("translations", _id);
+  const counts = await ctx.db
+    .query("translationCounts")
+    .withIndex("by_account", (q) => q.eq("accountId", accountId))
+    .take(STEP);
+  for (const { _id } of counts) await ctx.db.delete("translationCounts", _id);
   // These have files, which have to go first. See convex/jobs/pictures.ts.
   const pictures = await ctx.db
     .query("pictures")
@@ -166,7 +176,8 @@ async function eraseSome(ctx: MutationCtx, accountId: Id<"accounts">): Promise<b
     .filter((q) => q.or(q.eq(q.field("state"), "ready"), q.eq(q.field("state"), "used")))
     .take(STEP);
   for (const { _id } of pictures) await discard(ctx, _id);
-  return [ideas, profiles, sessions, lookups, pictures].some((rows) => rows.length > 0);
+  const rows = [ideas, profiles, sessions, lookups, translations, counts, pictures];
+  return rows.some((some) => some.length > 0);
 }
 
 /** Takes something off a list, and the list itself once it is empty. */

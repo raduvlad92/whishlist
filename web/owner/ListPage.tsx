@@ -17,6 +17,7 @@ import { When } from "./ListCards.tsx";
 import { useLook } from "./Look.tsx";
 import { coverOf } from "./OwnPicture.tsx";
 import { Panel } from "./Panel.tsx";
+import { useReadList } from "./reading.ts";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 import { useIsWide } from "./useIsWide.ts";
@@ -44,7 +45,7 @@ const STAYS =
 /** One list. Nothing here can show that a gift was chosen, because the data never says so. */
 export function ListPage() {
   const { listId } = useParams();
-  const list = useQuery(api.owner.lists.get, { listId: listId! });
+  const list = useReadList(listId!);
   const links = useQuery(api.owner.shares.forList, { listId: listId! });
   const batches = useQuery(api.owner.imports.unfinished, { listId: listId! });
   useLook(list?.theme);

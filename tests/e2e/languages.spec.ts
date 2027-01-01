@@ -34,19 +34,20 @@ test("a Romanian guest reserves something from a list in euros", async ({ browse
   await guest.goto(addressOf(links.class));
   await speaks(guest, "ro");
   await expect(guest.getByText("15 EUR")).toBeVisible();
-  await guest.getByRole("button", { name: "Îl dăruiesc eu: Mars" }).click();
+  // What the organiser wrote is translated as well, here by scripts/translator.mjs.
+  await guest.getByRole("button", { name: "Îl dăruiesc eu: Mars (ro)" }).click();
   await expect(guest.getByText("Rezervat pentru tine", { exact: true })).toBeVisible();
   await expect(guest.getByRole("status")).toHaveText(
-    "Ai rezervat: One space puzzle, Mars. Mai trebuie să îl cumperi.",
+    "Ai rezervat: One space puzzle (ro), Mars (ro). Mai trebuie să îl cumperi.",
   );
   await expectAccessible(guest);
 
-  // The same amount, option and state in another language, and what the organiser wrote as it is.
+  // The same amount, option and state in another language.
   await picker(guest).focus();
   await picker(guest).selectOption("Italiano");
   await expect(guest.getByText("L’hai prenotato tu", { exact: true })).toBeVisible();
   await expect(guest.getByText(/^15\s€$/)).toBeVisible();
-  await expect(guest.getByText("Any of these would make his day.")).toBeVisible();
+  await expect(guest.getByText("Any of these would make his day. (it)")).toBeVisible();
   await expect(picker(guest)).toBeFocused();
   await expect(guest).toHaveTitle("Una lista di idee regalo");
   await expectAccessible(guest);
@@ -54,6 +55,7 @@ test("a Romanian guest reserves something from a list in euros", async ({ browse
   await guest.goto("/my-gifts");
   await speaks(guest, "it");
   await expect(guest).toHaveTitle("I miei regali");
+  await expect(heading(guest, "One space puzzle (it)")).toBeVisible();
 });
 
 test("changing the language keeps what was typed", async ({ page }) => {
@@ -67,12 +69,13 @@ test("changing the language keeps what was typed", async ({ page }) => {
   await expect(page.getByLabel("Was ist es?")).toHaveValue("A telescope");
   await button(page, "Speichern").click();
   // The names of parts of the page are German now, too.
-  const telescope = page.getByRole("link", { name: "A telescope", exact: true });
+  const telescope = page.getByRole("link", { name: "A telescope (de)", exact: true });
   await expect(telescope).toBeVisible();
 
   await page.reload();
   await speaks(page, "de");
   await telescope.click();
+  await expect(page.getByLabel("Was ist es?")).toHaveValue("A telescope");
   await expect(page.getByLabel("Preis in EUR")).toHaveValue("12,50");
 });
 
@@ -116,7 +119,7 @@ test("a link without a language takes that of the browser", async ({ page, brows
   await expect(
     guest.getByRole("button", { name: "Das schenke ich: One space puzzle" }),
   ).toBeVisible();
-  const other = await visitor(browser, "fr-FR");
+  const other = await visitor(browser, "pl-PL");
   await other.goto(address);
   await expect(
     other.getByRole("button", { name: "I’ll get this: One space puzzle" }),
@@ -138,7 +141,7 @@ test("chats show a link in the language of the organiser", async ({ page, reques
   expect(text).toContain('<meta property="og:title" content="Eine Liste mit Geschenkideen" />');
 });
 
-for (const locale of ["de-DE", "it-IT", "ro-RO"]) {
+for (const locale of ["de-DE", "es-ES", "fr-FR", "it-IT", "nl-NL", "ro-RO"]) {
   test(`every screen has room for ${locale}`, async ({ browser }, { project }) => {
     test.skip(project.name !== "small-phone", "The narrowest screen decides.");
     test.slow();
@@ -164,7 +167,7 @@ for (const locale of ["de-DE", "it-IT", "ro-RO"]) {
 
     const guest = await visitor(browser, locale);
     await guest.goto(addressOf(links.family));
-    await guest.getByRole("button", { name: /: Moon$/ }).click();
+    await guest.getByRole("button", { name: /: Moon/ }).click();
     await expect(guest.locator("h2:focus, h3:focus")).toBeVisible();
     await expectAccessible(guest);
   });

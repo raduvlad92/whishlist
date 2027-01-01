@@ -11,6 +11,7 @@ import {
   failureCall,
   finishBackupCall,
   finishPictureCall,
+  finishTextsCall,
   guestPictureCall,
   healthCall,
   issueCall,
@@ -26,7 +27,10 @@ import {
   revealCall,
   servicePaths,
   sweepPicturesCall,
+  takeOwnTextsCall,
   takePictureCall,
+  takeTextsCall,
+  versionCall,
 } from "../shared/contracts.ts";
 import { SERVICE_TOKEN_HEADER, verifyServiceToken } from "../shared/serviceToken.ts";
 import { internal } from "./_generated/api";
@@ -75,7 +79,7 @@ function serviceRoute<Schema extends z.ZodType>(
   });
 }
 
-serviceRoute(servicePaths.exchange, exchangeCall, async (ctx, input) => {
+serviceRoute(servicePaths.exchange, exchangeCall, async (ctx, { language, preferred, ...input }) => {
   const session = await ctx.runMutation(internal.guest.sessions.exchange, input);
   if (!session) return unavailable;
   if (session === "own_list") return ownList;
@@ -83,6 +87,8 @@ serviceRoute(servicePaths.exchange, exchangeCall, async (ctx, input) => {
     publicId: input.publicId,
     sessionDigest: session.usesFreshSession ? input.freshSessionDigest : input.sessionDigest!,
     ownerDigest: input.ownerDigest,
+    language,
+    preferred,
     now: Date.now(),
   });
   if (list === "own_list") return ownList;
@@ -95,11 +101,27 @@ serviceRoute(servicePaths.list, listCall, async (ctx, input) => {
   return list ? ok(list) : unavailable;
 });
 
-serviceRoute(servicePaths.version, listCall, async (ctx, input) => {
+serviceRoute(servicePaths.version, versionCall, async (ctx, input) => {
   const version = await ctx.runQuery(internal.guest.lists.version, { ...input, now: Date.now() });
   if (version === "own_list") return ownList;
   return version ? ok(version) : unavailable;
 });
+
+serviceRoute(servicePaths.takeTexts, takeTextsCall, async (ctx, input) => {
+  const taken = await ctx.runMutation(internal.guest.translations.take, input);
+  if (taken === "own_list") return ownList;
+  return taken ? ok(taken) : unavailable;
+});
+
+serviceRoute(servicePaths.takeOwnTexts, takeOwnTextsCall, async (ctx, input) => {
+  const taken = await ctx.runMutation(internal.owner.translations.take, input);
+  if (taken === "signed_out") return failed(401, taken);
+  return taken ? ok(taken) : unavailable;
+});
+
+serviceRoute(servicePaths.finishTexts, finishTextsCall, async (ctx, input) =>
+  ok(await ctx.runMutation(internal.jobs.translations.finish, input)),
+);
 
 serviceRoute(servicePaths.reveal, revealCall, async (ctx, input) =>
   (await ctx.runMutation(internal.guest.reveals.confirm, input)) ? ok({}) : unavailable,

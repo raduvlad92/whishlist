@@ -27,6 +27,7 @@ import { hasEnded, lastDay, type OwnLink, type Role } from "./Links.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { decideAbout } from "./newIdeas.ts";
 import { Panel } from "./Panel.tsx";
+import { useReadList } from "./reading.ts";
 import { Loading, Notice, Screen, Unsaved } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 import { useIsWide } from "./useIsWide.ts";
@@ -36,7 +37,7 @@ import { amountProblem } from "./wishForm.ts";
 /** Creates a link, or changes what the one in the address shows. */
 export function LinkEditor() {
   const { listId, shareId } = useParams();
-  const list = useQuery(api.owner.lists.get, { listId: listId! });
+  const list = useReadList(listId!);
   const links = useQuery(api.owner.shares.forList, { listId: listId! });
   const share = useQuery(api.owner.shares.get, shareId ? { shareId } : "skip");
   if (list === undefined || links === undefined || (shareId && share === undefined)) {

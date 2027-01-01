@@ -26,6 +26,7 @@ import { OptionEditor } from "./OptionEditor.tsx";
 import { Panel } from "./Panel.tsx";
 import { PictureTile } from "./PictureField.tsx";
 import type { Copied } from "./privateIdea.ts";
+import { useListReading } from "./reading.ts";
 import { explain, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen, Unsaved } from "./Screen.tsx";
 import { TagsField } from "./TagsField.tsx";
@@ -42,6 +43,7 @@ import {
   fieldsOf,
   linkIn,
   readFields,
+  shownAs,
   type WishFields,
   withKind,
   withLink,
@@ -56,8 +58,9 @@ export function WishPage() {
   const list = useQuery(api.owner.lists.get, { listId: listId! });
   const links = useQuery(api.owner.shares.forList, { listId: listId! });
   const showing = useQuery(api.owner.shares.forWish, wishId ? { wishId } : "skip");
+  const reading = useListReading(listId!);
   const [isLeaving, setIsLeaving] = useState(false);
-  if (list === undefined || links === undefined) return <Loading />;
+  if (list === undefined || links === undefined || !reading) return <Loading />;
   if (list === null) return <Missing />;
   if (!wishId) {
     // Whoever brings the page of a shop may only want to fill in what an idea is still lacking.
@@ -65,13 +68,13 @@ export function WishPage() {
     if (known) {
       return <Navigate to={`/lists/${list.id}/wishes/${known.id}`} state={state} replace />;
     }
-    return <WishEditor list={list} links={links} showing={[]} wish={null} />;
+    return <WishEditor list={list} links={links} showing={[]} wish={null} readAs={null} />;
   }
   if (showing === undefined) return <Loading />;
   const wish = list.wishes.find(({ id }) => id === wishId);
   // It is gone from the list a moment before the page changes.
   if (!wish) return isLeaving ? <Loading /> : <Missing />;
-  const all = { list, links, showing, wish };
+  const all = { list, links, showing, wish, readAs: reading.read(wish.title) };
   return <WishEditor {...all} onLeaving={setIsLeaving} />;
 }
 
@@ -81,6 +84,8 @@ type EditorProps = {
   /** What was approved for each link that shows this idea. */
   showing: FunctionReturnType<typeof api.owner.shares.forWish>;
   wish: OwnWish | null;
+  /** What it is called in the language of the organiser. Here they edit the original. */
+  readAs: string | null;
   /** Called before the idea can be gone, and again if it stays. */
   onLeaving?: (isLeaving: boolean) => void;
 };
@@ -102,7 +107,7 @@ function rowWith<Row extends { url: string }>(options: { offers: Row[] }[], url 
  * An idea, arranged as everyone else sees it: its picture, and beside it the name, the shop and the
  * price. What most people leave alone follows below, as one line each.
  */
-function WishEditor({ list, links, showing, wish, onLeaving = () => {} }: EditorProps) {
+function WishEditor({ list, links, showing, wish, readAs, onLeaving = () => {} }: EditorProps) {
   const navigate = useNavigate();
   const add = useMutation(api.owner.wishes.add);
   const update = useMutation(api.owner.wishes.update);
@@ -228,6 +233,7 @@ function WishEditor({ list, links, showing, wish, onLeaving = () => {} }: Editor
             <Field
               label={m.idea_title()}
               example={m.sample_idea()}
+              hint={shownAs(readAs, wish, fields)}
               error={showErrors ? errors.title : undefined}
               isFilled={filled.includes("title")}
             >
@@ -348,7 +354,14 @@ function WishEditor({ list, links, showing, wish, onLeaving = () => {} }: Editor
               fields={fields}
               onChange={(links) => kept.change({ ...kept.value, links })}
             />
-            {wish && <Remove wish={wish} onRemoving={onLeaving} onRemoved={kept.forget} />}
+            {wish && (
+              <Remove
+                wish={wish}
+                readAs={readAs ?? wish.title}
+                onRemoving={onLeaving}
+                onRemoved={kept.forget}
+              />
+            )}
           </div>
         </div>
         {/* The same words whether or not somebody did choose it. */}
@@ -397,11 +410,12 @@ function FixedTarget({ wish }: { wish: OwnWish }) {
 
 type RemoveProps = {
   wish: OwnWish;
+  readAs: string;
   onRemoving: (isRemoving: boolean) => void;
   onRemoved: () => void;
 };
 
-function Remove({ wish, onRemoving, onRemoved }: RemoveProps) {
+function Remove({ wish, readAs, onRemoving, onRemoved }: RemoveProps) {
   const navigate = useNavigate();
   const withdraw = useMutation(api.owner.wishes.withdraw);
   const { asking, opener, ask, close } = useQuestion();
@@ -415,7 +429,7 @@ function Remove({ wish, onRemoving, onRemoved }: RemoveProps) {
     try {
       await withdraw({ wishId: wish.id, revision: wish.revision });
       onRemoved();
-      void navigate("../..", { relative: "path", replace: true, state: { removed: wish.title } });
+      void navigate("../..", { relative: "path", replace: true, state: { removed: readAs } });
     } catch (error) {
       setRemoving(false);
       onRemoving(false);

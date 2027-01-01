@@ -41,7 +41,10 @@ const appearance: ClerkOptions["appearance"] = {
 const clerkTexts = {
   en: async () => undefined,
   de: async () => (await import("@clerk/localizations/de-DE")).deDE,
+  es: async () => (await import("@clerk/localizations/es-ES")).esES,
+  fr: async () => (await import("@clerk/localizations/fr-FR")).frFR,
   it: async () => (await import("@clerk/localizations/it-IT")).itIT,
+  nl: async () => (await import("@clerk/localizations/nl-NL")).nlNL,
   ro: async () => (await import("@clerk/localizations/ro-RO")).roRO,
 };
 function useClerkTexts() {

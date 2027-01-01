@@ -6,6 +6,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { withSeen } from "../lib/seen.ts";
 import { approvedBy, isCurrent, sharesOf } from "../lib/shares.ts";
+import { keepTranslations, sourceOf } from "../lib/translations.ts";
 import { copies, kind, offer, pictureId, price, terms } from "../lib/validators.ts";
 import {
   announceMove,
@@ -117,6 +118,7 @@ export const update = mutation({
       );
     }
     const added = await saveOptions(ctx, wish._id, options);
+    await keepTranslations(ctx, sourceOf({ ...wish, ...fields }, options));
     await refreshLinks(ctx, wish._id, links, added);
     return wish._id;
   },

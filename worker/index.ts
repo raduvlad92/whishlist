@@ -13,6 +13,7 @@ import {
   mailRequest,
   type MyGifts,
   nameRequest,
+  ownTranslationRequest,
   pledgeRequest,
   type PrivateLink,
   type Receipt,
@@ -21,10 +22,13 @@ import {
   reserveRequest,
   servicePaths,
   takePictureCall,
+  translationRequest,
 } from "../shared/contracts.ts";
 import { randomSecret, sha256 } from "../shared/crypto.ts";
 import type { Health } from "../shared/health.ts";
+import { isLanguage, type Language, preferredLanguage } from "../shared/languages.ts";
 import { isPictureSize, type Picture } from "../shared/pictures.ts";
+import type { Next, Taken } from "../shared/translations.ts";
 import { networkOf } from "./address.ts";
 import { backUp } from "./backup.ts";
 import { readBytes } from "./body.ts";
@@ -51,6 +55,7 @@ import {
   sessionDigest,
   storeSession,
 } from "./session.ts";
+import { translate } from "./translate.ts";
 
 type App = { Bindings: Env; Variables: { requestId: string } };
 type Ctx = Context<App>;
@@ -243,10 +248,20 @@ async function admit<T extends object>(
   });
 }
 
+/** Convex decides between what they chose, what the link suggests and what their browser prefers. */
+const readerOf = (c: Ctx, language: unknown) => ({
+  language: isLanguage(language) ? language : null,
+  preferred: preferredLanguage(c.req.header("Accept-Language")),
+});
+
 app.post("/api/guest/exchange", async (c) => {
   const input = await readBody(c, exchangeRequest);
   if (!input) return fail(c, 400, "invalid");
-  const visit = { publicId: input.publicId, ownerDigest: await ownerDigest(c) };
+  const visit = {
+    publicId: input.publicId,
+    ownerDigest: await ownerDigest(c),
+    ...readerOf(c, input.language),
+  };
   return admit<{ list: ListView }>(
     c,
     servicePaths.exchange,
@@ -263,20 +278,59 @@ app.post("/api/recovery/exchange", async (c) => {
   return admit(c, servicePaths.recover, secret, { requestKey }, () => ({}));
 });
 
-app.get("/api/guest/lists/:publicId", (c) => read<ListView>(c, servicePaths.list));
+app.get("/api/guest/lists/:publicId", (c) =>
+  read<ListView>(c, servicePaths.list, readerOf(c, c.req.query("language"))),
+);
 app.get("/api/guest/lists/:publicId/version", (c) =>
   read<{ marker: string }>(c, servicePaths.version),
 );
 
-async function read<T extends object>(c: Ctx, path: string) {
+async function visitOf(c: Ctx) {
   const digest = await sessionDigest(c);
-  if (!digest) return fail(c, 404, "unavailable");
-  const input = {
-    publicId: c.req.param("publicId"),
-    sessionDigest: digest,
-    ownerDigest: await ownerDigest(c),
-  };
-  return passOn(c, await callConvex<T>(c.env, path, input), (body) => body);
+  const publicId = c.req.param("publicId");
+  return digest && { publicId, sessionDigest: digest, ownerDigest: await ownerDigest(c) };
+}
+
+async function read<T extends object>(c: Ctx, path: string, reader: object = {}) {
+  const visit = await visitOf(c);
+  if (!visit) return fail(c, 404, "unavailable");
+  const reply = await callConvex<T>(c.env, path, { ...visit, ...reader });
+  return passOn(c, reply, (body) => body);
+}
+
+/** A page asks for this after it has shown the originals, and then looks for what is new. */
+app.post("/api/guest/lists/:publicId/translation", async (c) => {
+  const input = await readBody(c, translationRequest);
+  if (!input) return fail(c, 400, "invalid");
+  const visit = await visitOf(c);
+  if (!visit) return fail(c, 404, "unavailable");
+  const key = `translate:${visit.sessionDigest}`;
+  if (!(await c.env.WRITE_LIMIT.limit({ key })).success) return tooMany(c);
+  const taken = await callConvex<Taken>(c.env, servicePaths.takeTexts, { ...visit, ...input });
+  return translateTaken(c, taken, input.language);
+});
+
+/** The same for the ideas of an organiser. */
+app.post("/api/translations", async (c) => {
+  const signIn = c.req.header("Authorization");
+  if (!signIn) return fail(c, 401, "signed_out");
+  const input = await readBody(c, ownTranslationRequest);
+  if (!input) return fail(c, 400, "invalid");
+  const taken = await callConvex<Taken>(c.env, servicePaths.takeOwnTexts, input, signIn);
+  return translateTaken(c, taken, input.language);
+});
+
+/** Convex keeps what comes out of this, for everyone who reads these ideas in that language. */
+async function translateTaken(c: Ctx, taken: ConvexReply<Taken>, language: Language) {
+  if (taken.status !== 200) return fail(c, taken.status, taken.code as ErrorCode);
+  const { ideas, next } = taken.body;
+  if (ideas.length === 0) return c.json<{ next: Next }>({ next });
+  const work = translate(c.env, ideas, language).then((finished) =>
+    callConvex<null>(c.env, servicePaths.finishTexts, finished),
+  );
+  // Goes on even if whoever asked has left, because the next one wants to read them as well.
+  c.executionCtx.waitUntil(work);
+  return passOn(c, await work, () => ({ next }));
 }
 
 /** An organiser agrees to see what is covered on their own list. */
@@ -327,7 +381,11 @@ app.post("/api/guest/reservations", (c) => take(c, servicePaths.reserve, reserve
 app.post("/api/guest/pledges", (c) => take(c, servicePaths.pledge, pledgeRequest));
 
 app.get("/api/receipts", async (c) => {
-  const input = { sessionDigest: await sessionDigest(c) };
+  const { language, preferred } = readerOf(c, c.req.query("language"));
+  const input = {
+    sessionDigest: await sessionDigest(c),
+    language: language ?? preferred ?? "en",
+  };
   const reply = await callConvex<MyGifts>(c.env, servicePaths.receipts, input);
   return passOn(c, reply, (body) => body);
 });

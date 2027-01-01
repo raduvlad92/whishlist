@@ -12,12 +12,14 @@ import { buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { Options } from "../ui/Options.tsx";
+import { TranslatedNotice } from "../ui/TranslatedNotice.tsx";
 import { kindText, priceSummary } from "../ui/words.ts";
 import { Finder } from "./Finder.tsx";
 import { type OwnLink, shownPart } from "./Links.tsx";
-import type { OwnList, OwnWish } from "./ListPage.tsx";
+import type { OwnWish } from "./ListPage.tsx";
 import { pictureOf } from "./OwnPicture.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
+import type { ReadList } from "./reading.ts";
 import { useNews } from "./Screen.tsx";
 import { Thumb } from "./Thumb.tsx";
 import { useView } from "./views.ts";
@@ -29,7 +31,7 @@ export type FromIdea = { saved: string; removed: string };
 
 type Props = {
   /** A closed list can still be read, but offers nothing to change. */
-  list: OwnList;
+  list: ReadList;
   batches: FunctionReturnType<typeof api.owner.imports.unfinished>;
   links: OwnLink[];
 };
@@ -86,6 +88,7 @@ export function Ideas({ list, batches, links }: Props) {
         onChange={change}
         onShowAll={() => change({ ...wholeList, sort: view.sort, currency: view.currency })}
       />
+      <TranslatedNotice texts={list.translated} className="mt-3 -mb-2" />
       {canChange ? (
         <ul
           aria-labelledby="ideas"

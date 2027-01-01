@@ -58,6 +58,7 @@
 
   /* Most answers are there before anyone could read that they are on their way. */
   --animate-appear: appear 200ms 250ms ease-out backwards;
+  --animate-late: appear 200ms 700ms ease-out backwards;
   @keyframes appear {
     from {
       opacity: 0;

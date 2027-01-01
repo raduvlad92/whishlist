@@ -339,3 +339,13 @@ const hasProblem = ({ title, must, tags, options }: WishErrors) =>
     ({ label, amount, offers }) =>
       label || amount || Object.values(offers).some((offer) => offer.url || offer.amount),
   );
+
+/** Why an idea has another name here than on the page where they pressed it. */
+export const shownAs = (
+  title: string | null,
+  saved: { title: string } | null,
+  typed: { title: string },
+): string | undefined =>
+  title && saved && title !== saved.title && typed.title === saved.title
+    ? m.shown_as({ title })
+    : undefined;

@@ -62,6 +62,46 @@ const words: Record<Language, Record<LetterKind, Words> & SharedWords> = {
     mistake:
       "Du weißt nicht, worum es geht? Dann hat sich wahrscheinlich jemand bei der Adresse vertippt. Du kannst diese E-Mail ignorieren.",
   },
+  es: {
+    link: {
+      subject: "El enlace privado a tu regalo",
+      heading: "Aquí tienes tu regalo",
+      intro: (day) =>
+        `El ${day} elegiste algo de una lista de ideas de regalo. Con este enlace puedes gestionarlo en cualquier navegador.`,
+    },
+    reminder: {
+      subject: "¿Ya tienes el regalo?",
+      heading: "¿Ya tienes el regalo?",
+      intro: (day) =>
+        `El ${day} elegiste algo de una lista de ideas de regalo y nos pediste que te lo recordáramos una vez. Si ya lo tienes, márcalo como comprado. Si has cambiado de idea, renuncia a él, para que pueda elegirlo otra persona.`,
+    },
+    open: "Abrir mi regalo",
+    once: "El enlace funciona una sola vez y durante 24 horas. No reenvíes este correo: quien abra el enlace puede cambiar tu elección.",
+    again: "Para recibir un enlace nuevo más adelante o borrar tu dirección:",
+    reference: (reference) => `Tu referencia es ${reference}.`,
+    mistake:
+      "¿No sabes de qué va esto? Entonces es probable que alguien haya escrito mal su dirección. Puedes ignorar este correo.",
+  },
+  fr: {
+    link: {
+      subject: "Ton lien privé vers ton cadeau",
+      heading: "Voici ton cadeau",
+      intro: (day) =>
+        `Le ${day}, tu as choisi quelque chose sur une liste d’idées cadeaux. Ce lien te permet de le gérer dans n’importe quel navigateur.`,
+    },
+    reminder: {
+      subject: "Tu as déjà le cadeau\u202F?",
+      heading: "Tu as déjà le cadeau\u202F?",
+      intro: (day) =>
+        `Le ${day}, tu as choisi quelque chose sur une liste d’idées cadeaux et tu nous as demandé de te le rappeler une fois. Si tu l’as déjà, marque-le comme acheté. Si tu as changé d’avis, laisse-le, pour que quelqu’un d’autre puisse le choisir.`,
+    },
+    open: "Ouvrir mon cadeau",
+    once: "Le lien fonctionne une seule fois et pendant 24 heures. Ne transmets cet e-mail à personne\u00A0: toute personne qui ouvre le lien peut modifier ton choix.",
+    again: "Pour recevoir un nouveau lien plus tard ou supprimer ton adresse\u00A0:",
+    reference: (reference) => `Ta référence est ${reference}.`,
+    mistake:
+      "Tu ne sais pas de quoi il s’agit\u202F? Quelqu’un s’est probablement trompé en saisissant son adresse. Tu peux ignorer cet e-mail.",
+  },
   it: {
     link: {
       subject: "Il link privato al tuo regalo",
@@ -81,6 +121,26 @@ const words: Record<Language, Record<LetterKind, Words> & SharedWords> = {
     reference: (reference) => `Il tuo codice è ${reference}.`,
     mistake:
       "Non sai di che cosa si tratta? Probabilmente qualcuno ha sbagliato a scrivere il proprio indirizzo. Puoi ignorare questa email.",
+  },
+  nl: {
+    link: {
+      subject: "Je privélink naar je cadeau",
+      heading: "Hier vind je je cadeau",
+      intro: (day) =>
+        `Op ${day} heb je iets gekozen van een lijst met cadeau-ideeën. Met deze link kun je het in elke browser beheren.`,
+    },
+    reminder: {
+      subject: "Heb je het cadeau al?",
+      heading: "Heb je het cadeau al?",
+      intro: (day) =>
+        `Op ${day} heb je iets gekozen van een lijst met cadeau-ideeën en ons gevraagd je één keer te herinneren. Heb je het al, markeer het dan als gekocht. Heb je je bedacht, geef het dan vrij, zodat iemand anders het kan kiezen.`,
+    },
+    open: "Mijn cadeau openen",
+    once: "De link werkt één keer en 24 uur lang. Stuur deze e-mail niet door: wie de link opent, kan je keuze wijzigen.",
+    again: "Later een nieuwe link krijgen, of je adres verwijderen:",
+    reference: (reference) => `Je code is ${reference}.`,
+    mistake:
+      "Weet je niet waar dit over gaat? Dan heeft iemand waarschijnlijk een typfout gemaakt bij het invullen van een e-mailadres. Je kunt deze e-mail negeren.",
   },
   ro: {
     link: {

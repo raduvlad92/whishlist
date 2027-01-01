@@ -501,9 +501,9 @@ test("without an account at Resend, nobody is offered an email", async () => {
   const gift = await take();
   expect(gift.receipt.mail).toEqual({ isOn: false, canRemind: false, contact: null });
   expect((await leave(gift)).status).toBe(409);
-  expect(await mailOf(null)).toEqual({ receipts: [], canAsk: false });
+  expect(await mailOf(null)).toEqual({ receipts: [], texts: [], canAsk: false });
   vi.stubEnv("RESEND_KEY", "secret");
-  expect(await mailOf(null)).toEqual({ receipts: [], canAsk: true });
+  expect(await mailOf(null)).toEqual({ receipts: [], texts: [], canAsk: true });
 });
 
 async function withSweeps() {

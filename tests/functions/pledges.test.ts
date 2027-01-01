@@ -206,7 +206,7 @@ test("neither Leo nor the organiser can tell that anybody pledged", async () => 
   const observe = async () => JSON.stringify([await view(links.leo, recipient), await list()]);
   const before = await observe();
   expect(before).toContain("A telescope fund");
-  expect(before).not.toContain("missing");
+  expect(before).not.toContain("progress");
   const receipt = await pledge(grandma, 50);
   expect(await observe()).toBe(before);
   await adjust(grandma, receipt, 20);

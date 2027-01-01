@@ -31,6 +31,7 @@ const pauseNames: Record<Pause, string> = {
   pictures: "New pictures",
   shops: "Looking at the pages of shops",
   mail: "Emails to guests",
+  translations: "Translating ideas",
 };
 
 const attentions: Record<Attention, string> = {

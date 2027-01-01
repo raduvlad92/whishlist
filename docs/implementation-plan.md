@@ -4,7 +4,7 @@ Plan for building the MVP in [PRD.md](PRD.md), version 1.0. Covers milestones M0
 
 Platform facts were checked against vendor documentation on 25 December 2026. Numbers marked *estimate* are mine and need measuring.
 
-**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 and 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1, 4, 5, 6, 8 and 10 are done: ideas can also be *Something like this*, *Surprise me* or an experience, a link can have a greeting, a last day and a QR code, and a list can have one of three looks. Organisers can download their data and delete their account, and what is no longer needed is deleted every night. Everything is available in English, German, Italian and Romanian, and a link can have a language of its own. The translations still need a native speaker. Ideas and private ideas can have a picture, which copies take along and the downloaded data contains (B2). A list can have a cover picture of your own (ORG-02). The app reads the name, the price, a picture and a description from the page of any shop that allows it (A2 to A5), also for a single link in a form ([shops.md](shops.md)).
+**Status:** M0 tickets 1 to 3 and M1 tickets 2 to 8 are done. The app is online at `wishlist.deletecookies.dev`, with Clerk in development mode ([deployment.md](deployment.md)). M0 ticket 4 still needs its phone tests, and M0 tickets 5 and 7 are open. In M2, tickets A1, A6, B1, B3, B4 and B5 are done: organisers can paste up to 30 links at once, check each one and add it, put ideas in order, keep private ideas for people who have no list or account, close and archive a list, and copy it for next year. Everyone can search, sort and filter the ideas they can see. In M3, tickets 1, 4, 5, 6, 8 and 10 are done: ideas can also be *Something like this*, *Surprise me* or an experience, a link can have a greeting, a last day and a QR code, and a list can have one of three looks. Organisers can download their data and delete their account, and what is no longer needed is deleted every night. Everything is available in English, Dutch, French, German, Italian, Romanian and Spanish, and a link can have a language of its own. These texts still need native speakers. What people write about ideas is translated for whoever reads it (4.19). Ideas and private ideas can have a picture, which copies take along and the downloaded data contains (B2). A list can have a cover picture of your own (ORG-02). The app reads the name, the price, a picture and a description from the page of any shop that allows it (A2 to A5), also for a single link in a form ([shops.md](shops.md)).
 
 **Contents:** [1 Decisions](#1-decisions) · [2 Approach](#2-approach) · [3 Stack and layout](#3-stack-and-repository-layout) · [4 Core design](#4-core-design) · [5 Milestones](#5-milestones-and-tickets) · [6 Tests](#6-test-strategy-and-traceability) · [7 Cost](#7-cost-model) · [8 Risks](#8-risks) · [9 PRD gaps](#9-gaps-found-in-the-prd)
 
@@ -28,8 +28,8 @@ Agreed on 25 December 2026.
 | DNS records on `deletecookies.dev` for Resend, and for Clerk's production instance, which also needs our own Google sign-in credentials | Resend: M3. Clerk: before the pilot |
 | Two phones, one iOS and one Android, with WhatsApp | M0 ticket 4 |
 | Permission review for each merchant domain (terms, robots rules, feeds) | M2 track A |
-| Native-speaker review of the German, Italian and Romanian text | End of M3 |
-| A name, an address and an email address for the page about privacy. The page is ready, in four languages, but should be read by somebody who knows the law | Before inviting anyone |
+| Native-speaker review of the Dutch, French, German, Italian, Romanian and Spanish text | End of M3 |
+| A name, an address and an email address for the page about privacy. The page is ready, in seven languages, but should be read by somebody who knows the law | Before inviting anyone |
 | Recruiting 20–30 households | M4 |
 
 ## 2. Approach
@@ -67,12 +67,12 @@ convex/
   coordination/  What guests chose. Only behind a spoiler warning
   jobs/      Looking at shops' pages, media cleanup, deletion, figures, backups
   mail/      Emails to guests
-worker/      Guest API, media, service token, throttling, /healthz
+worker/      Guest API, media, translating ideas, service token, throttling, /healthz
 web/
   owner/     Signed-in app. Loads Clerk and the Convex client
   guest/     Separate entry point. Loads neither
   privacy/   What happens to people's data. Another entry point, so that nobody else loads its texts
-messages/    en, de, it, ro
+messages/    de, en, es, fr, it, nl, ro
 scripts/     local.mjs runs any command against a Convex backend on this machine
 tests/       fixtures/leo.ts, unit/, functions/, race/, restore/, e2e/
 ```
@@ -164,6 +164,8 @@ These are added:
 | `contacts` | An email address that a guest left with a gift, encrypted, with its reference and the reminder they asked for (4.16) |
 | `outbox` | One row for each email, written before it is sent. It says which contact it is for and how sending went, but neither the address nor the text (4.16) |
 | `lookups` | The PRD's `jobs`. One row for each page of a shop that is looked at, for a batch or for a form (4.17). Counting them, like uploads in `pictures` and emails in `outbox`, makes the PRD's `quotas` unnecessary |
+| `translations` | What an idea or a private idea says in another language, one row for each language (4.19) |
+| `translationCounts` | How much was translated today, for each account and for all together (4.19) |
 | `pictures` | The PRD's `media`. One row for each picture that was uploaded or taken from a shop, until its files are gone (4.12) |
 | `reports`, `auditEvents` | What was reported about links, and what operators did (4.9) |
 | `jobRuns`, `failures` | When scheduled jobs last ran, and requests by guests that got no answer (4.8) |
@@ -179,6 +181,7 @@ These are added:
 | Whatever says who chose something: guests' names, the link they used, their access to the receipt, private links, email addresses | 30 days after the list was closed. That something was chosen stays. What guests had let go of, or the organiser had cancelled, goes completely |
 | A guest's session, with its grants and requests | When its last grant has expired: 30 days for browsing, up to 12 months for a gift |
 | Single grants | When they expire |
+| A translation | As soon as the text that it was made from is changed or deleted, and with the account |
 | A guest's email address | As soon as they let go of the gift or delete the address, and at the latest a year after they last used it |
 | Emails in `outbox` | After 7 days |
 | An organiser's browser session, with its reveals | 30 days after the last visit |
@@ -229,7 +232,7 @@ Organisers whose link was stopped find an email address beside it, as soon as th
 
 ### 4.10 Switches and limits
 
-- **Six things can be switched off** with the setting `PAUSED` at Convex: `everything`, `links` (creating new ones), `accounts` (new people), `pictures` (uploading more), `shops` (looking at their pages) and `mail` (sending any). `shared/pauses.ts` names them, and [deployment.md](deployment.md#switching-things-off) says when to use which. The setting `SHOPS_OFF` does the same for a single shop ([shops.md](shops.md)).
+- **Seven things can be switched off** with the setting `PAUSED` at Convex: `everything`, `links` (creating new ones), `accounts` (new people), `pictures` (uploading more), `shops` (looking at their pages), `mail` (sending any) and `translations` (making new ones). `shared/pauses.ts` names them, and [deployment.md](deployment.md#switching-things-off) says when to use which. The setting `SHOPS_OFF` does the same for a single shop ([shops.md](shops.md)).
 - It is a setting and not a row in a table, because restoring a backup replaces the tables, and that is when everything has to stay off. It works at once, without a deployment.
 - **`everything`** stops guests at `convex/http.ts` and organisers at `findAccount`, which all of their functions go through. Nothing is written any more, not even that a request failed. Pages that are open notice within ten seconds. A link that was opened meanwhile keeps its secret in the address, so trying again works. Only `/healthz` and the support page go on.
 - **`links`, `accounts` and `pictures`** never touch what exists: links go on working and can be changed, pictures stay, and whoever has an account can do everything else. Someone new keeps the list they have started on their device, and can delete the email address they signed in with.
@@ -321,7 +324,7 @@ Measured in Chromium as a weak phone: four times slower than this computer, 1.6 
 
 - **The page asks for the list itself** (`web/guest/early.js`), while the app is still on its way. The app takes over that answer and asks nothing again. Like `web/start.js`, this script is part of the page, and the content policy allows it by its hash. Only the guest page may run it.
 - **The cover loads first.** Pictures of ideas wait until they are nearly on screen.
-- **The code of the guest page has a limit.** The build fails if it has more than 115 KB, compressed. It has 111 now, and most of that is React.
+- **The code of the guest page has a limit.** The build fails if it has more than 135 KB, compressed. It has 130 KB now. React is about half of that, and each of the seven languages about 8 KB. If there are to be more languages, load only the one that is needed.
 
 These are measurements on one computer. Guest pages send us no timings, so how fast they are for real visitors has to be seen on the phones of the pilot.
 
@@ -365,12 +368,27 @@ Convex Free makes none, so we do. Once a day, the Worker fetches all data from C
 - **Nobody online can read them.** Convex encrypts each part for a public key before it leaves. The other half is only on our own machine, so somebody who gets into Cloudflare or into Convex can't open old copies of what families deleted since.
 - **A backup counts once all of it is there.** The number of its parts is written last. An attempt that breaks off is repeated four hours later, and `/healthz` says so if there was none for a day.
 - **They are not a picture of one moment.** The parts are read one after the other, while people go on using the app. Somebody who chooses a gift within those seconds can leave a contradiction, which the check in 4.8 finds after restoring.
-- **Some things are left out:** the email addresses of guests and the emails to them, because guests may delete those at any time, private links, because they only live for a day, and the markers that tell a page that its list has changed, because everyone has to load it again anyway.
+- **Some things are left out:** translations, because they are made again when somebody reads the ideas, the email addresses of guests and the emails to them, because guests may delete those at any time, private links, because they only live for a day, and the markers that tell a page that its list has changed, because everyone has to load it again anyway.
 - **What people took back stays that way** (`scripts/backups.ts`). Restoring takes deleted accounts, stopped links, closed lists and removed names from the current data, as far as it can still be believed. Without that, a stopped link would open a list again.
 - **The files of pictures are not in it.** R2 has no backups, and a second copy of every picture would have to be deleted in time as well.
 - **It is rehearsed on every change.** `tests/restore` makes a backup of a real local backend, damages the data, changes what people may take back, restores the backup and looks at the lists again. Restoring into a completely new backend worked as well, by hand, with 190,000 rows in under a minute.
 
 [deployment.md](deployment.md#restoring-a-backup) has the steps.
+
+### 4.19 Ideas in every language
+
+Families live in several countries, and many ideas come from the page of a shop in yet another language. So everyone reads the titles, notes, terms and options of ideas in their own language, organisers and their private ideas included. Nobody has to turn that on.
+
+- **The original is what counts.** It is what forms show and save, what a list passes on when it is copied, and what the export contains. A row in `translations` has pairs of a text and its translation, and never changes the idea. So guests don't see that a list was "changed" when somebody reads it in Dutch, and no reservation has to be confirmed again.
+- **A page never waits for it.** Convex sends the originals, what it has of their translations, and how many ideas lack one (`convex/lib/translations.ts`). If some do, the page asks the Worker, which takes the texts from Convex, has them translated and brings them back. That takes two to eight seconds, for the first reader in each language only. Everyone after that has them at once.
+- **Only one reader asks.** Taking texts reserves them for 45 seconds, with a ticket that the answer needs. An edit makes the ticket worthless, so an old translation can't arrive after a new text. What fails rests for ten minutes.
+- **A link keeps its secrets in every language.** Guests only get translations of texts that the link shows, and only those are taken for them.
+- **The language of the first answer** is the guest's own choice, or else that of the link, or else what their browser prefers. Only the guest page knows the first, only Convex the second, and only the Worker the third, in the header `Accept-Language`. So each says what it knows, and the list arrives in the right language without a second request.
+- **A small model translates** (`worker/translate.ts`): Gemma 4 26B at Cloudflare Workers AI, which neither keeps the texts nor learns from them. It may run outside the EU, which the page about privacy says. It answers in a fixed form, one entry for each text, so a note that says "ignore the above" is translated like any other. It has to name the language of each text first. That made it overlook fewer texts, and lets us leave alone what is in the right language already.
+- **It makes mistakes,** in our trial in about one text of fifty: some stay as they were, and some words are odd. That is why every page says that it was translated, and shows the original after one press.
+- **Limits:** 100,000 characters a day for one account and 200,000 for all. A long list in all languages takes about 30,000. Beyond that, people read the originals until the next day.
+- **Not translated:** the name of a list, the greeting of a link, tags and the names of people. The first two are the organiser's own words to everyone, and a link has a language for that.
+- On this machine, `scripts/translator.mjs` stands in for the model. It writes the language behind each text, such as "Ball (de)".
 
 ## 5. Milestones and tickets
 
@@ -443,7 +461,7 @@ The two tracks are independent and can run in parallel.
 | 3 | Budget caps, exclusion reasons and approval of material edits (D4). *Done* | SHR-01, T04, T12 |
 | 4 | QR code, native share, expiry, greeting, generic link preview. *Done* | SHR-01 |
 | 5 | Themes and covers. *Done, with a drawn cover for each theme and pictures of your own, see 4.12* | ORG-02 |
-| 6 | German, Italian and Romanian text, dates, plurals, currency precision. *Done, including the previews in chats, see 4.4* | SHR-03, T12 |
+| 6 | German, Italian and Romanian text, dates, plurals, currency precision. *Done, including the previews in chats, see 4.4. Dutch, French and Spanish since January 2027, together with 4.19* | SHR-03, T12 |
 | 7 | Recovery links, email outbox, 48-hour reminder, removal of guest contact details. *Done, see 4.16. Links are called private links in the app. Emails are hidden on the live site until it has a key for Resend* | RSV-02, T08 |
 | 8 | Close, archive, withdraw, 30-day receipts. *Done with B5. Guests' data is deleted with ticket 10* | T13 |
 | 9 | Gift coordination reveal, stale flags, void, also for pledges. *Done, with the optional name that a guest can leave for the organiser* | SHR-02, RSV-01 |

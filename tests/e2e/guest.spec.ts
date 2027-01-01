@@ -18,9 +18,10 @@ const choose = (page: Page, option: string) =>
   page.getByRole("button", { name: `I’ll get this: ${option}` });
 
 /** Opens a link in a separate browser and records everything the server sends to it. */
-async function visit(browser: Browser, link: Link) {
+async function visit(browser: Browser, link: Link, prepare?: (page: Page) => Promise<unknown>) {
   const context = await browser.newContext();
   const page = await context.newPage();
+  await prepare?.(page);
   const received: string[] = [];
   const hosts = new Set<string>();
   page.on("request", (request) => hosts.add(new URL(request.url()).host));
@@ -331,8 +332,11 @@ test("a browser without gifts is told where to look", async ({ page }) => {
 test("losing the race is explained", async ({ browser }) => {
   const { links } = await seedLeo();
   const parent = await visit(browser, links.class);
-  const grandma = await visit(browser, links.family);
-  // Her page would notice the reservation at its next check. Block that, so she can still try.
+  // Her page would notice the reservation when it gets a translation, and at its next check. Block
+  // both, so she can still try.
+  const grandma = await visit(browser, links.family, (page) =>
+    page.route("**/translation", (route) => route.abort()),
+  );
   const version = `/api/guest/lists/${links.family.publicId}/version`;
   const unchanged = await (await grandma.context.request.get(version)).json();
   await grandma.page.route(`**${version}`, (route) => route.fulfill({ json: unchanged }));

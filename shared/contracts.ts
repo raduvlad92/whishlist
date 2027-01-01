@@ -12,6 +12,7 @@ import type { Price } from "./money.ts";
 import type { Picture } from "./pictures.ts";
 import { REPORT_REASONS } from "./reports.ts";
 import type { Theme } from "./themes.ts";
+import type { Translated, Translation } from "./translations.ts";
 
 /** Request shapes are checked by the Worker and again by Convex. */
 
@@ -24,7 +25,20 @@ const requestKey = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
 
 // Browser to Worker
 
-export const exchangeRequest = z.strictObject({ publicId, secret: digest });
+const language = z.enum(LANGUAGES);
+
+export const exchangeRequest = z.strictObject({
+  publicId,
+  secret: digest,
+  /** Only if they chose one themselves. It comes from their browser, where anything could be. */
+  language: language.optional().catch(undefined),
+});
+
+/** Asks for the ideas on a link that are not in this language so far. */
+export const translationRequest = z.strictObject({ language });
+/** The same for an organiser. Without a list, it is about their private ideas. */
+export const ownTranslationRequest = translationRequest.extend({ listId: opaque.nullable() });
+export type OwnTranslationRequest = z.infer<typeof ownTranslationRequest>;
 
 export const reserveRequest = z.strictObject({
   publicId,
@@ -96,7 +110,6 @@ export type RecoverRequest = z.infer<typeof recoverRequest>;
 
 /** Written the same way every time, because we compare them. */
 const address = z.string().trim().toLowerCase().max(254).pipe(z.email());
-const language = z.enum(LANGUAGES);
 
 /** What a guest wants to do about emails for one of their gifts. */
 export const mailRequest = z.discriminatedUnion("action", [
@@ -133,23 +146,51 @@ export type AskRequest = z.infer<typeof askRequest>;
 /** A browser that may not have a session yet. */
 const visitor = { sessionDigest: digest.nullable(), freshSessionDigest: digest };
 
+/** Missing in what the Worker asked before there were translations. */
+const reader = {
+  language: language.nullable().default(null),
+  /** What the browser prefers, if it is one of ours. */
+  preferred: language.nullable().default(null),
+};
+
 export const exchangeCall = z.strictObject({
   publicId,
   secretDigest: digest,
   ...visitor,
   ownerDigest: digest.nullable(),
+  ...reader,
 });
-export const listCall = z.strictObject({
+
+const visit = {
   publicId,
   sessionDigest: digest,
   /** Set if an organiser is signed in to this browser. */
   ownerDigest: digest.nullable(),
+};
+export const listCall = z.strictObject({ ...visit, ...reader });
+export const versionCall = z.strictObject(visit);
+export const takeTextsCall = translationRequest.extend(visit);
+export const takeOwnTextsCall = ownTranslationRequest;
+/** Brings back what was translated, with the ticket that came with the texts. */
+export const finishTextsCall = z.strictObject({
+  ideas: z.array(
+    z.strictObject({
+      id: opaque,
+      ticket: opaque,
+      texts: z.array(z.strictObject({ from: z.string(), to: z.string() })),
+      isComplete: z.boolean(),
+    }),
+  ),
 });
+export type FinishedTexts = z.infer<typeof finishTextsCall>;
 export const revealCall = z.strictObject({ publicId, ownerDigest: digest });
 export const reserveCall = reserveRequest.extend({ sessionDigest: digest });
 export const reportCall = reportRequest.extend({ sessionDigest: digest });
 /** Without a session there are no receipts, but the answer says more than that. */
-export const receiptsCall = z.strictObject({ sessionDigest: digest.nullable() });
+export const receiptsCall = z.strictObject({
+  sessionDigest: digest.nullable(),
+  language: language.default("en"),
+});
 export const changeCall = changeRequest.extend({ receiptId: opaque, sessionDigest: digest });
 export const pledgeCall = pledgeRequest.extend({ sessionDigest: digest });
 export const adjustCall = adjustRequest.extend({ receiptId: opaque, sessionDigest: digest });
@@ -206,6 +247,9 @@ export const servicePaths = {
   exchange: "/service/guest/exchange",
   list: "/service/guest/list",
   version: "/service/guest/version",
+  takeTexts: "/service/guest/texts",
+  takeOwnTexts: "/service/owner/texts",
+  finishTexts: "/service/texts/finish",
   reveal: "/service/guest/reveal",
   reserve: "/service/guest/reserve",
   receipts: "/service/guest/receipts",
@@ -294,6 +338,8 @@ export type ReceiptMail = {
 /** The gifts of a browser. */
 export type MyGifts = {
   receipts: Receipt[];
+  /** What of them is different in the language of this guest. */
+  texts: Translated[];
   /** Whether those who miss one can ask for a link by email. */
   canAsk: boolean;
 };
@@ -333,6 +379,7 @@ export type GuestView = {
   cover: Picture | null;
   greeting: string | null;
   language: Language | null;
+  translation: Translation;
   wishes: GuestWish[];
   /** This guest's own gifts from the same list that are not with any of these wishes. */
   unlistedGifts: Receipt[];
@@ -348,6 +395,7 @@ export type RecipientView = {
   cover: Picture | null;
   greeting: string | null;
   language: Language | null;
+  translation: Translation;
   wishes: RecipientWish[];
 };
 

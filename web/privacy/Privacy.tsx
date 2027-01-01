@@ -7,7 +7,7 @@ import { regionalLocale } from "../ui/language.ts";
 import { Page } from "../ui/Page.tsx";
 
 /** When what it says last changed. */
-const UPDATED = "2026-12-26";
+const UPDATED = "2027-01-02";
 
 /** Most people come from a list. Apps for chats show a page without any way back of their own. */
 const BackLink = () => (
@@ -77,6 +77,7 @@ export function Privacy() {
             <Service name="Clerk">{m.privacy_clerk()}</Service>
             <Service name="Resend">{m.privacy_resend()}</Service>
           </ul>
+          <p>{m.privacy_translation()}</p>
           <p>{m.privacy_transfers()}</p>
           <p>{m.privacy_others()}</p>
         </Part>

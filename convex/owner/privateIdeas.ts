@@ -1,7 +1,9 @@
 import { v } from "convex/values";
+import { textsToRead } from "../../shared/translations.ts";
 import { LIMITS, privateIdeaInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query, type QueryCtx } from "../_generated/server";
+import { dropTranslations, keepTranslations, type Source } from "../lib/translations.ts";
 import { pictureId, price } from "../lib/validators.ts";
 import { requireAccount } from "./account.ts";
 import { check, refuse, refuseMore } from "./input.ts";
@@ -13,13 +15,19 @@ import { profileFor, profilesOf, tidyProfiles } from "./profiles.ts";
  * a list means adding a new idea there, so nothing that changes here can reach anyone else.
  */
 
-function ideasOf(ctx: QueryCtx, account: Doc<"accounts">): Promise<Doc<"privateIdeas">[]> {
+export function ideasOf(ctx: QueryCtx, account: Doc<"accounts">): Promise<Doc<"privateIdeas">[]> {
   return ctx.db
     .query("privateIdeas")
     .withIndex("by_account", (q) => q.eq("accountId", account._id))
     .order("desc")
     .take(LIMITS.privateIdeas);
 }
+
+/** What can be translated. */
+export const textsIn = ({ _id, title, details, note }: Doc<"privateIdeas">): Source => ({
+  of: _id,
+  texts: textsToRead([title, details, note]),
+});
 
 /** An idea of the signed-in organiser. Someone else's looks like a missing one. */
 async function requireIdea(
@@ -109,6 +117,7 @@ export const update = mutation({
     const { profileName, ...idea } = check(privateIdeaInput, input);
     const profileId = await profileFor(ctx, account, profileName);
     await ctx.db.patch("privateIdeas", _id, { ...idea, profileId, revision: revision + 1 });
+    await keepTranslations(ctx, textsIn({ ...saved, ...idea }));
     if (pictureId !== undefined) {
       await changePicture(ctx, account._id, saved.picture, pictureId, (picture) =>
         ctx.db.patch("privateIdeas", _id, { picture }),
@@ -142,6 +151,7 @@ export const remove = mutation({
     const account = await requireAccount(ctx);
     const idea = await requireIdea(ctx, account, ideaId, revision);
     await ctx.db.delete("privateIdeas", idea._id);
+    await dropTranslations(ctx, idea._id);
     if (idea.picture) await release(ctx, idea.picture.id);
     await tidyProfiles(ctx, account, idea.profileId);
     return null;

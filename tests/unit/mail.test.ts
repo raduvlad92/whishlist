@@ -71,7 +71,7 @@ test.each(LANGUAGES)("an email in %s has both links, as text and as a page", (la
     for (const part of [text, html]) {
       expect(part).toContain(`${APP}/my-gifts#${letter.secret}.K7Q4-2XMN`);
       expect(part).toMatch(new RegExp(`${APP}/my-gifts#K7Q4-2XMN\\b`));
-      expect(part).toMatch(/\b2\.? \S+ 2027/);
+      expect(part).toMatch(/\b2\.? (?:de )?\S+ (?:de )?2027/);
       expect(part).not.toMatch(/undefined|null|\[object/);
     }
     expect(subject.length).toBeLessThan(60);

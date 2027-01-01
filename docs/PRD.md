@@ -9,7 +9,7 @@
 | First distribution channel | A link in an existing WhatsApp group, text message or invitation |
 | Launch surface | Mobile-first web app with a full desktop experience |
 | Required infrastructure | Cloudflare Workers, Convex and Cloudflare R2 |
-| Initial languages | English, German, Italian and Romanian |
+| Initial languages | English, Dutch, French, German, Italian, Romanian and Spanish |
 | Business model at launch | Free for organisers and guests. Purchases happen at the retailer |
 | Product name | Working title only. No brand or domain decision is required to start |
 
@@ -262,7 +262,7 @@ Separate links prevent accidental spoilers. Anyone deliberately opening a forwar
 
 ### SHR-03 · International behaviour
 
-Localise navigation, validation, guest confirmations, recovery email, dates and number formatting in English, German, Italian and Romanian. Resolve language using explicit choice, link default, browser preference, then English. Do not translate personal notes automatically.
+Localise navigation, validation, guest confirmations, recovery email, dates and number formatting in English, Dutch, French, German, Italian, Romanian and Spanish. Resolve language using explicit choice, link default, browser preference, then English. Translate the titles, notes, terms and options of ideas automatically into the language of whoever reads them, say so, and let them see the original. The name of a list and the greeting of a link stay as written. *Since January 2027. Before, personal notes were never translated.*
 
 Use ISO currency codes and integer minor units with currency-specific precision. Support at minimum EUR, RON, GBP and USD. Default to EUR for Germany and Italy and RON for Romania. Localised formatting must not change the stored value. A guest may change the display language without changing the amount or merchant country. No live conversion in the MVP. Use the organiser’s IANA time zone for event dates and link expiry.
 
@@ -443,7 +443,7 @@ Use 400 for malformed input, 401 for a missing owner session, 404 for undiscover
 - Default session lifetime is 30 days, renewable on authorised activity. Purge expired recovery tokens promptly. Delete guest contacts and identifiable receipts 30 days after closure, and remove contact data earlier on a verified request. Reconfirm the need for stored contacts on ongoing lists after 12 months without activity.
 - Delete raw import inputs within seven days after review or abandonment. Retain only approved source links, structured metadata and non-sensitive operational counts. Keep application logs for 14 days and redacted security audit events for 90 days as pilot defaults.
 - Require fresh authentication and explicit confirmation for account deletion. Disable access immediately, revoke all links and grants, cancel jobs and remove active records and R2 files within 30 days. Track failures, include identity-provider cleanup and document backup retention before onboarding real users. A restore must reapply deletion records before serving traffic.
-- Before a public launch, review privacy notices in all four languages, processor terms, data transfers, retention, optional analytics, child-related content and merchant reuse permissions for the intended markets. These are product requirements, not a legal compliance certification.
+- Before a public launch, review privacy notices in all seven languages, processor terms, data transfers, retention, optional analytics, child-related content and merchant reuse permissions for the intended markets. These are product requirements, not a legal compliance certification.
 - Provide a restricted support view for report triage, suspension, job retry and correlation-ID lookup. Audit privileged actions. Never allow routine support access to guest tokens, private notes or unrestricted impersonation.
 - Expose `/healthz` without secrets. Alert on any confirmed double allocation, cross-audience exposure, rising reservation errors, overdue jobs or deletion failures. On a consistency incident, disable affected writes, retain the last confirmed state and reconcile before reopening. Never clear all reservations as a recovery shortcut.
 

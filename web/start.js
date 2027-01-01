@@ -8,7 +8,22 @@
       "Prüf deine Verbindung und versuch es noch einmal.",
       "Noch einmal versuchen",
     ],
+    es: [
+      "Está tardando más de lo normal",
+      "Comprueba tu conexión e inténtalo de nuevo.",
+      "Intentarlo de nuevo",
+    ],
+    fr: [
+      "C’est plus long que d’habitude",
+      "Vérifie ta connexion et réessaie.",
+      "Réessayer",
+    ],
     it: ["Ci vuole più del solito", "Controlla la connessione e riprova.", "Riprova"],
+    nl: [
+      "Dit duurt langer dan normaal",
+      "Controleer je verbinding en probeer het opnieuw.",
+      "Opnieuw proberen",
+    ],
     ro: [
       "Durează mai mult decât de obicei",
       "Verifică conexiunea și încearcă din nou.",

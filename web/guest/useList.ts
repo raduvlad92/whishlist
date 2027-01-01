@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ListView, Receipt } from "../../shared/contracts.ts";
-import { suggestLanguage } from "../ui/language.ts";
+import type { Language } from "../../shared/languages.ts";
+import { getLocale } from "../paraglide/runtime.js";
+import { ownLanguage, suggestLanguage } from "../ui/language.ts";
+import { useTranslating } from "../ui/translation.ts";
 import { rememberList } from "./lastList.ts";
-import { exchange, getList, getVersion, type Result, reveal } from "./api.ts";
+import { exchange, getList, getVersion, type Result, reveal, translate } from "./api.ts";
 
 const POLL_MS = 10_000;
 
@@ -15,10 +18,10 @@ export function useList(publicId: string) {
   const [state, setState] = useState<ListState>({ status: "loading" });
   /** True when the last check failed, so what is on screen may be out of date. */
   const [stale, setStale] = useState(false);
-  const marker = useRef<string | null>(null);
+  const shown = useRef<{ marker: string; language: Language } | null>(null);
 
   const show = useCallback((list: ListView) => {
-    marker.current = list.marker;
+    shown.current = { marker: list.marker, language: list.translation.language };
     rememberList({ publicId, theme: list.theme });
     suggestLanguage(list.language);
     setState({ status: "ready", list });
@@ -29,8 +32,8 @@ export function useList(publicId: string) {
     setState({ status: "loading" });
     const secret = location.hash.slice(1);
     const result: Result<ListView> = secret
-      ? await exchange(publicId, secret)
-      : await getList(publicId);
+      ? await exchange(publicId, secret, ownLanguage())
+      : await getList(publicId, ownLanguage());
     // Keep the secret in the address until it has been used, so that trying again still works.
     if (secret && (result.ok || !["temporary", "paused", "own_list"].includes(result.code))) {
       history.replaceState(null, "", location.pathname);
@@ -44,7 +47,7 @@ export function useList(publicId: string) {
   }, [publicId, show]);
 
   const refresh = useCallback(async () => {
-    const result = await getList(publicId);
+    const result = await getList(publicId, getLocale());
     if (result.ok) show(result.data);
     else if (result.code === "temporary") setStale(true);
     else if (result.code === "paused" || result.code === "own_list") {
@@ -64,7 +67,8 @@ export function useList(publicId: string) {
     if (checking.current || document.hidden) return;
     checking.current = true;
     const result = await getVersion(publicId);
-    if (!result.ok || result.data.marker !== marker.current) await refresh();
+    const isSame = result.ok && result.data.marker === shown.current?.marker;
+    if (!isSame || shown.current?.language !== getLocale()) await refresh();
     else setStale(false);
     checking.current = false;
   }, [publicId, refresh]);
@@ -104,6 +108,19 @@ export function useList(publicId: string) {
     return () => removeEventListener("hashchange", onHashChange);
   }, [open]);
 
+  const translation = state.status === "ready" ? state.list.translation : null;
+  const isTranslating = useTranslating(
+    translation,
+    useCallback((language: Language) => translate(publicId, language), [publicId]),
+    refresh,
+  );
+  // They chose another language, or the one of the link is different now.
+  const wanted = getLocale();
+  const language = translation?.language ?? wanted;
+  useEffect(() => {
+    if (language !== wanted) void refresh();
+  }, [language, wanted, refresh]);
+
   const ready = state.status === "ready";
   useEffect(() => {
     if (!ready) return;
@@ -117,5 +134,15 @@ export function useList(publicId: string) {
     };
   }, [ready, check]);
 
-  return { state, stale, open, openOwnList, check, refresh, applyReceipt, applyUnlisted };
+  return {
+    state,
+    stale,
+    isTranslating,
+    open,
+    openOwnList,
+    check,
+    refresh,
+    applyReceipt,
+    applyUnlisted,
+  };
 }

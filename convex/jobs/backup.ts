@@ -27,6 +27,9 @@ const LEFT_OUT: TableNames[] = [
   "outbox",
   // These work once and for a day.
   "recoveries",
+  // Made again as soon as somebody reads an idea in another language.
+  "translations",
+  "translationCounts",
   // Every link gets a new one after a backup was restored, see convex/jobs/restored.ts.
   "shareMarkers",
 ];

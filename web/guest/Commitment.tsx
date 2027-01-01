@@ -12,10 +12,11 @@ import { Question, useQuestion } from "../ui/Question.tsx";
 import { ShopLink, Shops } from "../ui/Shops.tsx";
 import { GuestName } from "./GuestName.tsx";
 import { OwnPledge } from "./OwnPledge.tsx";
+import { useAnnouncement } from "./reading.ts";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
 import { WayBack } from "./WayBack.tsx";
-import { announcement, wordsFor } from "./words.ts";
+import { wordsFor } from "./words.ts";
 
 export type OwnProps = {
   receipt: Receipt;
@@ -43,6 +44,7 @@ export function Commitment({ offers, ...props }: Props) {
 
 /** Sends changes to a gift, and says what became of them. */
 function useChange({ receipt, onChanged, onOutdated, onAnswer }: OwnProps, onSettled?: () => void) {
+  const announcement = useAnnouncement();
   const [problem, setProblem] = useState<string | null>(null);
   const { pending, start, retry } = useWrite(
     (request: ChangeRequest) => changeReceipt(receipt.id, request),
