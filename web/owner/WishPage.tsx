@@ -1,9 +1,11 @@
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { TERMS } from "../../shared/kinds.ts";
+import type { OpenText } from "../../shared/productPage.ts";
+import { productPage } from "../../shared/shops.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
@@ -50,13 +52,21 @@ import {
 /** Adds an idea, or shows the one that the address names, with everything that can be done to it. */
 export function WishPage() {
   const { listId, wishId } = useParams();
+  const { state } = useLocation() as { state: State };
   const list = useQuery(api.owner.lists.get, { listId: listId! });
   const links = useQuery(api.owner.shares.forList, { listId: listId! });
   const showing = useQuery(api.owner.shares.forWish, wishId ? { wishId } : "skip");
   const [isLeaving, setIsLeaving] = useState(false);
   if (list === undefined || links === undefined) return <Loading />;
   if (list === null) return <Missing />;
-  if (!wishId) return <WishEditor list={list} links={links} showing={[]} wish={null} />;
+  if (!wishId) {
+    // Whoever brings the page of a shop may only want to fill in what an idea is still lacking.
+    const known = state?.open && list.wishes.find((idea) => rowWith(idea.options, state.url));
+    if (known) {
+      return <Navigate to={`/lists/${list.id}/wishes/${known.id}`} state={state} replace />;
+    }
+    return <WishEditor list={list} links={links} showing={[]} wish={null} />;
+  }
   if (showing === undefined) return <Loading />;
   const wish = list.wishes.find(({ id }) => id === wishId);
   // It is gone from the list a moment before the page changes.
@@ -75,8 +85,18 @@ type EditorProps = {
   onLeaving?: (isLeaving: boolean) => void;
 };
 
-/** What was taken along: from a private idea, or from the field on the page of the list. */
-type State = { copied?: Copied; title?: string; url?: string } | null;
+/**
+ * What was taken along: from a private idea, from the field on the page of the list, or from the
+ * page of a shop that they had open, see web/owner/openPage.ts.
+ */
+type State = { copied?: Copied; title?: string; url?: string; open?: OpenText } | null;
+
+/** Where an idea links to this page already. */
+function rowWith<Row extends { url: string }>(options: { offers: Row[] }[], url = "") {
+  const address = productPage(url)?.address;
+  const rows = options.flatMap(({ offers }) => offers);
+  return address ? rows.find((row) => productPage(row.url)?.address === address) : undefined;
+}
 
 /**
  * An idea, arranged as everyone else sees it: its picture, and beside it the name, the shop and the
@@ -88,7 +108,7 @@ function WishEditor({ list, links, showing, wish, onLeaving = () => {} }: Editor
   const update = useMutation(api.owner.wishes.update);
   const { state } = useLocation() as { state: State };
   const copied = (!wish && state?.copied) || null;
-  const { title = "", url = "" } = (!wish && state) || {};
+  const { title = "", url = "", open } = (!wish || state?.open ? state : null) ?? {};
   // Whatever was taken along starts a form of its own, and never continues an earlier one.
   const form = wish
     ? draftOf(wish)
@@ -98,7 +118,7 @@ function WishEditor({ list, links, showing, wish, onLeaving = () => {} }: Editor
   const kept = useKept<Draft>(form, () => {
     const fields = copied ? fieldsFrom(copied, list.currency) : fieldsOf(wish, list.currency);
     return {
-      fields: withLink({ ...fields, ...(title && { title }) }, url),
+      fields: wish ? fields : withLink({ ...fields, ...(title && { title }) }, url),
       revision: wish?.revision ?? 0,
       ...(copied && { picture: copied.picture }),
     };
@@ -126,7 +146,10 @@ function WishEditor({ list, links, showing, wish, onLeaving = () => {} }: Editor
     (key, link) => amend((latest) => withTitleFrom(latest, key, link)),
   );
   const firstOffer = fields.options[0]!.offers[0]!;
-  const openFirst = useRef(() => shops.rowFor(firstOffer.key).open(url));
+  const openFirst = useRef(() => {
+    const row = rowWith(fields.options, url) ?? firstOffer;
+    shops.rowFor(row.key).open(row.url, open);
+  });
   useEffect(() => {
     if (url && !kept.wasKept) openFirst.current();
     // Only when the page appears.

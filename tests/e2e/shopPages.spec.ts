@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
 import {
   button,
   expectAccessible,
@@ -134,6 +134,106 @@ test("an idea that is there already gets what a new link says", async ({ page })
   const row = ideaRow(page, "A wooden train");
   await expect(row).toContainText("€19.99");
   await expectLoaded(row.locator("img"));
+});
+
+/** A jacket in two sizes. Its page goes on telling machines about the one it was opened with. */
+const JACKET = "https://clothes.example/jacket-forbidden?size=";
+const jacketPage = `<!doctype html><title>A jacket</title>
+  <button onclick="history.pushState({}, '', '?size=122')">Larger</button>
+  <meta property="og:title" content="Jacket &amp; hood">
+  <script type="application/ld+json">{"@type": "Organization", "name": "Clothes"}</script>
+  <script type="application/ld+json">${JSON.stringify({
+    "@type": "Product",
+    name: "Jacket & hood",
+    description: ABOUT,
+    image: ["/picture-wide.png", "/picture-tall.png"],
+    offers: { "@type": "Offer", url: `${JACKET}116`, price: "55.39", priceCurrency: "EUR" },
+  })}</script>`;
+
+/** Opens a page of the shop, presses our button there, and returns the tab that it opens. */
+async function pressShopButton(context: BrowserContext, code: string, isLarger = false) {
+  const shopPage = await context.newPage();
+  await shopPage.route("https://clothes.example/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: jacketPage }),
+  );
+  await shopPage.goto(`${JACKET}116`);
+  if (isLarger) await button(shopPage, "Larger").click();
+  const opened = context.waitForEvent("page");
+  // Nobody can press a bookmark in a test, but this is what the browser does then.
+  await shopPage.evaluate(decodeURIComponent(code.replace(/^javascript:/, "")));
+  return opened;
+}
+const shopButton = (page: Page) => page.getByRole("link", { name: "Add to wishlist", exact: true });
+
+test("a button in the browser brings what we can't read ourselves", async ({ page, context }) => {
+  await openLeosList(page);
+  await page.getByRole("link", { name: "Add with details" }).click();
+  await page.getByLabel("What is it?").fill("A jacket");
+  await page.getByLabel("Link from a shop", { exact: true }).fill(`${JACKET}116`);
+  await expect(page.getByText("We couldn’t read the shop’s page.")).toBeVisible();
+  await expectAccessible(page);
+  await button(page, "Save").click();
+  await openIdea(page, "A jacket");
+  await button(page, "Fill in from the shop").click();
+  await page.getByRole("link", { name: "Use a button in your browser" }).click();
+  await expect(heading(page, "Your account")).toBeFocused();
+  await shopButton(page).click();
+  await expect(page.getByText("It only works from your bookmarks. Drag it there.")).toBeVisible();
+  await expectAccessible(page);
+  const code = (await shopButton(page).getAttribute("href"))!;
+
+  const tab = await pressShopButton(context, code);
+  await expect(heading(tab, "Which list is it for?")).toBeVisible();
+  await expect(tab.getByText("From clothes.example")).toBeVisible();
+  expect(new URL(tab.url()).hash).toBe("");
+  await expectAccessible(tab);
+  // The list has an idea with this link, so there is no second one.
+  await tab.getByRole("link", { name: "Leo's birthday", exact: true }).click();
+  await expect(heading(tab, "Change anything you like")).toBeVisible();
+  await expect(filled(tab)).toBeVisible({ timeout: 15_000 });
+  await expect(tab.getByLabel("What is it?")).toHaveValue("A jacket");
+  await expect(tab.getByLabel("Anything else to know?")).toHaveValue(ABOUT);
+  await expect(tab.getByLabel("Price in EUR")).toHaveValue("55.39");
+  const picture = pictureOf(tab.locator("form"), "A jacket");
+  await expectShape(picture, true);
+  await button(tab, "Next one").click();
+  await expectShape(picture, false);
+  await button(tab, "Save").click();
+  const row = ideaRow(tab, "A jacket");
+  await expect(row).toContainText("€55.39");
+  await expectLoaded(row.locator("img"));
+  // We have not seen it there ourselves.
+  await openIdea(tab, "A jacket");
+  await expect(tab.getByText(/^Seen on/)).toHaveCount(0);
+});
+
+test("what the button brings waits for the sign-in, and has no wrong price", async ({
+  browser,
+  page,
+}) => {
+  const { owner } = await openLeosList(page);
+  await page.goto("/account");
+  const code = (await shopButton(page).getAttribute("href"))!;
+  // They picked another size there, and only the address has changed.
+  const tab = await pressShopButton(await browser.newContext(), code, true);
+  await signIn(tab, owner);
+  await expect(heading(tab, "Which list is it for?")).toBeVisible();
+  await tab.getByRole("link", { name: "Leo's birthday", exact: true }).click();
+  await expect(heading(tab, "What would Leo like?")).toBeVisible();
+  await expect(
+    tab.getByText(/^Filled in\..* may still be the one for another size or colour\./),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(tab.getByLabel("What is it?")).toHaveValue("Jacket & hood");
+  await expect(tab.getByLabel("Price in EUR")).toHaveValue("");
+  await expect(tab.getByLabel("Link from a shop", { exact: true })).toHaveValue(`${JACKET}122`);
+  await expectShape(pictureOf(tab.locator("form"), "Jacket & hood"), true);
+  await expectAccessible(tab);
+
+  // Whoever signs in here next finds nothing of it.
+  await button(tab, "Sign out").click();
+  await tab.goto("/save");
+  await signIn(tab, someone());
+  await expect(tab.getByRole("alert")).toContainText("We can’t use this link.");
 });
 
 test("a private idea is filled in as well", async ({ page }) => {

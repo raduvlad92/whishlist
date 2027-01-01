@@ -69,7 +69,7 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 7. What was typed survives leaving the page. Cancel means that it is no longer wanted.
 8. What is rarely needed stands below the links on a wide screen, and after the ideas on a phone. If the day has passed, closing the list and looking at what was chosen move up to the message that says so.
 9. Never hint at a reservation. Warnings use the same words whether or not a gift was chosen, and the way to **What was chosen** always looks the same.
-10. What belongs to no list, such as downloading all data or deleting the account, is on **Your account**. The way there is at the bottom of every page, beside the language.
+10. What belongs to no list, such as the button for the browser, downloading all data or deleting the account, is on **Your account**. The way there is at the bottom of every page, beside the language.
 11. Cancelling what a guest took on says what to do first and what the guest will see. The app never does it by itself.
 12. If we stop a link after a report, its page says so in place of the address, and what that means for gifts and other links.
 

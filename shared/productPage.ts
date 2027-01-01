@@ -1,7 +1,7 @@
 import { amazonProduct } from "./amazon.ts";
 import { CURRENCIES, type Price } from "./money.ts";
 import { parseShopLink } from "./shopLink.ts";
-import { hasBrandApart, isAmazon, type ProductPage } from "./shops.ts";
+import { hasBrandApart, isAmazon, type ProductPage, productPage } from "./shops.ts";
 
 /**
  * Reads what a shop says about a product in the parts of its page that are meant for machines:
@@ -51,6 +51,43 @@ export function readProduct(html: string, page: ProductPage, today: string): Pro
     ...(isUnpriced ? { ...found, price: priceIn(meta) } : found),
     pictures: [...new Set(pictures)].slice(0, MAX_PICTURES),
   };
+}
+
+/** What a page says that somebody has open in their browser, and which address it began with. */
+export type OpenText = { text: string; loaded: string };
+
+export type OpenProduct = {
+  product: Product;
+  /** The page may still describe another size or colour, so there is no price. */
+  isOutdated: boolean;
+};
+
+/**
+ * Like `readProduct`, for a page that may have changed since it was loaded. Once somebody picks a
+ * size, many shops only change the address and what is visible. What they tell machines stays as it
+ * was. So after such a change it only counts if it names the new address.
+ */
+export function readOpenProduct(
+  { text, loaded }: OpenText,
+  page: ProductPage,
+  today: string,
+): OpenProduct | null {
+  const product = readProduct(text, page, today);
+  if (!product) return null;
+  const meta = metaIn(text);
+  const data = productIn(structuredData(text), page, titleIn(meta)) ?? {};
+  const offers = offersOf(data);
+  const named = [data["url"], ...offers.map(({ url }) => url)].filter(Boolean);
+  const places = (named.length > 0 ? named : (meta.get("og:url") ?? [])).map(
+    (url) => urlAt(url, page.address)?.href ?? "",
+  );
+  const isHere = (address: string) => productPage(address)?.address === page.address;
+  const wanted = choiceIn(page.address);
+  const isOther = offers.length > 0 && offers.every(({ url }) => differ(wanted, choiceIn(url)));
+  if (!isOther && [loaded, ...places].some(isHere)) return { product, isOutdated: false };
+  // They went on to another product, and this is still the one before.
+  if (![loaded, ...places].some((place) => isSamePlace(place, page))) return null;
+  return { product: { ...product, price: null, hasSeveralPrices: false }, isOutdated: true };
 }
 
 function structuredData(html: string): Data[] {

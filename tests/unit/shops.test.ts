@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { readProduct } from "../../shared/productPage.ts";
+import { readOpenProduct, readProduct } from "../../shared/productPage.ts";
 import { mayRead } from "../../shared/robots.ts";
 import { productPage } from "../../shared/shops.ts";
 
@@ -342,6 +342,59 @@ test("a price that depends on the variant is only taken for the one that was lin
   const last = sizes(["116", offer("19")], ["122/128", offer("24", soldOut)]);
   expect(read(last, shirt)?.price).toEqual(euros(1900));
   expect(read(sizes(["116", offer("19", soldOut)]), shirt)?.price).toEqual(euros(1900));
+});
+
+test("otto.de leaves the brand out of some names", () => {
+  const link = "https://www.otto.de/p/winterjacke-S0/?variationId=S0A&promo=x";
+  const named = (name: string) =>
+    read(html(product(offer("45.99"), { name, brand: { name: "Marke" } })), link)?.title;
+  expect(named("Winterjacke")).toBe("Marke Winterjacke");
+  expect(named("MARKE Winterjacke")).toBe("MARKE Winterjacke");
+  expect(productPage(link)?.address).toBe("https://www.otto.de/p/winterjacke-S0/?variationId=S0A");
+});
+
+test("a page that somebody has open may still have the price of another variant", () => {
+  const link = "https://clothes.example/p/jacket/?variant=";
+  const at = (address: string, text: string, loaded = address) =>
+    readOpenProduct({ text, loaded }, productPage(address)!, TODAY);
+  const open = (shown: string, ...offers: [string, string][]) => {
+    const all = offers.map(([id, price]) => offer(price, { url: `${link}${id}` }));
+    return at(`${link}${shown}`, html(product(all)), `${link}a`);
+  };
+  expect(open("a", ["a", "55.39"])).toMatchObject({
+    product: { price: euros(5539) },
+    isOutdated: false,
+  });
+  // They picked another size, and only the address has changed.
+  expect(open("b", ["a", "55.39"])).toMatchObject({
+    product: { title: "Warm socks", price: null, hasSeveralPrices: false },
+    isOutdated: true,
+  });
+  expect(open("b", ["a", "55.39"], ["b", "55.19"])).toMatchObject({
+    product: { price: euros(5519) },
+    isOutdated: false,
+  });
+
+  // No size was in the address at first, so nothing says which one the price is for.
+  const first = "https://clothes.example/p/jacket/";
+  const plain = html(product(offer("9", { url: first })));
+  expect(at(first, plain)?.product.price).toEqual(euros(900));
+  expect(at(`${first}?from=mail`, plain)?.product.price).toEqual(euros(900));
+  expect(at(`${link}b`, plain, first)).toMatchObject({
+    product: { price: null },
+    isOutdated: true,
+  });
+  expect(at(`${link}b`, html(product(offer("9"))), first)?.isOutdated).toBe(true);
+  // The shop only tidied up its address.
+  expect(at(first, plain, `${first}?from=mail`)?.isOutdated).toBe(false);
+
+  // A shop that goes from product to product without loading a page may keep the first one.
+  const hat = "https://clothes.example/p/hat/";
+  expect(at(hat, plain, first)).toBeNull();
+  const named = `<meta property="og:url" content="${hat}"><meta property="og:title" content="Hat">`;
+  expect(at(hat, named, first)).toMatchObject({ product: { title: "Hat" }, isOutdated: false });
+  expect(at(hat, html(product(offer("9"))), "")).toBeNull();
+  expect(at(first, "<p>Nothing</p>")).toBeNull();
 });
 
 test("names are cleaned up and fit into the field", () => {

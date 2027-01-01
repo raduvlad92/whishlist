@@ -32,7 +32,8 @@ test("an organiser downloads what they entered, without a spoiler", async ({ pag
   await button(page, "Download my data").press("Enter");
   const file = await started;
   expect(file.suggestedFilename()).toMatch(/^wishlist-20\d\d-\d\d-\d\d\.json$/);
-  await expect(page.getByRole("status")).toHaveText(
+  const data = page.getByRole("region", { name: "Your data" });
+  await expect(data.getByRole("status")).toHaveText(
     `The file ${file.suggestedFilename()} is among your downloads.`,
   );
   await expect(button(page, "Download my data")).toBeFocused();

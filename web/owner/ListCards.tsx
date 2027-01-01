@@ -13,9 +13,11 @@ type Props = {
   lists: OwnListSummary[];
   /** Depends on what stands above the cards. */
   level?: 2 | 3;
+  /** Where in a list a press leads, and what it takes along. */
+  next?: { to: string; state: object };
 };
 
-export function ListCards({ lists, level = 2 }: Props) {
+export function ListCards({ lists, level = 2, next }: Props) {
   const Title = `h${level}` as const;
   return (
     <ul className="mt-5 grid gap-4 md:grid-cols-2">
@@ -29,7 +31,11 @@ export function ListCards({ lists, level = 2 }: Props) {
             <div className="min-w-0 flex-1 p-4 sm:p-5">
               <Title className="text-2xl font-extrabold long-words">
                 {/* The link covers the whole card, but is read out as just the title. */}
-                <Link to={`/lists/${list.id}`} className="after:absolute after:inset-0">
+                <Link
+                  to={`/lists/${list.id}${next?.to ?? ""}`}
+                  state={next?.state}
+                  className="after:absolute after:inset-0"
+                >
                   {list.title}
                 </Link>
               </Title>

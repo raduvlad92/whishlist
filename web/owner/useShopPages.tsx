@@ -1,19 +1,26 @@
 import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { isPasted } from "../../shared/paste.ts";
+import type { OpenText } from "../../shared/productPage.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
 import { productPage } from "../../shared/shops.ts";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { Explained } from "./refusals.ts";
 import type { PictureChoice } from "./usePicture.ts";
 
 type Look = FunctionReturnType<typeof api.owner.shopPages.look>;
 type Found = Extract<Look, { problem: null }>;
-type State = { link: string; answer: Look | null };
+type State = {
+  link: string;
+  answer: Look | null;
+  /** What it says came from the browser of the organiser. */
+  wasOpen: boolean;
+};
 
 /**
  * Looks at the shop's page behind a link in a form, so that nobody has to copy what it says. What
@@ -35,18 +42,20 @@ export function useShopPages(
   // Whoever leaves the form does not want to hear about it any more.
   useEffect(() => () => void (latest.current = {}), []);
 
-  async function open(key: string, text: string) {
+  /** With what the page says, if somebody had it open. Nobody has to ask the shop then. */
+  async function open(key: string, text: string, page?: OpenText) {
     const link = parseShopLink(text);
     if (!link) return;
     latest.current[key] = link;
     const tell = (answer: Look | null) =>
-      setPages((all) => ({ ...all, [key]: { link, answer } }));
+      setPages((all) => ({ ...all, [key]: { link, answer, wasOpen: page !== undefined } }));
     if (!productPage(link)) {
       tell({ problem: "unknown" });
       return miss(key, link);
     }
     tell(null);
-    const answer = await look({ link }).catch((): Look => ({ problem: "unreadable" }));
+    const asked = { link, ...(page && { open: page }) };
+    const answer = await look(asked).catch((): Look => ({ problem: "unreadable" }));
     if (latest.current[key] !== link) return;
     tell(answer);
     if (answer.problem !== null) return miss(key, link);
@@ -61,7 +70,7 @@ export function useShopPages(
       page: pages[key],
       isLooking: (url: string) =>
         pages[key]?.answer === null && pages[key].link === parseShopLink(url),
-      open: (text: string) => void open(key, text),
+      open: (text: string, page?: OpenText) => void open(key, text, page),
       /** Call this with every change. Whoever types a link is done when they leave the field. */
       typed: (text: string, before: string) => {
         if (isPasted(text, before)) void open(key, text);
@@ -97,12 +106,15 @@ type ShopPageProps = {
   otherwise?: string | false;
   /** Whether the page could still say something that nobody has written down. */
   isLacking: boolean;
+  /** Whether our button for the browser would bring this page here. */
+  canBring?: boolean;
   /** What else can be done with the link. */
   children?: ReactNode;
 };
 
 /** Below the link: what came of looking at its page, and a way to do that if it makes sense. */
-export function ShopPage({ url, row, otherwise, isLacking, children }: ShopPageProps) {
+export function ShopPage({ url, row, otherwise, isLacking, ...props }: ShopPageProps) {
+  const { canBring = false, children } = props;
   const link = parseShopLink(url);
   const answer = link && row.page?.link === link ? row.page.answer : undefined;
   const isLooking = answer === null;
@@ -130,6 +142,11 @@ export function ShopPage({ url, row, otherwise, isLacking, children }: ShopPageP
           {m.fill_from_shop()}
         </Button>
       )}
+      {canBring && answer?.problem === "unreadable" && !row.page?.wasOpen && (
+        <Link to="/account" className={buttonStyle("quiet", "-ml-2")}>
+          {m.shop_button_try()}
+        </Link>
+      )}
       {children}
     </div>
   );
@@ -138,7 +155,9 @@ export function ShopPage({ url, row, otherwise, isLacking, children }: ShopPageP
 function newsOf(answer: Look): string {
   if (answer.problem !== null) return problems[answer.problem]();
   const { price, hasSeveralPrices } = answer.product;
-  const more = priceNews(price !== null, hasSeveralPrices);
+  const more = answer.isOutdated
+    ? m.shop_page_outdated()
+    : priceNews(price !== null, hasSeveralPrices);
   return more ? `${m.filled_from_shop()} ${more}` : m.filled_from_shop();
 }
 

@@ -33,6 +33,7 @@ import { OrderPage } from "./OrderPage.tsx";
 import { TargetPage } from "./TargetPage.tsx";
 import { column, Loading, NotFound, Screen } from "./Screen.tsx";
 import { refusalOf } from "./refusals.ts";
+import { SavePage, TakeOpenPage } from "./SavePage.tsx";
 import { WishPage } from "./WishPage.tsx";
 
 /** Almost nobody can use it, so nobody else has to load it. */
@@ -48,6 +49,13 @@ export function App() {
           <Route path="/sign-in" element={<SignIn />} />
           <Route path="/account/deleted" element={<DeletedPage />} />
           <Route path="/account/no-room" element={<NoRoomPage />} />
+          <Route element={<TakeOpenPage />}>
+            <Route element={<SignedIn />}>
+              <Route element={<WithAccount />}>
+                <Route path="/save" element={<SavePage />} />
+              </Route>
+            </Route>
+          </Route>
           <Route element={<SignedIn />}>
             <Route element={<WithAccount />}>
               <Route path="/lists" element={<Lists />} />

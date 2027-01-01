@@ -275,6 +275,7 @@ function OfferFields(props: OfferFieldsProps) {
         row={page}
         otherwise={props.seenAt !== undefined && seenText(props.seenAt)}
         isLacking={props.isLacking}
+        canBring={!isWebsite}
       >
         {!isOnly && remove}
         {props.children}

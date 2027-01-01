@@ -225,6 +225,8 @@ export default defineSchema({
     /** Missing if it was for a form, which waits for the answer itself. */
     batchId: v.optional(v.id("batches")),
     accountId: v.id("accounts"),
+    /** The organiser had it open in their browser and sent what it said, so nobody asked the shop. */
+    wasOpen: v.optional(v.literal(true)),
     /** Its host, without "www.". */
     shop: v.string(),
     address: v.string(),

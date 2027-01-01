@@ -9,6 +9,7 @@ import { DeleteAccount } from "./DeleteAccount.tsx";
 import { download } from "./download.ts";
 import { explain } from "./refusals.ts";
 import { Notice, Screen } from "./Screen.tsx";
+import { ShopButton } from "./ShopButton.tsx";
 
 /** What belongs to the organiser and to none of their lists. */
 export function AccountPage() {
@@ -19,6 +20,7 @@ export function AccountPage() {
       intro={name && <span className="wrap-anywhere">{m.signed_in_as({ name })}</span>}
       back={{ to: "/lists", label: m.my_lists() }}
     >
+      <ShopButton />
       <YourData />
       <DeleteAccount />
     </Screen>
