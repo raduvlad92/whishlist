@@ -1,3 +1,4 @@
+import { amazonPath } from "./amazon.ts";
 import { parseShopLink, shopHost } from "./shopLink.ts";
 
 /**
@@ -12,6 +13,8 @@ type Rule = {
   parameters: string[];
   /** Names on the page leave the brand out and show it above. */
   hasBrandApart?: true;
+  /** The path to ask for. Null if it does not lead to a product. */
+  path?: (path: string) => string | null;
 };
 
 const zalando: Rule = { parameters: ["size"], hasBrandApart: true };
@@ -25,10 +28,14 @@ const RULES: Record<string, Rule> = {
   "zalando.it": zalando,
 };
 
+/** One for each country, all made alike. */
+const AMAZON = /^(?:.+\.)?amazon\.(?:com?\.)?[a-z]+$/;
+const amazon: Rule = { parameters: [], path: amazonPath };
+
 /** Their terms forbid it, see docs/shops.md. Links to them work, and we never open one. */
 const LEFT_ALONE = [
-  /^(?:[^/]+\.)?(?:amazon|ebay|playmobil|ravensburger)\.(?:com?\.)?[a-z]+\//,
-  /^(?:amzn\.[a-z]+|a\.co|ebay\.us|libris\.ro|ikea\.com\/ro)\//,
+  /^(?:[^/]+\.)?(?:ebay|playmobil|ravensburger)\.(?:com?\.)?[a-z]+\//,
+  /^(?:ebay\.us|libris\.ro|ikea\.com\/ro)\//,
 ];
 
 /** What to ask for, and whom. The shop is its host, without "www.". */
@@ -51,11 +58,15 @@ export function productPage(link: string): ProductPage | null {
     const value = searchParams.get(name);
     return value ? [`${name}=${encodeURIComponent(value)}`] : [];
   });
+  const path = rule.path ? rule.path(pathname) : pathname;
+  if (path === null) return null;
   const query = kept.length > 0 ? `?${kept.join("&")}` : "";
-  return { shop, address: `${origin}${pathname}${query}` };
+  return { shop, address: `${origin}${path}${query}` };
 }
 
 const ruleFor = (shop: string): Rule | undefined =>
-  Object.hasOwn(RULES, shop) ? RULES[shop] : undefined;
+  AMAZON.test(shop) ? amazon : Object.hasOwn(RULES, shop) ? RULES[shop] : undefined;
+
+export const isAmazon = ({ shop }: ProductPage) => AMAZON.test(shop);
 
 export const hasBrandApart = ({ shop }: ProductPage) => ruleFor(shop)?.hasBrandApart === true;

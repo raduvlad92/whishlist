@@ -449,7 +449,7 @@
   "done": "Fatto",
   "paste_too_long": "È troppo testo in una volta sola. Incollalo un po’ alla volta.",
   "review_title": "Controlla ciò che hai incollato",
-  "shops_known": "Per ogni link guardiamo la pagina del negozio e inseriamo il nome, il prezzo, un’immagine e una breve descrizione. Alcuni negozi, come Amazon, non lo permettono. In quel caso li inserisci tu.",
+  "shops_known": "Per ogni link guardiamo la pagina del negozio e inseriamo il nome, il prezzo, un’immagine e una breve descrizione. Alcuni negozi, come eBay, non lo permettono. In quel caso li inserisci tu.",
   "shops_looking": "Stiamo guardando le pagine dei negozi…",
   "shops_looked": "Abbiamo guardato le pagine dei negozi.",
   "review_progress": "Decisi {decided} di {total}",

@@ -8,16 +8,18 @@ When an organiser adds a link, the app looks at the shop's page and fills in wha
 - **The shop's `robots.txt` comes first,** every time (`shared/robots.ts`). What it forbids to all visitors or to `LinkPreview`, we don't read. The picture is fetched from wherever the page says, often from another server, and without asking there first. A shop that refuses to show even that file is not asked for anything else.
 - **With an honest name,** `LinkPreview/1.0`, and without cookies. The shop doesn't learn who added the link, or which app this is.
 - **A shop that turns us away is left alone for an hour.** Never try to get around it, for example by pretending to be a browser.
-- **Some shops are never asked,** because their terms forbid it. See [below](#shops-that-we-leave-alone).
+- **Some shops are never asked,** because their terms forbid it. See [below](#shops-that-we-leave-alone). [Amazon](#amazon) is the one exception.
 
 **Pictures and descriptions belong to the shop or the maker.** The organiser sees both before they save, can change or remove them, and only the people with a link see them. The app keeps two small copies of one picture, and up to 300 characters of the description. Nobody has given us permission for that. If a shop objects, switch it off as below. Before the public release, somebody who knows the law should look at this again.
 
 ## Switching a shop off
 
 ```sh
-npx convex env set --prod SHOPS_OFF "toys.example other-shop.example"   # replaces the list before
-npx convex env remove --prod SHOPS_OFF                                  # all shops again
+npx convex env set --deployment terrific-guanaco-333 SHOPS_OFF "toys.example other-shop.example"   # replaces the list before
+npx convex env remove --deployment terrific-guanaco-333 SHOPS_OFF                                  # all shops again
 ```
+
+**Always name the deployment.** On a machine that is set up for development, `--prod` means the backend on that machine. It answers as if everything had worked, and the app online goes on as before.
 
 Name the shop as it appears in its links, without `www.`. That includes everything in front of it, such as `m.toys.example`. It works at once, without a deployment. Switch a shop off as soon as it shows wrong prices, or when it asks us to. What organisers have saved stays as it is.
 
@@ -28,7 +30,7 @@ To switch off all shops at once, use the word `shops` in `PAUSED`, see [deployme
 This looks at one page and keeps nothing:
 
 ```sh
-npx convex run --prod jobs/lookups:check '{"link": "https://www.tchibo.de/products/…"}'
+npx convex run --deployment terrific-guanaco-333 jobs/lookups:check '{"link": "https://www.tchibo.de/products/…"}'
 ```
 
 If `/healthz` says `shops_failing`, at least five pages could not be read within a day, and not a single one could, at any shop. So the fault is probably ours. That some shops refuse is normal. The table `lookups` says which shop it is, and why by its `problem`:
@@ -63,17 +65,33 @@ On 1 January 2027, a page of a shop made with Shopify was read as well, with its
 
 These shops turned away even the request for `robots.txt` from a computer at home, so they will probably turn us away as well: Altex, buecher.de, Cărturești, Dedeman, eMAG, Feltrinelli, Fnac, IBS, MediaWorld, Müller, Noriel, tausendkind, Thalia and Waterstones.
 
+## Amazon
+
+Amazon's terms forbid collecting what is on its pages. On 1 January 2027, the owner of the app decided to read them anyway, one page for each link that somebody adds, as long as only people they know use the app. **Decide again before the public release.** To stop it at once:
+
+```sh
+npx convex env set --deployment terrific-guanaco-333 SHOPS_OFF "amazon.de amazon.it amazon.com amazon.co.uk"
+```
+
+Everything else is as it is for any shop: its `robots.txt` comes first, the name is honest, and if it turns us away, we leave it alone for an hour. On that day, its `robots.txt` allowed pages of products.
+
+- **Only pages of products,** at the shortest address there is, so Amazon does not hear what somebody searched for. Short links such as `amzn.eu/d/…` lead there as well.
+- **Its pages have no product data for machines.** `shared/amazon.ts` reads the few places where its own forms and scripts keep it. If Amazon changes those, `problem` is `unclear`.
+- **A price only counts if it is the same in the basket and on the page,** and in the currency that the site usually has. We ask from Ireland, and amazon.co.uk shows some visitors from abroad an amount in euros.
+
+Checked on 1 January 2027 with 15 pages, 11 of them from amazon.de: toys, clothes, books, an e-book, nappies and things for the home, some of them sold out. Every name was right, and every page had at least one picture. All eight prices were the ones on the page, and where there was none to buy or it was converted, the app found none. Six of the pages were also asked for from Ireland, and had the same prices there. That is fewer pages than for the shops above.
+
 ## Shops that we leave alone
 
 `LEFT_ALONE` in `shared/shops.ts` names them. Links to them work, and the form says that the organiser has to type the rest.
 
 | Shop | Why |
 | --- | --- |
-| Amazon, eBay | Their rules forbid it. Their official interfaces are for partners who sell something |
+| eBay | Its rules forbid it. Its official interface is for partners who sell something |
 | IKEA Romania, Libris, Playmobil, Ravensburger | Their terms forbid using what is on their pages |
 
 ## When a shop needs a rule of its own
 
-Most don't. A few have one in `shared/shops.ts`, because their `robots.txt` only allows addresses without certain parameters, or because they leave the brand out of the name.
+Most don't. Apart from Amazon, a few have one in `shared/shops.ts`, because their `robots.txt` only allows addresses without certain parameters, or because they leave the brand out of the name.
 
 If one is necessary, collect about 20 of its product pages: with variants, reduced, sold out and without a price. Do it slowly, and stop at the first refusal. Keep them on your own machine. They belong to the shop, so they must never get into this repository. A test in `tests/unit/shops.test.ts` says why there is a rule.

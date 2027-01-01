@@ -78,7 +78,7 @@ test("what was typed first stays, and some pages say less", async ({ page }) => 
   await expect(button(page, "Next one")).toHaveCount(0);
 
   // A shop that wants to be left alone is never asked.
-  await link.fill("https://www.amazon.de/dp/B0000000000");
+  await link.fill("https://www.ebay.de/itm/123456789");
   await expect(page.getByText("We can’t look at this shop’s pages.")).toBeVisible();
   await expect(button(page, "Fill in from the shop")).toHaveCount(0);
   await link.fill(`${SHOP}/rocket-forbidden`);
@@ -115,6 +115,25 @@ test("a link that was saved already is only looked at when asked", async ({ page
   await expect(page.getByText("Looking at the shop’s page…")).toBeVisible();
   await expect(filled(page)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Price in EUR")).toHaveValue("19.99");
+});
+
+test("an idea that is there already gets what a new link says", async ({ page }) => {
+  await openLeosList(page);
+  await page.getByRole("link", { name: "Add with details" }).click();
+  await page.getByLabel("What is it?").fill("A wooden train");
+  await button(page, "Save").click();
+  await openIdea(page, "A wooden train");
+  const link = page.getByLabel("Link from a shop", { exact: true });
+  await link.fill("https://www.amazon.de/Wooden-Train/dp/B000000000/ref=sr_1_4?keywords=train");
+  await expect(filled(page)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByLabel("What is it?")).toHaveValue("A wooden train");
+  await expect(page.getByLabel("Anything else to know?")).toHaveValue(ABOUT);
+  await expect(page.getByLabel("Price in EUR")).toHaveValue("19.99");
+  await expectShape(pictureOf(page.locator("form"), "A wooden train"), true);
+  await button(page, "Save").click();
+  const row = ideaRow(page, "A wooden train");
+  await expect(row).toContainText("€19.99");
+  await expectLoaded(row.locator("img"));
 });
 
 test("a private idea is filled in as well", async ({ page }) => {

@@ -100,7 +100,7 @@ test("the shop's page fills in what is missing, once for every row with the link
     socks(1),
     `Socks for Leo ${socks(1)}?cs=22`,
     `A lamb ${lamb(1)}`,
-    "https://www.amazon.de/toy-train-set",
+    "https://www.ebay.de/toy-train-set",
   );
   expect((await rows(batchId)).map(({ status, title }) => [status, title])).toEqual([
     ["fetching", "Warme socken"],
@@ -373,7 +373,7 @@ test("a redirect is only followed to a page that we would look at as well", asyn
   const targets: Record<string, string> = {
     [socks(1)]: "/products/2/warme-socken?utm_source=x",
     [socks(3)]: "https://www.tchibo.de/",
-    [socks(4)]: "https://www.amazon.de/socken",
+    [socks(4)]: "https://www.ebay.de/socken",
     [socks(5)]: lamb(1),
     [socks(6)]: "http://www.tchibo.de/products/7/warme-socken",
     [socks(8)]: socks(8),
@@ -590,7 +590,7 @@ test("the form of an idea gets everything from a link at once", async () => {
 
 test("the form hears why there is nothing to fill in, and nothing is tried twice", async () => {
   const { look, shop, asked, lookups, wait } = await withForm();
-  expect(await look("https://www.amazon.de/train")).toEqual({ problem: "unknown" });
+  expect(await look("https://www.ebay.de/train")).toEqual({ problem: "unknown" });
   expect(await look("nonsense")).toEqual({ problem: "unknown" });
   shop.answer = () => status(503);
   expect(await look(train)).toEqual({ problem: "unreadable" });
