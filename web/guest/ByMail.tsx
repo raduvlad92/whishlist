@@ -3,7 +3,7 @@ import type { MailRequest, Receipt } from "../../shared/contracts.ts";
 import { showReference } from "../../shared/mail.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { Choice } from "../ui/Choice.tsx";
 import { regionalLocale } from "../ui/language.ts";
 import { useQuestion } from "../ui/Question.tsx";
@@ -223,7 +223,7 @@ function MailForm({ canRemind, busy, onSend, onCancel }: FormProps) {
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button type="submit" look="secondary" busy={busy}>
-          {busy ? m.mail_sending() : m.mail_send()}
+          <Words isBusy={busy} busy={m.mail_sending()}>{m.mail_send()}</Words>
         </Button>
         <Button look="plain" className="-ml-2" busy={busy} onClick={onCancel}>
           {m.cancel()}

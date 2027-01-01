@@ -7,10 +7,12 @@ import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Cover } from "../ui/Cover.tsx";
 import { Coverage } from "../ui/Coverage.tsx";
+import { dress } from "../ui/dress.ts";
 import { Options } from "../ui/Options.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
 import { ContributionCard } from "./ContributionCard.tsx";
 import { PrivacyLink } from "../ui/PrivacyLink.tsx";
+import { EmptyCards } from "../ui/Skeleton.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
 import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
@@ -28,8 +30,7 @@ export function App({ publicId }: { publicId: string }) {
   const [announcement, setAnnouncement] = useState("");
   const list = state.status === "ready" ? state.list : null;
   const theme = list?.theme ?? DEFAULT_THEME;
-  // On the whole page, whose background reaches beyond everything that React draws.
-  useLayoutEffect(() => void (document.documentElement.dataset.theme = theme), [theme]);
+  useLayoutEffect(() => dress(theme, "paper"), [theme]);
 
   /** Only the first shop link of a visit leads to a question. After that it would be in the way. */
   const hasAsked = useRef(false);
@@ -89,10 +90,14 @@ export function App({ publicId }: { publicId: string }) {
               />
             ))}
           >
-            {(wish, { upTo, isSettled }) => {
+            {(wish, { upTo, isSettled, isBesidePictures }) => {
               if (!("status" in wish)) {
                 return (
-                  <Card idea={wish} picture={pictureOf(publicId, wish)}>
+                  <Card
+                    idea={wish}
+                    picture={pictureOf(publicId, wish)}
+                    isBesidePictures={isBesidePictures}
+                  >
                     <Options kind={wish.kind} options={wish.options} />
                   </Card>
                 );
@@ -100,6 +105,7 @@ export function App({ publicId }: { publicId: string }) {
               const common = {
                 publicId,
                 isSettled,
+                isBesidePictures,
                 disabled: stale,
                 onReceipt: (receipt: Receipt) => {
                   applyReceipt(wish.id, receipt);
@@ -161,15 +167,26 @@ export function App({ publicId }: { publicId: string }) {
         </MessagePage>
       );
     default:
-      // Without any paper, because nobody knows yet which one it will be.
-      return (
-        <main className="px-5 pt-8">
-          <p role="status" className="text-lg text-muted">
+      return <Opening />;
+  }
+}
+
+/** The tag is there already, but no paper, because nobody knows yet which one it will be. */
+function Opening() {
+  return (
+    <main className="animate-appear lg:grid lg:grid-cols-[25rem_minmax(0,1fr)]">
+      <div className="cover bg-tint px-4 pt-18 pb-5 lg:h-dvh lg:pt-[calc(18dvh+1.75rem)] lg:pl-8">
+        <div className="gift-tag h-56 max-w-md bg-surface px-5 pt-10">
+          <p role="status" className="text-2xl font-extrabold text-muted">
             {m.loading()}
           </p>
-        </main>
-      );
-  }
+        </div>
+      </div>
+      <div className="mx-auto w-full max-w-2xl px-4 pt-8 sm:px-6 xl:max-w-5xl">
+        <EmptyCards count={4} hasPicture className="grid gap-4 xl:grid-cols-2" />
+      </div>
+    </main>
+  );
 }
 
 /** Your own part in a contribution does not complete it. */

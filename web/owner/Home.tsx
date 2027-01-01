@@ -6,11 +6,9 @@ import { readPaste } from "../../shared/paste.ts";
 import { DEFAULT_THEME } from "../../shared/themes.ts";
 import { firstWishes, pastedText } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { Cover } from "../ui/Cover.tsx";
 import { Field } from "../ui/Field.tsx";
-import { Icon } from "../ui/Icon.tsx";
-import { Parcel } from "../ui/Parcel.tsx";
 import { likelyCurrency } from "./currency.ts";
 import {
   discardDraft,
@@ -22,6 +20,7 @@ import {
   takeResume,
   writeDraft,
 } from "./draft.ts";
+import { SendingScene, SurpriseScene, WritingScene } from "./Scenes.tsx";
 import { column, Notice, Screen, useScreenHeading } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 
@@ -61,39 +60,36 @@ function Welcome() {
   const heading = useScreenHeading(m.home_title());
   return (
     <main>
-      <div className="mx-auto mt-2 max-w-5xl items-stretch gap-10 lg:mt-5 lg:grid lg:grid-cols-[4fr_5fr] lg:px-6">
+      <div className="mx-auto mt-2 max-w-5xl items-stretch gap-8 lg:mt-5 lg:grid lg:grid-cols-2 lg:px-6">
         <Cover
           headingRef={heading}
           title={m.home_title()}
           greeting={m.home_body()}
-          className="lg:rounded-md lg:[--x:4.75rem] lg:[--y:7rem]"
+          isLarge
+          className="lg:rounded-md lg:[--x:4.75rem] lg:[--y:8rem]"
         />
         <div className="px-4 pt-6 sm:px-6 lg:px-0 lg:pt-0">
-          <DraftForm />
+          <DraftForm>
+            <div>
+              <h2 className="text-2xl font-extrabold">{m.start_first_list()}</h2>
+              <p className="mt-0.5 text-muted">{m.home_start_hint()}</p>
+            </div>
+          </DraftForm>
         </div>
       </div>
-      <section aria-labelledby="how" className={`${column} mt-12 pb-8`}>
+      <section aria-labelledby="how" className={`${column} mt-14 pb-8`}>
         <h2 id="how" className="text-2xl font-extrabold">
           {m.how_title()}
         </h2>
-        <ol className="mt-5 grid gap-6 sm:grid-cols-3 sm:gap-8">
+        <ol className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-3 sm:gap-y-0">
           <Step title={m.how_ideas()} text={m.how_ideas_body()}>
-            <svg
-              aria-hidden
-              viewBox="0 0 56 56"
-              className="size-14 shrink-0 rounded-sm border-2 border-line bg-surface fill-none stroke-accent stroke-3"
-              strokeLinecap="round"
-            >
-              <path d="M12 17c5-3 7 3 12 0s7 3 12 0M12 28c4-3 6 3 10 0s8 3 12 0 6 1 9 0M12 39c5-3 7 3 13 0" />
-            </svg>
+            <WritingScene />
           </Step>
           <Step title={m.how_link()} text={m.how_link_body()}>
-            <span className="grid size-14 shrink-0 place-items-center rounded-sm bg-accent text-on-accent">
-              <Icon name="share" className="size-7" />
-            </span>
+            <SendingScene />
           </Step>
           <Step title={m.how_once()} text={m.how_once_body()}>
-            <Parcel />
+            <SurpriseScene />
           </Step>
         </ol>
       </section>
@@ -103,18 +99,17 @@ function Welcome() {
 
 function Step(props: { title: string; text: string; children: ReactNode }) {
   return (
-    <li className="flex gap-4 sm:block">
+    // Shares its rows with the others, so that pictures, headings and texts each start together.
+    <li className="grid content-start max-sm:grid-cols-[9rem_minmax(0,1fr)] max-[22.5rem]:grid-cols-[7rem_minmax(0,1fr)] max-sm:grid-rows-[auto_1fr] max-sm:gap-x-4 sm:row-span-3 sm:grid-rows-subgrid">
       {props.children}
-      <div className="sm:mt-3">
-        <h3 className="text-xl font-extrabold">{props.title}</h3>
-        <p className="mt-1 text-muted">{props.text}</p>
-      </div>
+      <h3 className="text-xl font-extrabold max-sm:text-lg sm:mt-4">{props.title}</h3>
+      <p className="mt-1 text-muted">{props.text}</p>
     </li>
   );
 }
 
 /** Starting a list. Works without an account, and keeps what was typed in this browser. */
-export function DraftForm() {
+export function DraftForm({ children }: { children?: ReactNode }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const navigate = useNavigate();
   const ensure = useMutation(api.owner.account.ensure);
@@ -184,6 +179,7 @@ export function DraftForm() {
         noValidate
         className="grid gap-5 rounded-md bg-surface p-5 shadow-sheet sm:p-6"
       >
+        {children}
         <Field
           label={m.profile_name()}
           hint={m.profile_name_hint()}
@@ -229,7 +225,9 @@ export function DraftForm() {
           )}
         </Field>
         <Button type="submit" disabled={saving || isLoading}>
-          {saving ? m.saving() : isAuthenticated ? m.save_list() : m.sign_in_to_save()}
+          <Words isBusy={saving} busy={m.saving()}>
+            {isAuthenticated ? m.save_list() : m.sign_in_to_save()}
+          </Words>
         </Button>
         {!isEmpty(draft) && (
           <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-2 text-muted">

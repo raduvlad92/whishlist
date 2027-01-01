@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { amountText, type Currency, parseAmount, type Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { AmountField } from "../ui/AmountField.tsx";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { regionalLocale } from "../ui/language.ts";
 import { amountOf } from "../ui/words.ts";
 
@@ -57,7 +57,7 @@ export function PledgeForm({ currency, current, most, hint, action, busy, ...pro
       />
       <div className="mt-3 flex flex-wrap gap-3">
         <Button type="submit" disabled={busy}>
-          {busy ? m.saving() : action}
+          <Words isBusy={busy} busy={m.saving()}>{action}</Words>
         </Button>
         <Button look="secondary" disabled={busy} onClick={props.onCancel}>
           {m.cancel()}

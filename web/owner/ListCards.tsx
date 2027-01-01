@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { hasPassed, isOpen } from "../../shared/lists.ts";
 import { m } from "../paraglide/messages.js";
+import { Icon } from "../ui/Icon.tsx";
 import { regionalLocale } from "../ui/language.ts";
 import { Present } from "../ui/Parcel.tsx";
 import { Themed } from "../ui/Themed.tsx";
@@ -34,7 +35,7 @@ export function ListCards({ lists, level = 2 }: Props) {
               </Title>
               <p className="mt-1 text-muted">{m.for_person({ name: list.profileName })}</p>
               <When list={list} />
-              <p className="mt-1 text-muted">{stateOf(list)}</p>
+              <State list={list} />
             </div>
           </Themed>
         </li>
@@ -63,7 +64,17 @@ export function When({ list }: { list: Pick<OwnListSummary, "occasionDate" | "st
   );
 }
 
-function stateOf({ closedAt, hasLinks }: OwnListSummary): string {
-  if (closedAt !== null) return m.closed_on({ date: formatDay(closedAt, regionalLocale()) });
-  return hasLinks ? m.shared() : m.not_shared();
+/** Who can see it. The symbol tells lists apart before anyone has read a word. */
+function State({ list: { closedAt, linkCount } }: { list: OwnListSummary }) {
+  const isPrivate = closedAt !== null || linkCount === 0;
+  return (
+    <p className={`mt-3 flex items-start gap-1.5 font-semibold ${isPrivate ? "text-muted" : ""}`}>
+      <Icon name={isPrivate ? "hidden" : "share"} className="mt-0.5 size-5" />
+      {closedAt !== null
+        ? m.closed_on({ date: formatDay(closedAt, regionalLocale()) })
+        : linkCount > 0
+          ? m.shared_links({ count: linkCount })
+          : m.not_shared()}
+    </p>
+  );
 }

@@ -52,10 +52,13 @@ export function GiftsPage() {
           </h2>
           <p className="mt-1">{m.chosen_spoiler()}</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button onClick={show}>{m.chosen_show()}</Button>
-            <Link to={back} className={buttonStyle("secondary")}>
-              {m.cancel()}
+            {/* Nobody can forget what they have seen, so the way out is what stands out. */}
+            <Link to={back} className={buttonStyle()}>
+              {m.chosen_keep()}
             </Link>
+            <Button look="secondary" onClick={show}>
+              {m.chosen_show()}
+            </Button>
           </div>
         </section>
       )}

@@ -7,7 +7,7 @@ import { parseShopLink, shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { regionalLocale } from "../ui/language.ts";
 import { AmountField } from "../ui/AmountField.tsx";
-import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Button, buttonStyle, Words } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { ShopLink } from "../ui/Shops.tsx";
 import { amountOf, seenText } from "../ui/words.ts";
@@ -302,7 +302,7 @@ function EditForm({ row, list, onDone }: FormProps) {
       {problem && <Notice>{problem}</Notice>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={saving}>
-          {saving ? m.saving() : m.save()}
+          <Words isBusy={saving} busy={m.saving()}>{m.save()}</Words>
         </Button>
         <Button look="secondary" onClick={onDone}>
           {m.cancel()}

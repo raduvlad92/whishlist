@@ -97,6 +97,26 @@ test("a picture appears wherever the idea does, until it is removed", async ({ p
   await expect(pictureOf(guest, PUZZLE)).toHaveCount(0);
 });
 
+test("a guest enlarges a picture in its place", async ({ page, browser }) => {
+  const { links } = await openLeosList(page);
+  await addPicture(page, PUZZLE);
+  const guest = await visit(browser, addressOf(links.family));
+  const picture = button(guest, `Picture of ${PUZZLE}`);
+  const width = async () => (await pictureOf(picture, PUZZLE).boundingBox())?.width ?? 0;
+  await expectLoaded(pictureOf(picture, PUZZLE));
+  await expect(picture).toHaveAttribute("aria-expanded", "false");
+  const small = await width();
+
+  await picture.press("Enter");
+  await expect(picture).toHaveAttribute("aria-expanded", "true");
+  await expect(picture).toBeFocused();
+  await expect.poll(width).toBeGreaterThan(small * 1.5);
+  await expectAccessible(guest);
+  await picture.click();
+  await expect(picture).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(width).toBe(small);
+});
+
 test("only a small, upright copy without its history leaves the device", async ({ page }) => {
   await page.addInitScript(() => {
     const send = window.fetch;
@@ -150,8 +170,12 @@ test("an idea can always be saved, whatever happens to its picture", async ({ pa
   await refuseUploads(page, 503, "temporary", new Promise((resolve) => (fail = resolve)));
   await chooser(page).setInputFiles(png());
   await expect(page.getByText("Adding the picture…")).toBeVisible();
+  const cancel = page.getByRole("link", { name: "Cancel" });
+  const before = await cancel.boundingBox();
   await button(page, "Save").click();
   await expect(button(page, "Saving…")).toBeVisible();
+  // The button beside it stays below the finger.
+  expect((await cancel.boundingBox())!.x).toBe(before!.x);
   fail();
   await expect(page.getByRole("alert")).toContainText("We couldn’t add the picture.");
   await button(page, "Save").click();

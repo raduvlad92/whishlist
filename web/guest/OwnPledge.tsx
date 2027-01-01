@@ -58,6 +58,7 @@ export function OwnPledge({ receipt, pledge, disabled = false, ...props }: Props
   };
 
   const busy = disabled || pending !== null;
+  const canLeave = !changing.asking && !leaving.asking && pending?.phase !== "uncertain";
   const target = progress?.target ?? receipt.price;
   // Without the list they can only lower it, or take it back.
   const more = receipt.withdrawn || !progress ? 0 : progress.missing.amountMinor;
@@ -95,23 +96,24 @@ export function OwnPledge({ receipt, pledge, disabled = false, ...props }: Props
           onNo={leaving.close}
         />
       ) : (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button ref={changing.opener} look="secondary" disabled={busy} onClick={changing.ask}>
-            {m.change_amount()}
-          </Button>
-          <Button
-            ref={leaving.opener}
-            look="plain"
-            className="-ml-2"
-            disabled={busy}
-            onClick={leaving.ask}
-          >
-            {m.release()}
-          </Button>
-        </div>
+        <Button
+          ref={changing.opener}
+          look="secondary"
+          className="mt-3"
+          disabled={busy}
+          onClick={changing.ask}
+        >
+          {m.change_amount()}
+        </Button>
       )}
       {!receipt.readOnly && (
-        <GuestName receipt={receipt} disabled={busy} {...{ onChanged, onOutdated }} />
+        <GuestName receipt={receipt} disabled={busy} {...{ onChanged, onOutdated }}>
+          {canLeave && (
+            <Button ref={leaving.opener} look="plain" disabled={busy} onClick={leaving.ask}>
+              {m.release()}
+            </Button>
+          )}
+        </GuestName>
       )}
       <WayBack receipt={receipt} {...{ onChanged, onOutdated }} />
     </div>

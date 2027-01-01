@@ -1,12 +1,15 @@
 import { useState } from "react";
 import type { Picture, PictureSize } from "../../shared/pictures.ts";
 
-const looks: Record<PictureSize, string> = {
-  // Never cut off, because people should recognise it in a shop. Most shops show things on white,
-  // so nothing is behind it that would make a box of that.
-  large: "max-h-72 w-full object-contain",
-  small: "size-16 rounded-sm bg-tint object-cover sm:size-20",
-};
+const SQUARE = "size-16 rounded-sm bg-tint object-cover sm:size-20";
+
+/**
+ * Never cut off, because people should recognise it in a shop. One side is given and the other
+ * follows from it, so that a wide picture doesn't leave a gap below. One on white melts into the
+ * card, and any other looks like a photo that lies on it.
+ */
+const photo = ({ width, height }: Picture) =>
+  `rounded-sm ${width > height ? "h-auto w-24 min-[24rem]:w-30 sm:w-40 xl:w-32" : "h-24 w-auto min-[24rem]:h-30 sm:h-40 xl:h-32"}`;
 
 /**
  * What `Cover` does with a large one. Phones take pictures of this shape. If one is taller, most of
@@ -28,7 +31,7 @@ type Props = {
 
 /** Has its place from the start, so nothing moves once it is there. Gives it up if it never comes. */
 export function PictureView({ picture, size, src, alt, ...props }: Props) {
-  const { className = looks[size], isUrgent = false } = props;
+  const { className = size === "small" ? SQUARE : photo(picture), isUrgent = false } = props;
   const [failed, setFailed] = useState<string | null>(null);
   const { width, height } = picture;
   const look = `block shrink-0 ${className}`;

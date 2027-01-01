@@ -4,7 +4,7 @@ import type { GuestWish, OptionView, Receipt, ReserveRequest } from "../../share
 import type { Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { reserve } from "./api.ts";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
 import { chooseText } from "../ui/words.ts";
@@ -23,6 +23,7 @@ type Props = {
   upTo: Price | null;
   /** Somebody had it when the page opened, so nobody here was about to choose it. */
   isSettled: boolean;
+  isBesidePictures: boolean;
   /** Choosing is off while we cannot tell whether the gift is still free. */
   disabled: boolean;
   /** Whether to ask about reserving before a shop opens. Only true the first time. */
@@ -33,7 +34,7 @@ type Props = {
 };
 
 export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }: Props) {
-  const { askFirst, onReceipt, onOutdated, announce } = props;
+  const { askFirst, isBesidePictures, onReceipt, onOutdated, announce } = props;
   const words = wordsFor(wish.kind);
   const [problem, setProblem] = useState<string | null>(null);
   const [wasReleased, setWasReleased] = useState(false);
@@ -70,6 +71,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
       <Card
         idea={{ ...ideaOf(receipt), note: wish.note }}
         picture={pictureOf(publicId, wish)}
+      isBesidePictures={isBesidePictures}
         look={lookOf(receipt)}
         status={<Progress receipt={receipt} />}
         answers={answers}
@@ -101,11 +103,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
   // As long as they may have it themselves, nobody else has it for sure.
   const isCovered = wish.status === "covered" && !uncertain;
   if (isCovered && isSettled) {
-    return (
-      <Card idea={wish} look="covered">
-        <p className="text-muted">{m.covered()}</p>
-      </Card>
-    );
+    return <Card idea={wish} look="covered" />;
   }
 
   const busy = disabled || pending !== null;
@@ -124,7 +122,12 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
   const canChoose = !isCovered && !uncertain;
   const news = problem ?? (isCovered ? m.covered() : wasReleased ? m.released() : null);
   return (
-    <Card idea={{ ...wish, options }} picture={pictureOf(publicId, wish)} answers={answers}>
+    <Card
+      idea={{ ...wish, options }}
+      picture={pictureOf(publicId, wish)}
+      isBesidePictures={isBesidePictures}
+      answers={answers}
+    >
       {canChoose && leaving ? (
         <BeforeYouGo
           kind={wish.kind}
@@ -153,7 +156,9 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
                 disabled={busy}
                 onClick={() => choose(option)}
               >
-                {pending?.request.optionId === option.id ? m.choosing() : chooseText(wish.kind)}
+                <Words isBusy={pending?.request.optionId === option.id} busy={m.choosing()}>
+                  {chooseText(wish.kind)}
+                </Words>
               </Button>
             ))
           }

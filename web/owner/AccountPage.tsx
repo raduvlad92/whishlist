@@ -1,7 +1,7 @@
 import { useConvex } from "convex/react";
 import { useState } from "react";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { useToken, useWho } from "./auth.tsx";
 import { collect } from "./collect.ts";
 import { today } from "./dates.ts";
@@ -55,7 +55,7 @@ function YourData() {
       </h2>
       <p className="mt-1">{m.data_body()}</p>
       <Button look="secondary" className="mt-4" busy={busy} onClick={() => void save()}>
-        {busy ? m.data_preparing() : m.data_download()}
+        <Words isBusy={busy} busy={m.data_preparing()}>{m.data_download()}</Words>
       </Button>
       <p role="status" className="font-medium wrap-anywhere not-empty:mt-3">
         {saved}

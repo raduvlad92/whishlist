@@ -43,6 +43,21 @@ for (const [what, files] of [
   });
 }
 
+test("the letters are asked for together with the page, and only once", async ({ page }) => {
+  const { links } = await seedLeo();
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("gabarito-latin-wght")) asked.push(request.url());
+  });
+  await page.goto(addressOf(links.class));
+  await expect(heading(page, "One space puzzle")).toBeVisible();
+  const early = page.locator('link[rel="preload"][as="font"]');
+  await expect(early).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  expect(new Set(asked).size).toBe(1);
+  expect(asked[0]).toContain(await early.getAttribute("href"));
+});
+
 test("without a connection, a guest is told so and can try the same link again", async ({
   page,
 }) => {

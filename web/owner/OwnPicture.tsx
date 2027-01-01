@@ -35,7 +35,12 @@ export const coverOf = ({ cover }: { cover: Picture | null }) =>
 /** The picture for the card of an idea. */
 export const pictureOf = ({ picture, title }: { picture: Picture | null; title: string }) =>
   picture
-    ? (size: PictureSize) => (
-        <OwnPicture picture={picture} size={size} alt={m.picture_of({ title })} />
+    ? (size: PictureSize, className?: string) => (
+        <OwnPicture
+          picture={picture}
+          size={size}
+          alt={m.picture_of({ title })}
+          className={className}
+        />
       )
     : undefined;

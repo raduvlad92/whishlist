@@ -22,6 +22,7 @@ type Props = {
   progress: Progress;
   /** It was fully pledged when the page opened. */
   isSettled: boolean;
+  isBesidePictures: boolean;
   /** Pledging is off while we cannot tell what is still missing. */
   disabled: boolean;
   onReceipt: (receipt: Receipt) => void;
@@ -42,7 +43,7 @@ export function ContributionCard({
   disabled,
   ...props
 }: Props) {
-  const { onReceipt, onOutdated, announce } = props;
+  const { isBesidePictures, onReceipt, onOutdated, announce } = props;
   const { asking, opener, ask, close } = useQuestion();
   const [news, setNews] = useState<News | null>(null);
   const [answers, setAnswers] = useState(0);
@@ -75,6 +76,7 @@ export function ContributionCard({
       <Card
         idea={{ ...ideaOf(receipt), note: wish.note }}
         picture={pictureOf(publicId, wish)}
+      isBesidePictures={isBesidePictures}
         look={lookOf(receipt)}
         status={<Status receipt={receipt} />}
         answers={answers}
@@ -106,6 +108,7 @@ export function ContributionCard({
   if (isCovered && isSettled) {
     return (
       <Card idea={wish} look="covered">
+        {/* More than the heading above it says: nobody has to chip in any more. */}
         <p className="text-muted">{m.fully_pledged()}</p>
       </Card>
     );
@@ -115,7 +118,12 @@ export function ContributionCard({
   const canPledge = !isCovered && !uncertain;
   const text = news && (news === "too_much" && isCovered ? m.pledged_meanwhile : textOf[news])();
   return (
-    <Card idea={wish} picture={pictureOf(publicId, wish)} answers={answers}>
+    <Card
+      idea={wish}
+      picture={pictureOf(publicId, wish)}
+      isBesidePictures={isBesidePictures}
+      answers={answers}
+    >
       <Goal progress={progress} />
       {canPledge && asking ? (
         <PledgeForm

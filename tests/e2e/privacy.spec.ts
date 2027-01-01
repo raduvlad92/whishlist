@@ -21,7 +21,7 @@ test("guests find out what happens to their data, in their language", async ({ p
   await expect(page.getByText("Stand: 26. Dezember 2026.")).toBeVisible();
 
   // The list is still open afterwards.
-  await page.goBack();
+  await page.getByRole("link", { name: "Zurück" }).click();
   await expect(page.getByRole("article", { name: "One space puzzle" })).toBeVisible();
 });
 

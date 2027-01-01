@@ -13,7 +13,7 @@ import {
 } from "../../shared/edits.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { Choice } from "../ui/Choice.tsx";
 import { amountOf, priceSummary } from "../ui/words.ts";
 import { ActionBar, Outdated } from "./FormParts.tsx";
@@ -120,10 +120,10 @@ export function ChangedLinks({ list, edited, links, choices, onChange, ...form }
           }
         >
           <Button type="submit" disabled={saving}>
-            {saving ? m.saving() : conflict ? m.save_anyway() : m.save()}
+            <Words isBusy={saving} busy={m.saving()}>{conflict ? m.save_anyway() : m.save()}</Words>
           </Button>
           <Button look="secondary" disabled={saving} onClick={() => void navigate(-1)}>
-            {m.back_to_choices()}
+            {m.back()}
           </Button>
         </ActionBar>
       </form>

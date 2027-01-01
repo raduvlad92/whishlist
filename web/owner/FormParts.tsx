@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { CURRENCIES, type Currency } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
-import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Button, buttonStyle, Words } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Notice } from "./Screen.tsx";
 
@@ -100,7 +100,7 @@ export function FormFooter({ saving, problem, conflict, onReload, back, onCancel
   return (
     <ActionBar notice={problem ? <Notice>{problem}</Notice> : outdated}>
       <Button type="submit" disabled={saving}>
-        {saving ? m.saving() : conflict ? m.save_anyway() : m.save()}
+        <Words isBusy={saving} busy={m.saving()}>{conflict ? m.save_anyway() : m.save()}</Words>
       </Button>
       <Link to={back} onClick={onCancel} className={buttonStyle("secondary")}>
         {m.cancel()}

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { AskRequest } from "../../shared/contracts.ts";
 import { readReference } from "../../shared/mail.ts";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { MessagePage } from "../ui/Page.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
@@ -119,7 +119,7 @@ export function NewLink({ reference: known, hasEnded = false }: Props) {
           ) : (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Button type="submit" busy={busy}>
-                {busy ? m.mail_sending() : m.ask_send()}
+                <Words isBusy={busy} busy={m.mail_sending()}>{m.ask_send()}</Words>
               </Button>
               <Button
                 ref={opener}

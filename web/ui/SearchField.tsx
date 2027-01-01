@@ -3,11 +3,16 @@ import { m } from "../paraglide/messages.js";
 import { inputStyle } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 
-type Props = { ref?: Ref<HTMLInputElement>; value: string; onChange: (value: string) => void };
+type Props = {
+  ref?: Ref<HTMLInputElement>;
+  value: string;
+  className?: string;
+  onChange: (value: string) => void;
+};
 
-export function SearchField({ ref, value, onChange }: Props) {
+export function SearchField({ ref, value, className = "", onChange }: Props) {
   return (
-    <label className="relative min-w-0 flex-1">
+    <label className={`relative min-w-0 flex-1 ${className}`}>
       <span className="sr-only">{m.find_idea()}</span>
       <Icon
         name="search"

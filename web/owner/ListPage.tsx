@@ -16,8 +16,10 @@ import { Links } from "./Links.tsx";
 import { When } from "./ListCards.tsx";
 import { useLook } from "./Look.tsx";
 import { coverOf } from "./OwnPicture.tsx";
+import { Panel } from "./Panel.tsx";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
+import { useIsWide } from "./useIsWide.ts";
 
 export type OwnList = NonNullable<FunctionReturnType<typeof api.owner.lists.get>>;
 export type OwnWish = OwnList["wishes"][number];
@@ -32,6 +34,13 @@ export function Missing() {
   );
 }
 
+/**
+ * Beside the ideas, for as long as all of it is on the screen. Otherwise its end could only be
+ * reached at the end of the page, and a question would hide its own answers.
+ */
+const STAYS =
+  "top-6 [@media(min-width:64rem)_and_(min-height:44rem)]:not-has-[[role=group]]:sticky";
+
 /** One list. Nothing here can show that a gift was chosen, because the data never says so. */
 export function ListPage() {
   const { listId } = useParams();
@@ -39,6 +48,7 @@ export function ListPage() {
   const links = useQuery(api.owner.shares.forList, { listId: listId! });
   const batches = useQuery(api.owner.imports.unfinished, { listId: listId! });
   useLook(list?.theme);
+  const isWide = useIsWide();
   // Every visit from another page counts, also when it is about the same idea again.
   const { key } = useLocation();
   // Together, so that the ideas do not jump when the rest arrives.
@@ -71,6 +81,29 @@ export function ListPage() {
     );
   }
   const isOver = hasPassed(list, today());
+  // An empty list has nothing to share yet, so its ideas get all the room.
+  const hasLinks = links.length + list.wishes.length > 0;
+  // As soon as there was a link, whether or not anything was chosen.
+  const canLook = list.state !== "draft";
+  const rest = (
+    <Panel>
+      {canLook && !isOver && (
+        <Link to="gifts" className={buttonStyle("row")}>
+          <Icon name="look" />
+          {m.chosen_open()}
+        </Link>
+      )}
+      <Link to="copy" className={buttonStyle("row")}>
+        <Icon name="copy" />
+        {m.copy_list()}
+      </Link>
+      {!isOver && (
+        <div>
+          <CloseList list={list} look="row" />
+        </div>
+      )}
+    </Panel>
+  );
   return (
     <Screen
       key="open"
@@ -93,28 +126,32 @@ export function ListPage() {
         <section className="mt-6 rounded-md bg-surface p-5 shadow-sheet">
           <h2 className="text-xl font-extrabold">{m.day_passed()}</h2>
           <p className="mt-1 mb-4">{m.day_passed_body()}</p>
-          <CloseList list={list} look="secondary" />
+          <div className="flex flex-wrap gap-3">
+            {canLook && (
+              <Link to="gifts" className={buttonStyle("secondary")}>
+                <Icon name="look" />
+                {m.chosen_open()}
+              </Link>
+            )}
+            <div>
+              <CloseList list={list} look="secondary" />
+            </div>
+          </div>
         </section>
       )}
-      {/* An empty list has nothing to share yet, so its ideas get all the room. */}
       <div
-        className={`mt-6 grid items-start gap-x-8 gap-y-7 ${links.length + list.wishes.length > 0 ? "lg:grid-cols-[20rem_1fr]" : ""}`}
+        className={`mt-6 grid items-start gap-x-8 gap-y-7 ${hasLinks ? "lg:grid-cols-[20rem_1fr]" : ""}`}
       >
-        <Links list={list} links={links} />
+        {hasLinks && (
+          <div className={`grid gap-5 ${links.length <= 5 ? STAYS : ""}`}>
+            <Links list={list} links={links} />
+            {isWide && rest}
+          </div>
+        )}
         <div className="min-w-0">{ideas}</div>
       </div>
-      <div className="mt-10 flex flex-wrap items-start gap-x-6 border-t-2 border-line pt-4 *:[a,button]:-ml-2">
-        {/* As soon as there was a link, whether or not anything was chosen. */}
-        {list.state !== "draft" && (
-          <Link to="gifts" className={buttonStyle("plain")}>
-            {m.chosen_open()}
-          </Link>
-        )}
-        <Link to="copy" className={buttonStyle("plain")}>
-          {m.copy_list()}
-        </Link>
-        {!isOver && <CloseList list={list} look="plain" />}
-      </div>
+      {/* On a phone, where everything is below one another, the ideas come first. */}
+      {!(isWide && hasLinks) && <div className="mt-8">{rest}</div>}
     </Screen>
   );
 }

@@ -2,7 +2,7 @@ import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react"
 import type { GuestWish, RecipientWish } from "../../shared/contracts.ts";
 import { REPORT_REASONS, type ReportReason } from "../../shared/reports.ts";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { Choice } from "../ui/Choice.tsx";
 import { Field } from "../ui/Field.tsx";
 import { useQuestion } from "../ui/Question.tsx";
@@ -159,7 +159,7 @@ function ReportForm({ publicId, wishes, onSent, onOutdated, onCancel }: FormProp
       )}
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button type="submit" look="secondary" busy={busy}>
-          {busy ? m.report_sending() : m.report_send()}
+          <Words isBusy={busy} busy={m.report_sending()}>{m.report_send()}</Words>
         </Button>
         <Button look="plain" className="-ml-2" busy={busy} onClick={onCancel}>
           {m.cancel()}

@@ -16,11 +16,11 @@ import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
 import { formatDate, formatDay } from "./dates.ts";
 import { Finder } from "./Finder.tsx";
-import { OwnPicture } from "./OwnPicture.tsx";
 import { named, type PrivateIdea } from "./privateIdea.ts";
 import { explain, explainRoom, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 import { Sections } from "./Sections.tsx";
+import { Thumb } from "./Thumb.tsx";
 import { useView } from "./views.ts";
 
 export const PRIVATE_IDEAS = "private";
@@ -114,10 +114,14 @@ function Saved({ ideas, people }: { ideas: PrivateIdea[]; people: string[] }) {
     const inside = arranged.ideas.map(({ idea }) => idea).filter((idea) => idea.status === status);
     const isEmpty = !inside.some((idea) => shown.has(idea));
     const list = (
-      <ul className="mt-4 divide-y divide-line rounded-md bg-surface shadow-sheet">
+      <ul className="mt-4 grid gap-4 lg:grid-cols-2">
         {inside.map((idea) => (
           // Hidden and not left out, because a question in it may still be open.
-          <li key={idea.id} hidden={!shown.has(idea)} className="p-4 sm:p-5">
+          <li
+            key={idea.id}
+            hidden={!shown.has(idea)}
+            className="rounded-md bg-surface p-4 shadow-sheet sm:p-5"
+          >
             <Card
               idea={idea}
               onGone={(text, card) => {
@@ -226,9 +230,9 @@ function Card({ idea, onGone }: CardProps) {
     void run(() => setStatus({ ideaId: idea.id, status: to }), announcement);
 
   return (
-    <article ref={card} aria-labelledby={headingId}>
-      <div className="group relative flex items-center gap-3">
-        {picture && <OwnPicture picture={picture} size="small" alt="" />}
+    <article ref={card} aria-labelledby={headingId} className="flex h-full flex-col items-start">
+      <div className="group relative flex w-full items-center gap-3">
+        <Thumb idea={{ kind: "exact", picture }} className={picture ? "size-16 sm:size-20" : "size-12"} />
         {/* The price moves below the name if a picture leaves too little room beside it. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
           <div className="min-w-0 flex-1 basis-32">
@@ -249,21 +253,23 @@ function Card({ idea, onGone }: CardProps) {
         </div>
         <Icon name="next" className="size-5 text-accent" />
       </div>
-      {settledAt !== null && (
-        <p className="mt-1 font-bold">
-          {(status === "bought" ? m.bought_on : m.dismissed_on)({
-            date: formatDay(settledAt, regionalLocale()),
-          })}
-        </p>
-      )}
-      {details && <p className="mt-1">{details}</p>}
-      <Shops offers={idea.url ? [{ id: idea.id, url: idea.url, price: null }] : []} />
-      {text && <p className="mt-1 whitespace-pre-line text-muted wrap-anywhere">{text}</p>}
-      {idea.tags.length > 0 && (
-        <p className="mt-1 text-muted">
-          {m.tagged()} {idea.tags.join(", ")}
-        </p>
-      )}
+      <div className="mt-2.5 mb-1 w-full empty:hidden">
+        {settledAt !== null && (
+          <p className="font-bold">
+            {(status === "bought" ? m.bought_on : m.dismissed_on)({
+              date: formatDay(settledAt, regionalLocale()),
+            })}
+          </p>
+        )}
+        {details && <p className="mt-1">{details}</p>}
+        <Shops offers={idea.url ? [{ id: idea.id, url: idea.url, price: null }] : []} />
+        {text && <p className="mt-1 whitespace-pre-line text-muted wrap-anywhere">{text}</p>}
+        {idea.tags.length > 0 && (
+          <p className="mt-1 text-muted">
+            {m.tagged()} {idea.tags.join(", ")}
+          </p>
+        )}
+      </div>
       {problem && <Notice>{problem}</Notice>}
       {asking ? (
         <Question
@@ -280,7 +286,7 @@ function Card({ idea, onGone }: CardProps) {
           onNo={close}
         />
       ) : (
-        <div className="mt-1 -mb-2 -ml-2 flex flex-wrap gap-x-2">
+        <div className="-mx-2 mt-auto -mb-2 flex flex-wrap gap-x-2 pt-1">
           <Link
             to={`${idea.id}/copy`}
             aria-label={m.copy_idea({ title: name })}

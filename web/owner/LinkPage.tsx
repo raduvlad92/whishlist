@@ -1,6 +1,6 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { selectedWishes } from "../../shared/selection.ts";
@@ -10,14 +10,16 @@ import { getLocale } from "../paraglide/runtime.js";
 import { AddressField, addressToShare } from "../ui/AddressField.tsx";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { contact } from "../ui/contact.ts";
-import { Icon } from "../ui/Icon.tsx";
+import { Icon, type IconName } from "../ui/Icon.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { amountOf } from "../ui/words.ts";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { audience, endedOn, hasEnded, languageOf, worksUntil } from "./Links.tsx";
+import { Panel } from "./Panel.tsx";
 import { QrCode } from "./QrCode.tsx";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen, useNews } from "./Screen.tsx";
+import { Thumb } from "./Thumb.tsx";
 
 export type OwnShare = NonNullable<FunctionReturnType<typeof api.owner.shares.get>>;
 
@@ -52,6 +54,12 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
   const name = list.profileName;
   const ended = hasEnded(share);
   const isOpen = !ended && !suspended;
+  /** Nothing can be sent until there is a new address, so that is the next thing to do. */
+  const [needsNew, setNeedsNew] = useState(false);
+  const replaced = useRef<HTMLParagraphElement>(null);
+  const replace = (look: "primary" | "row") => (
+    <Replace share={share} look={look} onReplaced={() => setStatus(m.link_replaced())} />
+  );
   return (
     <Screen
       title={share.label}
@@ -81,8 +89,23 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
           <div className="rounded-md bg-surface p-5 shadow-sheet">
             {isNew && <p className="mb-4 text-xl font-extrabold text-balance">{m.link_ready()}</p>}
             {/* A new version is a new link, so everything about the old one is forgotten. */}
-            <Address key={share.version} share={share} onStatus={setStatus} />
-            <p role="status" className="mt-3 font-bold text-accent empty:mt-0">
+            <Address
+              key={share.version}
+              share={share}
+              onStatus={setStatus}
+              onKnown={(isReadable) => {
+                // The button that made the new address goes away now.
+                if (needsNew && isReadable) replaced.current?.focus();
+                setNeedsNew(!isReadable);
+              }}
+            />
+            {needsNew && <div className="mt-4">{replace("primary")}</div>}
+            <p
+              ref={replaced}
+              tabIndex={-1}
+              role="status"
+              className="mt-3 font-bold text-accent empty:mt-0"
+            >
               {status}
             </p>
             {expiresAt !== null && <p className="mt-2 font-medium">{worksUntil(expiresAt)}</p>}
@@ -94,16 +117,23 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
         )}
 
         <section aria-labelledby="shows" className="lg:row-span-2">
-          <h2 id="shows" className="text-2xl font-extrabold">
-            {m.link_shows()}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 id="shows" className="text-2xl font-extrabold">
+              {m.link_shows()}
+            </h2>
+            <Link to="edit" className={buttonStyle("secondary")}>
+              <Icon name="edit" />
+              {m.change_link()}
+            </Link>
+          </div>
+          {isOpen && <p className="mt-2 text-muted">{m.change_link_hint()}</p>}
           {share.greeting && (
-            <p className="mt-2 text-lg wrap-anywhere whitespace-pre-line text-muted">
+            <p className="mt-4 rounded-md bg-tint px-4 py-3 text-lg leading-snug wrap-anywhere whitespace-pre-line">
               {share.greeting}
             </p>
           )}
-          {shown.length === 0 && <p className="mt-2 text-muted">{m.link_shows_nothing()}</p>}
-          {cap && <p className="mt-2">{m.link_cap_is({ amount: amountOf(cap) })}</p>}
+          {shown.length === 0 && <p className="mt-4 text-muted">{m.link_shows_nothing()}</p>}
+          {cap && <p className="mt-4">{m.link_cap_is({ amount: amountOf(cap) })}</p>}
           <Contents ideas={contentsOf(shown)} />
           {cap && held.length > 0 && (
             <div className="mt-5">
@@ -112,35 +142,32 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
               <Contents ideas={held} />
             </div>
           )}
-          <Link to="edit" className={buttonStyle("secondary", "mt-5")}>
-            <Icon name="edit" />
-            {m.change_link()}
-          </Link>
-          {isOpen && <p className="mt-2 text-muted">{m.change_link_hint()}</p>}
         </section>
 
-        <div className="divide-y divide-line rounded-md bg-surface shadow-sheet">
-          {isOpen && <Replace share={share} onReplaced={() => setStatus(m.link_replaced())} />}
+        <Panel>
+          {isOpen && !needsNew && replace("row")}
           <TurnOff share={share} />
-        </div>
+        </Panel>
       </div>
     </Screen>
   );
 }
 
 /** An idea on a link, with the names of what belongs to it. */
-type Content = { id: string; title: string; parts: string[] };
+type Content = Pick<OwnWish, "id" | "title" | "kind" | "picture"> & { parts: string[] };
 
 const contentsOf = (wishes: OwnWish[]): Content[] =>
-  wishes.map(({ id, title, options }) => ({
+  wishes.map(({ id, title, kind, picture, options }) => ({
     id,
     title,
+    kind,
+    picture,
     parts: options.map(({ label }) => label).filter(Boolean),
   }));
 
 /** What was approved but costs too much by now: whole options, or some of the shops of one. */
 function heldBack(approved: OwnWish[], shown: OwnWish[]): Content[] {
-  return approved.flatMap(({ id, title, options }) => {
+  return approved.flatMap(({ id, title, kind, picture, options }) => {
     const visible = shown.find((wish) => wish.id === id)?.options ?? [];
     const held = options.flatMap((option) => {
       const same = visible.find((other) => other.id === option.id);
@@ -151,17 +178,24 @@ function heldBack(approved: OwnWish[], shown: OwnWish[]): Content[] {
         option.label ? `${option.label} (${shopHost(url)})` : shopHost(url),
       );
     });
-    return held.length > 0 ? [{ id, title, parts: held.filter(Boolean) }] : [];
+    const parts = held.filter(Boolean);
+    return held.length > 0 ? [{ id, title, kind, picture, parts }] : [];
   });
 }
 
 function Contents({ ideas }: { ideas: Content[] }) {
+  const hasPictures = ideas.some(({ picture }) => picture !== null);
   return (
     <ul className="mt-4 divide-y divide-line rounded-md bg-surface shadow-sheet empty:hidden">
-      {ideas.map(({ id, title, parts }) => (
-        <li key={id} className="px-5 py-2.5 wrap-anywhere">
-          <span className="font-bold">{title}</span>
-          {parts.length > 0 && <span className="text-muted"> · {parts.join(", ")}</span>}
+      {ideas.map((idea) => (
+        <li key={idea.id} className="flex items-center gap-3 px-4 py-2">
+          {hasPictures && <Thumb idea={idea} className="size-10" />}
+          <span className="min-w-0 wrap-anywhere">
+            <span className="font-bold">{idea.title}</span>
+            {idea.parts.length > 0 && (
+              <span className="text-muted"> · {idea.parts.join(", ")}</span>
+            )}
+          </span>
         </li>
       ))}
     </ul>
@@ -170,16 +204,26 @@ function Contents({ ideas }: { ideas: Content[] }) {
 
 type AddressState = "loading" | "failed" | "unreadable" | { path: string; secret: string };
 
-function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: string) => void }) {
+type AddressProps = {
+  share: OwnShare;
+  onStatus: (status: string) => void;
+  /** Older links can't show their address again. */
+  onKnown: (isReadable: boolean) => void;
+};
+
+function Address({ share, onStatus, onKnown }: AddressProps) {
   const reveal = useAction(api.owner.shares.reveal);
   const [address, setAddress] = useState<AddressState>("loading");
   const [showsCode, setShowsCode] = useState(false);
+  const known = useRef(onKnown);
+  useEffect(() => void (known.current = onKnown));
 
   const load = useCallback(async () => {
     setAddress("loading");
     try {
       const { publicId, secret } = await reveal({ shareId: share.id });
       setAddress(secret ? { path: `/g/${publicId}`, secret } : "unreadable");
+      known.current(secret !== null);
     } catch {
       setAddress("failed");
     }
@@ -219,10 +263,14 @@ function Address({ share, onStatus }: { share: OwnShare; onStatus: (status: stri
   );
 }
 
-function Replace({ share, onReplaced }: { share: OwnShare; onReplaced: () => void }) {
+type ReplaceProps = { share: OwnShare; look: "primary" | "row"; onReplaced: () => void };
+
+function Replace({ share, look, onReplaced }: ReplaceProps) {
   const rotate = useAction(api.owner.shares.rotate);
   return (
     <Change
+      look={look}
+      icon="renew"
       title={m.replace_link()}
       question={m.replace_question()}
       consequence={m.replace_consequence()}
@@ -239,6 +287,8 @@ function TurnOff({ share }: { share: OwnShare }) {
   const revoke = useMutation(api.owner.shares.revoke);
   return (
     <Change
+      look="row"
+      icon="off"
       title={m.turn_off()}
       question={m.turn_off_question()}
       consequence={m.turn_off_consequence()}
@@ -249,6 +299,8 @@ function TurnOff({ share }: { share: OwnShare }) {
 }
 
 type ChangeProps = {
+  look: "primary" | "row";
+  icon: IconName;
   title: string;
   question: string;
   /** Always the same words, whether or not anything was chosen through this link. */
@@ -258,7 +310,7 @@ type ChangeProps = {
 };
 
 /** A change to the link that asks first. */
-function Change({ title, question, consequence, yes, carryOut }: ChangeProps) {
+function Change({ look, icon, title, question, consequence, yes, carryOut }: ChangeProps) {
   const { asking, opener, ask, close } = useQuestion();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -276,7 +328,7 @@ function Change({ title, question, consequence, yes, carryOut }: ChangeProps) {
   }
 
   return (
-    <div className="px-5 py-1.5 has-[[role=group]]:pb-5">
+    <div>
       {asking ? (
         <Question
           question={question}
@@ -287,7 +339,8 @@ function Change({ title, question, consequence, yes, carryOut }: ChangeProps) {
           onNo={close}
         />
       ) : (
-        <Button ref={opener} look="plain" className="-ml-2" onClick={ask}>
+        <Button ref={opener} look={look} onClick={ask}>
+          <Icon name={icon} />
           {title}
         </Button>
       )}

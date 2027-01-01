@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type Ref, useRef } from "react";
 import type { Sort } from "../../shared/browse.ts";
 import { amountText, type Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
@@ -14,82 +14,89 @@ type Props = {
   arranged: Arranged;
   /** For people who can choose a gift. The person it is all for never sees amounts here. */
   isGiver: boolean;
-  /** Whether what others already have is out of the way. */
-  onlyFree: boolean;
-  /** Whether there is anything to hide that way. */
-  hasCovered: boolean;
-  /** How many ideas are on the page now. */
-  count: number;
-  /** Something fits what was typed, and only the filters keep it away. */
-  isHiddenByFilters: boolean;
+  search: Ref<HTMLInputElement>;
+  /** On a phone, the field takes the place of a button once somebody needs it. */
+  isFieldHidden: boolean;
+  /** Something fits what was typed, and only the price keeps it away. */
+  isHiddenByPrice: boolean;
   onChange: (view: View) => void;
-  onOnlyFree: (onlyFree: boolean) => void;
 };
 
 const forGivers: Sort[] = ["list", "wanted", "price"];
 const forRecipient: Sort[] = ["list", "wanted"];
 
-/** Finding a gift on a long list. Everything takes one tap, and nothing is behind another button. */
-export function Tools({ view, arranged, isGiver, onlyFree, count, ...props }: Props) {
-  const search = useRef<HTMLInputElement>(null);
+/**
+ * Finding a gift on a long list. On a phone it all fits into one line, because the gifts are what
+ * people came for.
+ */
+export function Tools({ view, arranged, isGiver, search, isFieldHidden, ...props }: Props) {
+  const { isHiddenByPrice } = props;
+  const picker = useRef<HTMLSelectElement>(null);
   if (!arranged.isUseful) return null;
-  const { ideas, budgets, currency, upTo, hasUnpriced } = arranged;
+  const { ideas, shown, budgets, currency, upTo, isFiltered, hasUnpriced } = arranged;
   const change = (changed: Partial<View>) => props.onChange({ ...view, ...changed });
-  const isFiltered = arranged.isFiltered || onlyFree;
   const showAll = (text: string) => {
     change({ text, tag: "", upTo: "" });
-    props.onOnlyFree(false);
-    // The button that was pressed is gone now.
-    search.current?.focus();
+    // The button that was pressed is gone now. The field would bring up the keyboard of a phone.
+    picker.current?.focus();
   };
   const sorts = (isGiver ? forGivers : forRecipient).filter((sort) => sort !== "price" || currency);
+  const hasPrices = isGiver && budgets.length > 0;
   const isChosen = (budget: Price) => budget.amountMinor === upTo?.amountMinor;
   return (
-    <div role="search" className="mt-4 grid gap-3">
-      <div className="flex gap-2">
-        <SearchField ref={search} value={view.text} onChange={(text) => change({ text })} />
-        <SortPicker sorts={sorts} value={view.sort} onChange={(sort) => change({ sort })} />
-      </div>
-      {isGiver && (
-        <div className="flex flex-wrap items-center gap-2">
-          {budgets.length > 0 && (
+    <div role="search" className="mt-3 sm:mt-4">
+      <div className="flex flex-wrap items-center gap-1 min-[24rem]:gap-1.5 sm:gap-x-2 sm:gap-y-3">
+        <SearchField
+          ref={search}
+          value={view.text}
+          className={hasPrices ? `basis-full ${isFieldHidden ? "max-sm:hidden" : ""}` : ""}
+          onChange={(text) => change({ text })}
+        />
+        {hasPrices && (
+          <>
             <p aria-hidden className="font-bold">
               {m.up_to_label()}
             </p>
-          )}
-          {budgets.map((budget) => (
-            <Toggle
-              key={budget.amountMinor}
-              label={m.up_to({ amount: amountOf(budget) })}
-              isOn={isChosen(budget)}
-              onChange={(isOn) =>
-                change({ upTo: isOn ? amountText(budget, regionalLocale()) : "" })
-              }
-            >
-              {amountOf(budget)}
-            </Toggle>
-          ))}
-          {(props.hasCovered || onlyFree) && (
-            <Toggle isOn={onlyFree} onChange={props.onOnlyFree}>
-              {m.only_free()}
-            </Toggle>
-          )}
+            {budgets.map((budget) => (
+              <Toggle
+                key={budget.amountMinor}
+                label={m.up_to({ amount: amountOf(budget) })}
+                isOn={isChosen(budget)}
+                onChange={(isOn) =>
+                  change({ upTo: isOn ? amountText(budget, regionalLocale()) : "" })
+                }
+              >
+                {amountOf(budget)}
+              </Toggle>
+            ))}
+          </>
+        )}
+        {/* Measures the room that the prices leave, which depends on the language and currency. */}
+        <div
+          className={`ml-auto flex justify-end ${hasPrices ? "max-sm:@container max-sm:grow max-sm:basis-12" : ""}`}
+        >
+          <SortPicker
+            ref={picker}
+            sorts={sorts}
+            value={view.sort}
+            onChange={(sort) => change({ sort })}
+          />
         </div>
-      )}
+      </div>
       {/* Always there, because screen readers only notice changes to a region they already know. */}
-      <div aria-live="polite" className="flex flex-wrap items-center gap-x-1">
+      <div aria-live="polite" className="mt-2 flex flex-wrap items-center gap-x-1 empty:mt-0 sm:mt-3">
         {isFiltered && (
           <p className="font-medium">
-            {count > 0
-              ? m.showing({ count, total: ideas.length })
-              : props.isHiddenByFilters
+            {shown.size > 0
+              ? m.showing({ count: shown.size, total: ideas.length })
+              : isHiddenByPrice
                 ? m.hidden_by_filters()
                 : m.nothing_matches()}
           </p>
         )}
         {isFiltered && (
-          <Button look="quiet" onClick={() => showAll(props.isHiddenByFilters ? view.text : "")}>
-            {props.isHiddenByFilters ? m.show_hidden() : m.show_all()}
+          <Button look="quiet" onClick={() => showAll(isHiddenByPrice ? view.text : "")}>
+            {isHiddenByPrice ? m.show_hidden() : m.show_all()}
           </Button>
         )}
         {upTo && hasUnpriced && <p className="w-full text-muted">{m.unpriced_hidden()}</p>}
@@ -112,7 +119,7 @@ function Toggle({ label, isOn, onChange, children }: ToggleProps) {
       type="button"
       aria-label={label}
       aria-pressed={isOn}
-      className="inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-edge bg-surface px-3 font-bold hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
+      className="inline-flex min-h-11 items-center gap-1 rounded-full border-2 border-edge bg-surface px-3 font-bold max-sm:px-2 hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
       onClick={() => onChange(!isOn)}
     >
       {children}
@@ -121,21 +128,30 @@ function Toggle({ label, isOn, onChange, children }: ToggleProps) {
   );
 }
 
-type SortProps = { sorts: Sort[]; value: Sort; onChange: (sort: Sort) => void };
+type SortProps = {
+  ref: Ref<HTMLSelectElement>;
+  sorts: Sort[];
+  value: Sort;
+  onChange: (sort: Sort) => void;
+};
 
-/** On a phone only a symbol, because the choices open over the whole screen there anyway. */
-function SortPicker({ sorts, value, onChange }: SortProps) {
+/**
+ * On a phone it doesn't say what is chosen, because the choices open over the whole screen there.
+ * It says what it does if there is room for the word.
+ */
+function SortPicker({ ref, sorts, value, onChange }: SortProps) {
   return (
-    <div className="relative shrink-0 rounded-md border-2 border-edge bg-surface text-accent hover:border-accent">
-      <Icon
-        name="sort"
-        className="pointer-events-none absolute top-1/2 left-2.5 size-6 -translate-y-1/2"
-      />
+    <div className="relative flex h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-md border-2 border-edge bg-surface px-2.5 font-bold text-accent hover:border-accent max-sm:has-focus-visible:outline-3 max-sm:has-focus-visible:outline-offset-2 max-sm:has-focus-visible:outline-accent sm:px-0">
+      <Icon name="sort" className="pointer-events-none size-6 sm:absolute sm:left-2.5" />
+      <span aria-hidden className="max-[24rem]:hidden sm:hidden @max-[8.5rem]:hidden">
+        {m.sort()}
+      </span>
       <select
+        ref={ref}
         aria-label={m.sort_by()}
         value={value}
         onChange={(event) => onChange(event.target.value as Sort)}
-        className="h-full min-h-11 w-11 cursor-pointer appearance-none rounded-md bg-transparent font-bold text-transparent sm:w-auto sm:pr-3 sm:pl-10 sm:text-accent"
+        className="h-full cursor-pointer appearance-none rounded-md bg-transparent max-sm:absolute max-sm:inset-0 max-sm:w-full max-sm:opacity-0 sm:pr-3 sm:pl-10"
       >
         {sorts.map((sort) => (
           <option key={sort} value={sort} className="bg-surface text-ink">
