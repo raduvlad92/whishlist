@@ -8,6 +8,8 @@ export default defineConfig({
     assets: {
       runWorkerFirst: [
         "/api/*",
+        // Only for Convex, which has the Worker fetch pictures for it.
+        "/service/*",
         "/healthz",
         "/g/*",
         "/my-gifts",

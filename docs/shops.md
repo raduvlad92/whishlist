@@ -1,67 +1,79 @@
 # Shops
 
-When an organiser pastes a link, the app can look at the shop's page and fill in the name and the price. It only does that for shops in `shared/shops.ts` that somebody has switched on. **At the moment, none is.** Links to all other shops work as well, and the organiser types what is missing.
+When an organiser adds a link, the app looks at the shop's page and fills in what is missing: the name, the price, a picture and a short description. This works for any shop whose pages describe the product for search engines, which most do. It happens while they fill in the form for an idea, and for every link in a pasted list. Links to all other shops work as well, and the organiser types what is missing.
 
-## Switching a shop on
+## What we ask for, and how
 
-First decide whether we may. No shop below has given us permission, and none of the terms that we could read mention what we do. If in doubt, ask the shop.
+- **One page for one link,** at the moment when somebody adds it. We never search a shop, follow links on its pages or come back later to see whether a price has changed.
+- **The shop's `robots.txt` comes first,** every time (`shared/robots.ts`). What it forbids to all visitors or to `LinkPreview`, we don't read. The picture is fetched from wherever the page says, often from another server, and without asking there first. A shop that refuses to show even that file is not asked for anything else.
+- **With an honest name,** `LinkPreview/1.0`, and without cookies. The shop doesn't learn who added the link, or which app this is.
+- **A shop that turns us away is left alone for an hour.** Never try to get around it, for example by pretending to be a browser.
+- **Some shops are never asked,** because their terms forbid it. See [below](#shops-that-we-leave-alone).
 
-1. Look at the shop's `robots.txt` and terms once more. Both can have changed since the date below.
-2. See whether it answers our servers. The check below looks at one page and keeps nothing. On 26 December 2026, Hugendubel, IKEA and Tchibo answered with the right name and price. Zalando has not been asked from there. All other pages were read from a computer at home, and shops may treat servers differently.
-3. Name every shop that should be on. This replaces the list before, and works at once, without a deployment.
+**Pictures and descriptions belong to the shop or the maker.** The organiser sees both before they save, can change or remove them, and only the people with a link see them. The app keeps two small copies of one picture, and up to 300 characters of the description. Nobody has given us permission for that. If a shop objects, switch it off as below. Before the public release, somebody who knows the law should look at this again.
+
+## Switching a shop off
+
+```sh
+npx convex env set --prod SHOPS_OFF "toys.example other-shop.example"   # replaces the list before
+npx convex env remove --prod SHOPS_OFF                                  # all shops again
+```
+
+Name the shop as it appears in its links, without `www.`. That includes everything in front of it, such as `m.toys.example`. It works at once, without a deployment. Switch a shop off as soon as it shows wrong prices, or when it asks us to. What organisers have saved stays as it is.
+
+To switch off all shops at once, use the word `shops` in `PAUSED`, see [deployment.md](deployment.md#switching-things-off).
+
+## When a page can't be read
+
+This looks at one page and keeps nothing:
 
 ```sh
 npx convex run --prod jobs/lookups:check '{"link": "https://www.tchibo.de/products/…"}'
-npx convex env set --prod SHOPS "tchibo ikea_de"
-npx convex env remove --prod SHOPS               # none
 ```
 
-Switch a shop off as soon as it shows wrong prices, or when it asks us to. What organisers have saved stays as it is.
-
-If `/healthz` says `shops_failing`, at least five pages of one shop could not be read within a day, and no more than that could. The table `lookups` says which shop it is, and why by its `problem`:
+If `/healthz` says `shops_failing`, at least five pages could not be read within a day, and not a single one could, at any shop. So the fault is probably ours. That some shops refuse is normal. The table `lookups` says which shop it is, and why by its `problem`:
 
 | `problem` | What it means |
 | --- | --- |
-| `unclear` | The page has no data about exactly one product. If that is so for many pages, the shop has changed them, and `shared/productPage.ts` has to learn the new ones |
-| `http_401`, `http_403`, `http_429` | The shop does not want us, or not that often. We leave it alone for an hour. If it happens again, switch the shop off. **Never try to get around it** |
+| `unclear` | The page has no data about exactly one product. Some shops only add it with a script, and we never run those. If that is so for a shop that worked before, it has changed its pages, and `shared/productPage.ts` has to learn the new ones |
+| `not_allowed` | The shop's `robots.txt` forbids this page |
+| `http_401`, `http_403`, `http_429` | The shop does not want us, or not that often |
 | `not_asked` | Within the hour after such an answer |
 | `http_404`, `http_410` | The product is gone |
-| `elsewhere` | The link led to another website, or to a page that is not about a product |
-| `no_answer`, `http_5…` | It took longer than eight seconds, or the shop had a problem. This was the third attempt |
+| `elsewhere` | The link led to a shop that we leave alone, to the first page of a shop, or through more than three redirects |
+| `no_answer`, `http_5…` | It took longer than ten seconds, or the shop had a problem. For a pasted list, this was the third attempt |
 
-## Shops that we can read
+If only the picture is missing, look for `picture_not_fetched` in the logs of Convex. The Worker fetches pictures, and Convex reaches it at `APP_URL`. While that is not set, there are no pictures from shops. Its log says `picture_failed` if the image service had a problem.
 
-Checked on 26 December 2026, with 24 product pages each: new and reduced ones, with sizes, colours and packs, some of them sold out. The names and prices were compared with what the pages show to people. Not a single one was wrong. Where the price depends on a size, the app says so and leaves it open.
+## How well it works
 
-| Shop | Name | Price found | Left open | What its terms say about reading or reusing pages |
-| --- | --- | --- | --- | --- |
-| `hugendubel` | 24 | 24 | 0 | Nothing |
-| `ikea_de` | 24 | 24 | 0 | Nothing. There are terms for buying, and none for the website |
-| `tchibo` | 24 | 24 | 0 | Nothing |
-| `zalando_de` | 24 | 20 | 4 | Nothing. They only forbid placing orders with a robot |
-| `zalando_it` | 24 | 12 | 12 | As above |
+Checked on 26 December 2026, with 24 product pages each: new and reduced ones, with sizes, colours and packs, some of them sold out. The names and prices were compared with what the pages show to people. Not a single one was wrong.
 
-`robots.txt` allows product pages at all of them. **Zalando limits how many pages one address may read:** after about 80 pages in ten minutes, it answered `429`.
+| Shop | Name | One price | Price depends on the size |
+| --- | --- | --- | --- |
+| Hugendubel | 24 | 24 | 0 |
+| IKEA Germany | 24 | 24 | 0 |
+| Tchibo | 24 | 24 | 0 |
+| Zalando Germany | 24 | 20 | 4 |
+| Zalando Italy | 24 | 12 | 12 |
 
-At IKEA, some prices are lower for members of IKEA Family. The app takes the usual one.
+Where the price depends on a size and the link doesn't say which, the app fills in the lowest one and says that others cost more. At IKEA, some prices are lower for members of IKEA Family. The app takes the usual one. **Zalando limits how many pages one address may read:** after about 80 pages in ten minutes, it answered `429`.
+
+On 1 January 2027, a page of a shop made with Shopify was read as well, with its name, its lowest price, its description and seven pictures. Many smaller shops are made with it. All others are untested.
+
+These shops turned away even the request for `robots.txt` from a computer at home, so they will probably turn us away as well: Altex, buecher.de, Cărturești, Dedeman, eMAG, Feltrinelli, Fnac, IBS, MediaWorld, Müller, Noriel, tausendkind, Thalia and Waterstones.
 
 ## Shops that we leave alone
+
+`LEFT_ALONE` in `shared/shops.ts` names them. Links to them work, and the form says that the organiser has to type the rest.
 
 | Shop | Why |
 | --- | --- |
 | Amazon, eBay | Their rules forbid it. Their official interfaces are for partners who sell something |
-| Altex, buecher.de, Cărturești, Dedeman, eMAG, Feltrinelli, Fnac, IBS, MediaWorld, Müller, Noriel, tausendkind, Thalia, Waterstones | They turned away even the request for `robots.txt` |
 | IKEA Romania, Libris, Playmobil, Ravensburger | Their terms forbid using what is on their pages |
-| Manufactum | Answers with an empty page after a few requests |
-| Zalando Romania | Only six of the 24 pages were read before it answered `429` |
-| Avocadostore, bol.com, Decathlon, dm, Elefant, Galaxus, IKEA Italy, LEGO, Otto, Smyths, Thomann | Allowed by `robots.txt`, but we could not read their terms, or not all of them, or did not try their pages |
 
-## Adding a shop
+## When a shop needs a rule of its own
 
-Each country is a shop of its own.
+Most don't. A few have one in `shared/shops.ts`, because their `robots.txt` only allows addresses without certain parameters, or because they leave the brand out of the name.
 
-1. `robots.txt` and the terms allow it, or somebody at the shop does.
-2. At least 20 of its product pages: with variants, reduced, sold out and without a price. Collect them slowly, and stop at the first refusal. Keep them on your own machine. They belong to the shop, so they must never get into this repository.
-3. An entry in `shared/shops.ts` with the addresses of its product pages.
-4. At least 95% of the names and prices are right, and none is made up. If the shop needs a rule of its own, a test in `tests/unit/shops.test.ts` says why.
-5. A line in the table above.
+If one is necessary, collect about 20 of its product pages: with variants, reduced, sold out and without a price. Do it slowly, and stop at the first refusal. Keep them on your own machine. They belong to the shop, so they must never get into this repository. A test in `tests/unit/shops.test.ts` says why there is a rule.

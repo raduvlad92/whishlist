@@ -29,7 +29,7 @@ export const LIMITS = {
   rowsPerBatch: 30,
   /** Not finished yet. */
   batchesPerList: 10,
-  /** Pages of shops that we look at for one organiser. */
+  /** Pages of shops that we look at for one organiser, whether they paste links or fill in a form. */
   lookupsPerDay: 100,
 };
 
@@ -199,6 +199,8 @@ export const pastedRow = z.strictObject({
   title: optionalLine,
   url: optionalShopLink,
   price: priceInput.nullable(),
+  /** Missing if it stays as it is. */
+  note: note.optional(),
 });
 
 /** Something to remember for a person. Only the organiser ever sees it, so nothing here is public. */

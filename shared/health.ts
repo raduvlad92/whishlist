@@ -21,7 +21,7 @@ export type Attention =
   | "sign_in_left"
   /** Emails to guests don't get through, or there were as many as we may send in a day. */
   | "mail_failing"
-  /** We can't read most pages of a shop any more. */
+  /** We could not read a single page of any shop for a day. */
   | "shops_failing";
 
 /** `ok` is about right now: whether the app answers at all. */

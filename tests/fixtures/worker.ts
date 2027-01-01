@@ -15,13 +15,18 @@ type Options = {
   files?: Map<string, Uint8Array<ArrayBuffer>>;
   backups?: Map<string, string>;
   releases?: Map<string, string>;
+  /** What shops say. Without it, nobody asks them for anything. */
+  shop?: (url: string, init: RequestInit) => Response;
 };
+
+const CONVEX = "https://site.example";
 
 /** Our Worker with a Convex, an image service and a bucket that do what a test wants. */
 export function startWorker(options: Options) {
-  const { answer, images, files = new Map(), backups = new Map(), releases } = options;
+  const { answer, images, files = new Map(), backups = new Map(), releases, shop } = options;
   const calls: Call[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (shop && !url.startsWith(CONVEX)) return shop(url, init);
     const body: unknown = JSON.parse(String(init.body));
     const call = { path: new URL(url).pathname, body, headers: new Headers(init.headers) };
     calls.push(call);
@@ -38,7 +43,7 @@ export function startWorker(options: Options) {
   const env: Env = {
     ASSETS: { fetch: async () => new Response("page") },
     CONVEX_URL: "https://convex.example",
-    CONVEX_SITE_URL: "https://site.example",
+    CONVEX_SITE_URL: CONVEX,
     SERVICE_KEY_ID: "test",
     SERVICE_KEY_SECRET: "x".repeat(43),
     ADDRESS_LIMIT: unlimited,

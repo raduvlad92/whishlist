@@ -8,6 +8,8 @@ export const PAUSES = [
   "accounts",
   /** Nobody can upload another picture. The ones that exist stay. */
   "pictures",
+  /** Nobody gets anything from the pages of shops. Links to them go on working. */
+  "shops",
   /** Nobody gets an email. Guests can still delete the address that they left. */
   "mail",
 ] as const;

@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { api, internal } from "../../convex/_generated/api.js";
 import { LIMITS } from "../../shared/wishes.ts";
-import { withOwners } from "./owners.ts";
+import { editable, plain, simpleWish, withOwners } from "./owners.ts";
 import { DAY } from "./setup.ts";
 
 const SECOND = 1_000;
@@ -15,32 +15,57 @@ const book = (id: number) =>
   `https://www.hugendubel.de/de/buch_gebunden/ein_buch-${id}-produkt-details.html`;
 
 const euros = (amountMinor: number) => ({ amountMinor, currency: "EUR" as const });
-const pageOf = (name: string, ...prices: string[]) => {
+const pageWith = (more: object, ...prices: string[]) => {
   const offers = prices.map((price) => ({ "@type": "Offer", price, priceCurrency: "EUR" }));
-  const product = { "@type": "Product", name, offers };
+  const product = { "@type": "Product", offers, ...more };
   return `<script type="application/ld+json">${JSON.stringify(product)}</script>`;
 };
+const pageOf = (name: string, ...prices: string[]) => pageWith({ name }, ...prices);
 const show = (name: string, ...prices: string[]) => new Response(pageOf(name, ...prices));
 const status = (code: number) => new Response(null, { status: code });
 const redirect = (to: string) => new Response(null, { status: 302, headers: { Location: to } });
 
 type Answer = Response | Promise<Response>;
+type Shop = { answer: (url: string) => Answer; robots: (url: string) => Answer };
+
+/** Where the Worker is, which fetches pictures. Nobody is there unless a test says so. */
+const APP = "https://wishlist.example";
 
 /** Leo's organiser, and shops that answer whatever a test wants. */
-async function withShops(shops = "tchibo ikea_de hugendubel") {
+async function withShops() {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  vi.stubEnv("SHOPS", shops);
+  vi.stubEnv("PAUSED", "");
   const asked: string[] = [];
-  const shop: { answer: (url: string) => Answer } = { answer: () => show("Warm socks", "12.99") };
+  const shop: Shop = {
+    answer: () => show("Warm socks", "12.99"),
+    robots: () => status(404),
+  };
+  /** Which pictures the Worker was told to fetch. It gets all of them, unless a test says so. */
+  const fetched: string[][] = [];
+  const worker = { works: true };
+  const context = await withOwners();
+  const { t, owner, listId } = context;
+  const carryPicture = async (init: RequestInit) => {
+    const { pictureId } = JSON.parse(String(init.body)) as { pictureId: string };
+    const wanted = await t.mutation(internal.jobs.shopPictures.take, { pictureId });
+    fetched.push(wanted!.from);
+    // Nobody else can have it fetched as well.
+    expect(await t.mutation(internal.jobs.shopPictures.take, { pictureId })).toBeNull();
+    if (!worker.works) return status(415);
+    const size = { width: 600, height: 400, bytes: 9_000 };
+    return Response.json(
+      await t.mutation(internal.owner.pictures.finish, { pictureId, ...size }),
+    );
+  };
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url === `${APP}/service/pictures`) return carryPicture(init);
     expect(init.redirect).toBe("manual");
     expect(new Headers(init.headers).has("Cookie")).toBe(false);
+    if (url.endsWith("/robots.txt")) return shop.robots(url);
     asked.push(url);
     return shop.answer(url);
   });
 
-  const context = await withOwners();
-  const { t, owner, listId } = context;
   const { imports } = api.owner;
   const paste = (...lines: string[]) =>
     owner.mutation(imports.start, {
@@ -65,7 +90,8 @@ async function withShops(shops = "tchibo ikea_de hugendubel") {
   };
   const lookups = () => t.run((ctx) => ctx.db.query("lookups").collect());
   const attention = () => t.query(internal.health.attention, { now: Date.now() });
-  return { ...context, imports, shop, asked, paste, read, rows, pass, wait, lookups, attention };
+  const given = { ...context, imports, shop, asked, fetched, worker };
+  return { ...given, paste, read, rows, pass, wait, lookups, attention };
 }
 
 test("the shop's page fills in what is missing, once for every row with the link", async () => {
@@ -74,7 +100,7 @@ test("the shop's page fills in what is missing, once for every row with the link
     socks(1),
     `Socks for Leo ${socks(1)}?cs=22`,
     `A lamb ${lamb(1)}`,
-    "https://example.com/toy-train-set",
+    "https://www.amazon.de/toy-train-set",
   );
   expect((await rows(batchId)).map(({ status, title }) => [status, title])).toEqual([
     ["fetching", "Warme socken"],
@@ -82,7 +108,7 @@ test("the shop's page fills in what is missing, once for every row with the link
     ["fetching", "A lamb"],
     ["ready", "Toy train set"],
   ]);
-  expect((await read(batchId)).shops).toEqual(["hugendubel.de", "ikea.com/de", "tchibo.de"]);
+  expect((await read(batchId)).looksAtShops).toBe(true);
 
   await wait();
   expect(asked.toSorted()).toEqual([lamb(1), socks(1)]);
@@ -129,26 +155,116 @@ test("what is added to the list says when its shop showed the price", async () =
   expect((await owner.query(api.owner.lists.get, { listId }))!.wishes).toHaveLength(2);
 });
 
-test("nobody is asked unless their shop is switched on", async () => {
-  const { paste, rows, read, wait, asked, lookups } = await withShops("ikea_de, thalia");
-  const batchId = await paste(socks(1));
+test("nobody is asked whose shop was switched off, or while all of them are", async () => {
+  const { paste, rows, read, wait, asked, lookups } = await withShops();
+  vi.stubEnv("SHOPS_OFF", "thalia.de, Tchibo.de");
+  const batchId = await paste(socks(1), "https://shop.tchibo.de/warme-socken");
   await wait();
   expect((await rows(batchId))[0]).toMatchObject({ status: "ready", title: "Warme socken" });
-  expect((await read(batchId)).shops).toEqual(["ikea.com/de"]);
+  expect((await rows(batchId))[1]).toMatchObject({ status: "duplicate" });
 
   for (const [name, value] of [
-    ["SHOPS", ""],
+    ["SHOPS_OFF", "ikea.com"],
     ["PAUSED", "everything"],
+    ["PAUSED", "shops"],
   ] as const) {
     const late = await paste(lamb(1));
     vi.stubEnv(name, value);
     await wait();
+    if (value === "shops") expect((await read(late)).looksAtShops).toBe(false);
     vi.stubEnv("PAUSED", "");
     expect((await rows(late))[0]).toMatchObject({ status: "ready", shopProblem: null });
-    vi.stubEnv("SHOPS", "ikea_de");
+    vi.stubEnv("SHOPS_OFF", "");
   }
   expect(asked).toEqual([]);
-  expect((await lookups()).map(({ state }) => state)).toEqual(["dropped", "dropped"]);
+  expect((await lookups()).map(({ state }) => state)).toEqual(["dropped", "dropped", "dropped"]);
+});
+
+test("a shop says in its robots.txt what we may read", async () => {
+  const { paste, rows, wait, shop, asked, lookups } = await withShops();
+  const answers: Record<string, () => Response> = {
+    "https://a.example/robots.txt": () => new Response("User-agent: *\nDisallow: /secret"),
+    "https://b.example/robots.txt": () => status(403),
+    "https://c.example/robots.txt": () => status(500),
+    "https://d.example/robots.txt": () => redirect("https://www.d.example/robots.txt"),
+    "https://www.d.example/robots.txt": () => new Response("User-agent: *\nDisallow: /"),
+  };
+  shop.robots = (url) => answers[url]?.() ?? status(404);
+  const links = ["a.example/secret/1", "a.example/2", "b.example/3", "c.example/4", "d.example/5"];
+  const batchId = await paste(...links.map((link) => `https://${link}`));
+  for (const time of [0, 5, 20]) await wait(time * SECOND);
+  expect(asked).toEqual(["https://a.example/2"]);
+  expect((await rows(batchId)).map(({ shopProblem }) => shopProblem)).toEqual([
+    "unreadable",
+    null,
+    "unreadable",
+    "unreadable",
+    "unreadable",
+  ]);
+  expect((await lookups()).map(({ problem }) => problem)).toEqual([
+    "not_allowed",
+    null,
+    "http_403",
+    "http_500",
+    "not_allowed",
+  ]);
+});
+
+test("a picture and a description come along, and go to the idea", async () => {
+  const { t, owner, listId, imports, paste, rows, wait, shop, fetched, list, worker } =
+    await withShops();
+  vi.stubEnv("APP_URL", APP);
+  const more = (id: number) => ({
+    name: `Socks ${id}`,
+    description: "They are warm.",
+    image: [1, 2, 3, 4].map((place) => `https://cdn.example/${id}-${place}.jpg`),
+  });
+  shop.answer = (url) => new Response(pageWith(more(Number(/\d+/.exec(url)![0])), "12.99"));
+  const pictures = () => t.run((ctx) => ctx.db.query("pictures").collect());
+  const batchId = await paste(socks(1), `Again ${socks(1)}?x=1`, socks(2));
+  await wait();
+  expect(fetched.toSorted()).toEqual(
+    [1, 2].map((id) => [1, 2, 3].map((place) => `https://cdn.example/${id}-${place}.jpg`)),
+  );
+  const [first, same, second] = await rows(batchId);
+  const picture = { id: expect.any(String), width: 600, height: 400 };
+  expect(first).toMatchObject({ title: "Socks 1", note: "They are warm.", picture });
+  expect(same).toMatchObject({ title: "Again", picture: first!.picture });
+  expect((await pictures()).map(({ state }) => state)).toEqual(["used", "used"]);
+
+  await owner.mutation(imports.add, { batchId, rowIds: [first!.id] });
+  const added = async () => (await list()).wishes.at(-1)!;
+  expect(await added()).toMatchObject({ note: "They are warm.", picture: first!.picture });
+  // The other row still has the picture of this one.
+  const { id: wishId, revision } = await added();
+  await owner.mutation(api.owner.wishes.withdraw, { wishId, revision });
+  expect((await pictures()).map(({ state }) => state)).toEqual(["used", "used"]);
+
+  // Another link leads to something else.
+  const row = { title: second!.title, price: second!.price, note: second!.note };
+  worker.works = false;
+  const change = { ...row, note: "", url: socks(3) };
+  await owner.mutation(imports.edit, { rowId: second!.id, row: change });
+  expect((await rows(batchId))[2]).toMatchObject({ status: "fetching", picture: null, note: null });
+  await wait();
+  expect((await rows(batchId))[2]).toMatchObject({
+    title: "Socks 2",
+    note: "They are warm.",
+    picture: null,
+    shopProblem: null,
+  });
+  expect((await pictures()).map(({ state }) => state)).toEqual(["used", "removed", "uploading"]);
+  // What the organiser wrote or took out stays.
+  const again = { rowId: second!.id, row: { ...change, title: "Mine" } };
+  await owner.mutation(imports.edit, again);
+  expect((await rows(batchId))[2]).toMatchObject({ title: "Mine", note: null });
+
+  // Nothing shows it once the pasted links are gone.
+  await owner.mutation(api.owner.lists.close, { listId, archive: false });
+  vi.setSystemTime(Date.now() + 7 * DAY);
+  await t.mutation(internal.jobs.retention.start, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect((await pictures()).map(({ state }) => state)).toEqual(["removed", "removed", "uploading"]);
 });
 
 test("a shop gets two requests at a time, and a batch makes four", async () => {
@@ -252,12 +368,12 @@ test("a shop that turns us away is left alone for an hour", async () => {
   expect((await rows(later))[0]).toMatchObject({ title: "Warm socks", shopProblem: null });
 });
 
-test("a redirect is only followed to another product page of the same shop", async () => {
+test("a redirect is only followed to a page that we would look at as well", async () => {
   const { t, paste, rows, wait, shop, asked } = await withShops();
   const targets: Record<string, string> = {
     [socks(1)]: "/products/2/warme-socken?utm_source=x",
-    [socks(3)]: "https://www.tchibo.de/categories/socken",
-    [socks(4)]: "https://evil.example/products/4/warme-socken",
+    [socks(3)]: "https://www.tchibo.de/",
+    [socks(4)]: "https://www.amazon.de/socken",
     [socks(5)]: lamb(1),
     [socks(6)]: "http://www.tchibo.de/products/7/warme-socken",
     [socks(8)]: socks(8),
@@ -268,10 +384,13 @@ test("a redirect is only followed to another product page of the same shop", asy
   await wait();
   expect((await rows(batchId)).map(({ shopProblem }) => shopProblem)).toEqual([
     null,
-    ...[3, 4, 5, 6, 8, 9].map(() => "unreadable"),
+    "unreadable",
+    "unreadable",
+    null,
+    ...[6, 8, 9].map(() => "unreadable"),
   ]);
   const others = asked.filter((url) => url !== socks(8));
-  expect(others.toSorted()).toEqual([1, 2, 3, 4, 5, 6, 9].map(socks));
+  expect(others.toSorted()).toEqual([lamb(1), ...[1, 2, 3, 4, 5, 6, 9].map(socks)]);
   expect(asked).toHaveLength(others.length + 4);
 
   const check = (link: string) => t.action(internal.jobs.lookups.check, { link });
@@ -307,7 +426,7 @@ test("what is unclear is left to the organiser", async () => {
   const batchId = await paste(...[1, 2, 3, 4, 5, 6].map(socks));
   await wait();
   expect((await rows(batchId)).map((row) => [row.title, row.price, row.shopProblem])).toEqual([
-    ["Warm socks", null, "several_prices"],
+    ["Warm socks", euros(999), "several_prices"],
     ["Warm socks", null, "no_price"],
     ["Warme socken", null, "unreadable"],
     ["Warme socken", null, "unreadable"],
@@ -412,16 +531,143 @@ test("one organiser can have a limited number of pages looked at in a day", asyn
 
 test("somebody is told once a shop can't be read any more", async () => {
   const { paste, wait, shop, attention } = await withShops();
-  await paste(...[1, 2, 3].map(socks), ...[1, 2, 3, 4].map(lamb));
+  await paste(socks(1));
   await wait();
+  await wait(DAY / 2);
   shop.answer = () => new Response("<h1>Everything is new!</h1>");
-  await paste(...[4, 5, 6, 7].map(socks));
+  await paste(...[2, 3, 4].map(socks), ...[1, 2].map(lamb));
   await wait();
+  // Another one worked today.
   expect(await attention()).toEqual([]);
-  await paste(socks(8));
-  await wait();
+  vi.setSystemTime(Date.now() + DAY / 2 + HOUR);
   expect(await attention()).toEqual(["shops_failing"]);
-  // Whoever switched it off knows that.
-  vi.stubEnv("SHOPS", "ikea_de");
+  // Whoever switched them off knows that.
+  vi.stubEnv("PAUSED", "shops");
   expect(await attention()).toEqual([]);
+});
+
+/** The form of one idea, which waits for the answer itself. */
+async function withForm() {
+  const context = await withShops();
+  const { shopPages } = api.owner;
+  const { owner, shop } = context;
+  vi.stubEnv("APP_URL", APP);
+  const image = [1, 2, 3, 4].map((place) => `https://cdn.example/${place}.jpg`);
+  const page = { name: "Train", description: "It is red.", image };
+  shop.answer = () => new Response(pageWith(page, "12.99", "15.99"));
+  const look = (link: string) => owner.action(shopPages.look, { link });
+  const another = (link: string, place: number) =>
+    owner.action(shopPages.picture, { link, place });
+  return { ...context, look, another };
+}
+const train = "https://toys.example/train";
+
+test("the form of an idea gets everything from a link at once", async () => {
+  const { look, another, fetched, lookups, t, stranger } = await withForm();
+  expect(await look(`${train}?utm_source=x#top`)).toEqual({
+    problem: null,
+    product: {
+      title: "Train",
+      about: "It is red.",
+      price: euros(1299),
+      hasSeveralPrices: true,
+    },
+    picture: { id: expect.any(String), width: 600, height: 400 },
+    more: 4,
+  });
+  expect(await lookups()).toMatchObject([{ state: "read", address: train, attempts: 1 }]);
+  expect((await lookups())[0]).not.toHaveProperty("batchId");
+
+  expect(await another(train, 3)).toMatchObject({ width: 600 });
+  expect(fetched.at(-1)).toEqual(["https://cdn.example/4.jpg"]);
+  expect(await another(train, 4)).toBeNull();
+  // Only whoever had it looked at.
+  const { shopPages } = api.owner;
+  expect(await stranger.action(shopPages.picture, { link: train, place: 0 })).toBeNull();
+  await expect(t.action(shopPages.look, { link: train })).rejects.toThrow("Not signed in");
+  expect(fetched).toHaveLength(2);
+});
+
+test("the form hears why there is nothing to fill in, and nothing is tried twice", async () => {
+  const { look, shop, asked, lookups, wait } = await withForm();
+  expect(await look("https://www.amazon.de/train")).toEqual({ problem: "unknown" });
+  expect(await look("nonsense")).toEqual({ problem: "unknown" });
+  shop.answer = () => status(503);
+  expect(await look(train)).toEqual({ problem: "unreadable" });
+  await wait(DAY / 2);
+  expect(asked).toHaveLength(1);
+  shop.answer = () => status(429);
+  expect(await look(train)).toEqual({ problem: "unreadable" });
+  // For an hour, nobody even asks.
+  expect(await look("https://toys.example/kite")).toEqual({ problem: "unreadable" });
+  expect(asked).toHaveLength(2);
+  expect((await lookups()).map(({ state, problem }) => [state, problem])).toEqual([
+    ["failed", "http_503"],
+    ["failed", "http_429"],
+  ]);
+  vi.stubEnv("PAUSED", "shops");
+  expect(await look("https://other.example/kite")).toEqual({ problem: "unknown" });
+});
+
+test("a form counts towards what one organiser can have looked at in a day", async () => {
+  const { look, t, asked } = await withForm();
+  const { accountId } = (await t.run((ctx) => ctx.db.query("lists").first()))!;
+  await t.run(async (ctx) => {
+    for (let i = 0; i < LIMITS.lookupsPerDay; i++) {
+      const page = { shop: "toys.example", address: `${train}/${i}` };
+      const rest = { state: "read" as const, attempts: 1, dueAt: 0, problem: null };
+      await ctx.db.insert("lookups", { accountId, ...page, ...rest });
+    }
+  });
+  expect(await look(train)).toEqual({ problem: "limit" });
+  expect(asked).toEqual([]);
+});
+
+test("an idea says when its shop showed the price, if that is the one it still has", async () => {
+  const { look, owner, listId, list, wait, t, lookups } = await withForm();
+  await look(train);
+  const { at } = (await lookups())[0]!.found!;
+  await wait(HOUR);
+  const offer = (url: string, price: ReturnType<typeof euros> | null = null) => ({
+    id: null,
+    url,
+    price,
+  });
+  const add = async (price: ReturnType<typeof euros> | null, ...offers: object[]) => {
+    const option = { ...plain, price, offers } as typeof plain;
+    const wish = { ...simpleWish("Train"), options: [option] };
+    await owner.mutation(api.owner.wishes.add, { listId, wish });
+    return (await list()).wishes.at(-1)!;
+  };
+  const seen = ({ options }: Awaited<ReturnType<typeof add>>) =>
+    options[0]!.offers.map(({ seenAt }) => seenAt ?? null);
+  const first = await add(euros(1299), offer(`${train}?utm_source=x`), offer(`${train}/2`));
+  expect(seen(first)).toEqual([at, null]);
+  expect(seen(await add(euros(1500), offer(train, euros(1299))))).toEqual([at]);
+  expect(seen(await add(euros(1500), offer(train)))).toEqual([null]);
+  expect(seen(await add(null, offer(train)))).toEqual([null]);
+
+  // Looking again makes the date a new one.
+  await look(train);
+  const { id: wishId, revision } = first;
+  await owner.mutation(api.owner.wishes.update, { wishId, revision, wish: editable(first) });
+  const now = (await list()).wishes.find(({ id }) => id === wishId)!;
+  expect(seen(now)).toEqual([expect.any(Number), null]);
+  expect(seen(now)[0]).toBeGreaterThan(at);
+
+  // None of it is kept for long.
+  vi.setSystemTime(Date.now() + 7 * DAY);
+  await t.mutation(internal.jobs.retention.start, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await t.run((ctx) => ctx.db.query("lookups").collect())).toEqual([]);
+});
+
+test("nothing that a form asked for survives its account", async () => {
+  const { look, t, lookups } = await withForm();
+  await look(train);
+  await t.mutation(internal.jobs.deletion.begin, { tokenIdentifier: "owner" });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await lookups()).toEqual([]);
+  const pictures = await t.run((ctx) => ctx.db.query("pictures").collect());
+  expect(pictures.map(({ state }) => state)).toEqual(["removed"]);
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { readPaste, titleFromLink } from "../../shared/paste.ts";
+import { isPasted, readPaste, titleFromLink } from "../../shared/paste.ts";
 
 const urls = (text: string) => readPaste(text).map(({ url }) => url);
 const titles = (text: string) => readPaste(text).map(({ title }) => title);
@@ -66,4 +66,18 @@ test.each([
   ["https://example.com/%E0%A4%A/x", ""],
 ])("suggests a name from %s", (url, title) => {
   expect(titleFromLink(url)).toBe(title);
+});
+
+test("a pasted link is noticed, also where there was one already", () => {
+  const moon = "https://example.com/products/moon-lamp";
+  const mars = "https://example.com/products/mars-rocket";
+  expect(isPasted(moon, "")).toBe(true);
+  expect(isPasted(mars, moon)).toBe(true);
+  expect(isPasted(`${moon}?colour=blue`, moon)).toBe(true);
+  // Someone types, or takes something away.
+  expect(isPasted("h", "")).toBe(false);
+  expect(isPasted(moon.replace("moon", "moons"), moon)).toBe(false);
+  expect(isPasted("https://example.com/", moon)).toBe(false);
+  expect(isPasted("", moon)).toBe(false);
+  expect(isPasted(moon, moon)).toBe(false);
 });

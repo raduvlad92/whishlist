@@ -20,6 +20,11 @@ export function usePicture<Draft extends PictureDraft>(kept: Kept<Draft>, saved:
     /** The one that the form shows. */
     shown: kept.value.picture === undefined ? saved : kept.value.picture,
     ...upload,
+    /** For one that nobody asked for. It only goes where there is none, and none was taken away. */
+    suggest: (picture: Picture) => {
+      if (saved || upload.pending()) return;
+      kept.amend((draft) => (draft.picture === undefined ? { ...draft, picture } : draft));
+    },
     remove: () => {
       upload.stop();
       choose(null);

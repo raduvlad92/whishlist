@@ -109,6 +109,56 @@ export function fieldsFrom({ title, details, url, price }: Copied, listCurrency:
   return { ...fieldsOf(null, price?.currency ?? listCurrency), title, options: [option] };
 }
 
+/** What a shop's page says about its product. */
+export type FromShop = { title: string; about: string | null; price: Price | null };
+
+/**
+ * Puts what a shop's page says where nothing was typed yet. If it is one of several things, its
+ * name goes to its own row, because the title is about all of them.
+ */
+export function withProduct(
+  fields: WishFields,
+  offerKey: string,
+  link: string,
+  { title, about, price }: FromShop,
+  now: number,
+): WishFields {
+  const option = fields.options.find(({ offers }) => offers.some(({ key }) => key === offerKey));
+  const offer = option?.offers.find(({ key }) => key === offerKey);
+  // It was changed or removed in the meantime.
+  if (!option || !offer || parseShopLink(offer.url) !== link) return fields;
+
+  const isOneOfSeveral = fields.kind === "any_one";
+  const hasAmounts = fields.options.some((row) => [row, ...row.offers].some(({ amount }) => amount));
+  // There is one currency for the whole idea, and the amounts that are there already are in it.
+  const currency = price && !hasAmounts ? price.currency : fields.currency;
+  const shown = price?.currency === currency ? price : null;
+  const amount = shown ? amountText(shown, regionalLocale()) : "";
+  const isOther = option.amount.trim() && parseAmount(option.amount) !== shown?.amountMinor;
+  const filled = {
+    ...offer,
+    amount: offer.amount || (isOther ? amount : ""),
+    seen: { at: now, url: link, price },
+  };
+  const options = fields.options.map((row) =>
+    row === option
+      ? {
+          ...row,
+          label: row.label || (isOneOfSeveral ? title : ""),
+          amount: row.amount || amount,
+          offers: row.offers.map((other) => (other === offer ? filled : other)),
+        }
+      : row,
+  );
+  return {
+    ...fields,
+    title: fields.title || (isOneOfSeveral ? "" : title),
+    note: fields.note || (isOneOfSeveral ? "" : (about ?? "")),
+    currency,
+    options,
+  };
+}
+
 /** Switching types keeps everything typed so far. "Any one of these" needs a second row. */
 export function withKind(fields: WishFields, kind: Kind): WishFields {
   const tooFew = kind === "any_one" && fields.options.length < 2;

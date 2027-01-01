@@ -29,6 +29,7 @@ import { TermField } from "./TermField.tsx";
 import { useForm } from "./useForm.ts";
 import { useIsWide } from "./useIsWide.ts";
 import { usePicture } from "./usePicture.ts";
+import { useShopPages } from "./useShopPages.tsx";
 import { useStep } from "./useStep.ts";
 import { forgetView } from "./views.ts";
 import {
@@ -40,6 +41,7 @@ import {
   readFields,
   type WishFields,
   withKind,
+  withProduct,
 } from "./wishForm.ts";
 
 /** Adds an idea, or shows the one that the address names, with everything that can be done to it. */
@@ -90,6 +92,12 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
   const setFields = (changed: WishFields) => kept.change({ ...kept.value, fields: changed });
   const change = (changed: Partial<WishFields>) => setFields({ ...fields, ...changed });
   const picture = usePicture(kept, wish?.picture ?? null);
+  const shops = useShopPages(picture, (key, link, product) =>
+    kept.amend((draft) => ({
+      ...draft,
+      fields: withProduct(draft.fields, key, link, product, Date.now()),
+    })),
+  );
 
   const locked = wish?.kindLocked ?? false;
   const { wish: read, errors } = readFields(fields);
@@ -204,7 +212,12 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
           {hasFixedTarget ? (
             <FixedTarget wish={wish} />
           ) : (
-            <OptionEditor fields={fields} errors={showErrors ? errors : null} onChange={change} />
+            <OptionEditor
+              fields={fields}
+              errors={showErrors ? errors : null}
+              shops={shops}
+              onChange={change}
+            />
           )}
           <Field label={m.note()} hint={m.note_hint()}>
             {(control) => (
@@ -220,6 +233,7 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
           <PictureField
             choice={picture}
             hint={m.picture_hint()}
+            onAnother={shops.another}
             title={fields.title.trim() || "…"}
             isSmall={isWide}
           />

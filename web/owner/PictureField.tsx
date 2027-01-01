@@ -18,11 +18,13 @@ type Props = {
   isSmall?: boolean;
   /** What it will look like, if that is not all of it. */
   look?: string;
+  /** Takes another one from the page of a shop, if it has more. */
+  onAnother?: (() => void) | undefined;
 };
 
 /** Whatever goes wrong here, the rest of the form can still be saved. */
 export function PictureField(props: Props) {
-  const { label = m.picture(), choice, hint, title, isSmall = false, look } = props;
+  const { label = m.picture(), choice, hint, title, isSmall = false, look, onAnother } = props;
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const { shown: picture, status, start, remove } = choice;
@@ -68,6 +70,11 @@ export function PictureField(props: Props) {
             }}
           />
         </label>
+        {onAnother && (
+          <Button look="quiet" busy={isBusy} onClick={onAnother}>
+            {m.picture_from_shop()}
+          </Button>
+        )}
         {picture && (
           <Button
             look="plain"

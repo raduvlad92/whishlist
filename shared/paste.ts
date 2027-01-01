@@ -83,3 +83,19 @@ function decode(part: string): string {
     return "";
   }
 }
+
+/** More characters than anyone types at once. */
+const PASTED = 8;
+
+/**
+ * Whether what is new in a field arrived all at once, because someone pasted it or the browser
+ * filled it in. It may have taken the place of something else.
+ */
+export function isPasted(text: string, before: string): boolean {
+  const shorter = Math.min(text.length, before.length);
+  let start = 0;
+  while (start < shorter && text[start] === before[start]) start++;
+  let end = 0;
+  while (end < shorter - start && text.at(-1 - end) === before.at(-1 - end)) end++;
+  return text.length - start - end > PASTED;
+}

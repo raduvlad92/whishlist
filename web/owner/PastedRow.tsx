@@ -13,10 +13,12 @@ import { ShopLink } from "../ui/Shops.tsx";
 import { amountOf, seenText } from "../ui/words.ts";
 import { JoinForm } from "./JoinForm.tsx";
 import type { OwnList } from "./ListPage.tsx";
+import { OwnPicture } from "./OwnPicture.tsx";
 import { explain } from "./refusals.ts";
 import type { BatchRow } from "./ReviewPage.tsx";
 import { Notice } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
+import { priceNews } from "./useShopPages.tsx";
 
 type Props = { row: BatchRow; batchId: Id<"batches">; list: OwnList };
 
@@ -55,7 +57,7 @@ export function PastedRow({ row, batchId, list }: Props) {
 
   const isDecided = status === "added" || status === "skipped";
   const note = noteFor(row);
-  const shopNote = row.shopProblem && shopNotes[row.shopProblem]();
+  const shopNote = shopNoteFor(row);
   const canLookAgain = row.shopProblem === "unreadable" || row.shopProblem === "limit";
   const canJoin = status === "ready" || status === "unnamed" || status === "duplicate";
   return (
@@ -106,6 +108,14 @@ export function PastedRow({ row, batchId, list }: Props) {
               </span>
             )}
           </div>
+          {(row.picture || row.note) && (
+            <div className="my-2 flex items-start gap-3">
+              {row.picture && (
+                <OwnPicture picture={row.picture} size="small" alt={m.picture_of({ title: name })} />
+              )}
+              {row.note && <p className="line-clamp-3 min-w-0 wrap-anywhere">{row.note}</p>}
+            </div>
+          )}
           {status === "bad_link" && row.title && <p className="wrap-anywhere">{row.url}</p>}
           {note && <p className="font-medium">{note}</p>}
           {shopNote && (
@@ -176,12 +186,19 @@ export function PastedRow({ row, batchId, list }: Props) {
   );
 }
 
-const shopNotes = {
-  unreadable: m.shop_unreadable,
-  several_prices: m.shop_several_prices,
-  no_price: m.shop_no_price,
-  limit: m.shop_limit,
-};
+function shopNoteFor({ shopProblem, price }: BatchRow): string | null {
+  switch (shopProblem) {
+    case "unreadable":
+      return m.shop_unreadable();
+    case "limit":
+      return m.shop_limit();
+    case "several_prices":
+    case "no_price":
+      return priceNews(price !== null, shopProblem === "several_prices");
+    case null:
+      return null;
+  }
+}
 
 function noteFor({ status, match }: BatchRow): string | null {
   switch (status) {
@@ -216,10 +233,12 @@ type FormProps = { row: BatchRow; list: OwnList; onDone: () => void };
 function EditForm({ row, list, onDone }: FormProps) {
   const edit = useMutation(api.owner.imports.edit);
   // What nobody has touched follows the row, because the shop's answer may come in the meantime.
-  const [typed, setTyped] = useState<{ title?: string; url?: string; amount?: string }>({});
-  const { title, url, amount } = {
+  type Typed = { title: string; url: string; note: string; amount: string };
+  const [typed, setTyped] = useState<Partial<Typed>>({});
+  const { title, url, note, amount }: Typed = {
     title: row.title,
     url: row.url,
+    note: row.note ?? "",
     amount: row.price ? amountText(row.price, regionalLocale()) : "",
     ...typed,
   };
@@ -233,7 +252,7 @@ function EditForm({ row, list, onDone }: FormProps) {
   const valid = !errors.title && !errors.url && !errors.amount;
   const { form, submit, showErrors, saving, problem } = useForm(valid, async () => {
     const price = amountMinor ? { amountMinor, currency } : null;
-    await edit({ rowId: row.id, row: { title, url, price } });
+    await edit({ rowId: row.id, row: { title, url, price, note } });
     onDone();
   });
   return (
@@ -266,6 +285,17 @@ function EditForm({ row, list, onDone }: FormProps) {
             value={url}
             autoComplete="off"
             onChange={(event) => setTyped({ ...typed, url: event.target.value })}
+          />
+        )}
+      </Field>
+      <Field label={m.note()} hint={m.note_hint()}>
+        {(control) => (
+          <textarea
+            {...control}
+            rows={3}
+            maxLength={1000}
+            value={note}
+            onChange={(event) => setTyped({ ...typed, note: event.target.value })}
           />
         )}
       </Field>

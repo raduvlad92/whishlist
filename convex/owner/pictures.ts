@@ -21,33 +21,44 @@ import { refuse } from "./input.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
+type Begun = { pictureId: Id<"pictures">; key: string };
 type Refused = Extract<PictureCode, "signed_out" | "too_many_pictures" | "pictures_paused">;
 
-/** Comes before there is any file, so that no file can exist that we don't know about. */
 export const begin = internalMutation({
   args: {},
-  handler: async (ctx): Promise<{ pictureId: Id<"pictures">; key: string } | Refused> => {
+  handler: async (ctx): Promise<Begun | Refused> => {
     const account = await signedInAccount(ctx);
-    if (!account) return "signed_out";
-    if (isPaused("pictures")) return "pictures_paused";
-    const recent = await ctx.db
-      .query("pictures")
-      .withIndex("by_account", (q) =>
-        q.eq("accountId", account._id).gt("_creationTime", Date.now() - DAY),
-      )
-      .take(PICTURES_PER_DAY);
-    if (recent.length === PICTURES_PER_DAY) return "too_many_pictures";
-    const key = newOpaqueValue();
-    const pictureId = await ctx.db.insert("pictures", {
-      accountId: account._id,
-      key,
-      state: "uploading",
-      size: null,
-      changedAt: Date.now(),
-    });
-    return { pictureId, key };
+    return account ? expectPicture(ctx, account._id, PICTURES_PER_DAY) : "signed_out";
   },
 });
+
+/** Comes before there is any file, so that no file can exist that we don't know about. */
+export async function expectPicture(
+  ctx: MutationCtx,
+  accountId: Id<"accounts">,
+  mostPerDay: number,
+  /** Where the Worker can get it. Missing if somebody is uploading it. */
+  from?: string[],
+): Promise<Begun | Exclude<Refused, "signed_out">> {
+  if (isPaused("pictures")) return "pictures_paused";
+  const recent = await ctx.db
+    .query("pictures")
+    .withIndex("by_account", (q) =>
+      q.eq("accountId", accountId).gt("_creationTime", Date.now() - DAY),
+    )
+    .take(mostPerDay);
+  if (recent.length === mostPerDay) return "too_many_pictures";
+  const key = newOpaqueValue();
+  const pictureId = await ctx.db.insert("pictures", {
+    accountId,
+    key,
+    state: "uploading",
+    size: null,
+    changedAt: Date.now(),
+    ...(from && { from }),
+  });
+  return { pictureId, key };
+}
 
 /**
  * The files are there. Goes by the picture alone, which only the Worker can name: a sign-in lasts
@@ -65,6 +76,18 @@ export const finish = internalMutation({
     return { id: picture._id, width: size.width, height: size.height };
   },
 });
+
+/** A picture that is there, as a page needs it. */
+export async function findReady(
+  ctx: QueryCtx,
+  accountId: Id<"accounts">,
+  pictureId: Id<"pictures"> | null,
+): Promise<Shown | null> {
+  const picture = pictureId && (await ctx.db.get("pictures", pictureId));
+  if (picture?.accountId !== accountId || !isThere(picture)) return null;
+  const { width, height } = picture.size!;
+  return { id: picture._id, width, height };
+}
 
 /** Where the files of one of their own pictures are. */
 export const find = internalQuery({
@@ -104,13 +127,11 @@ async function take(
   accountId: Id<"accounts">,
   pictureId: string,
 ): Promise<Shown> {
-  const id = ctx.db.normalizeId("pictures", pictureId);
-  const picture = id && (await ctx.db.get("pictures", id));
+  const picture = await findReady(ctx, accountId, ctx.db.normalizeId("pictures", pictureId));
   // Whoever takes too long to save finds it gone, see convex/jobs/pictures.ts.
-  if (picture?.accountId !== accountId || !isThere(picture)) throw refuse("picture_gone");
-  await markUsed(ctx, picture._id);
-  const { width, height } = picture.size!;
-  return { id: picture._id, width, height };
+  if (!picture) throw refuse("picture_gone");
+  await markUsed(ctx, picture.id);
+  return picture;
 }
 
 export const markUsed = (ctx: MutationCtx, pictureId: Id<"pictures">) =>
@@ -135,5 +156,9 @@ export async function isShown(ctx: QueryCtx, pictureId: Id<"pictures">): Promise
     .query("lists")
     .withIndex("by_cover", (q) => q.eq("cover.id", pictureId))
     .first();
-  return wish !== null || idea !== null || list !== null;
+  const row = await ctx.db
+    .query("batchRows")
+    .withIndex("by_picture", (q) => q.eq("picture.id", pictureId))
+    .first();
+  return [wish, idea, list, row].some((one) => one !== null);
 }

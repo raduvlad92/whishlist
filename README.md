@@ -6,7 +6,7 @@ A private place to save gift ideas and coordinate who gets what across groups.
 
 - [Product requirements](docs/PRD.md)
 - [Implementation plan and progress](docs/implementation-plan.md)
-- [Shops whose pages we can read](docs/shops.md)
+- [How we read the pages of shops](docs/shops.md)
 - [Deployment](docs/deployment.md), online at <https://wishlist.deletecookies.dev>
 
 ## Run it

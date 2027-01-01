@@ -1,9 +1,9 @@
 /**
- * Reads what came with a request, and stops as soon as it is more than we accept. Null if so. A
- * request can say how long it is, but that can be missing or wrong.
+ * Reads what came with a request or an answer, and stops as soon as it is more than we accept. Null
+ * if so. It can say how long it is, but that can be missing or wrong.
  */
 export async function readBytes(
-  request: Request,
+  request: Request | Response,
   most: number,
 ): Promise<Uint8Array<ArrayBuffer> | null> {
   if (Number(request.headers.get("Content-Length")) > most) return null;

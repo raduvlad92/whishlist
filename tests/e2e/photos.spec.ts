@@ -7,6 +7,7 @@ import {
   backToLeosList,
   button,
   expectAccessible,
+  expectLoaded,
   heading,
   ideaRow,
   openAddress,
@@ -30,14 +31,6 @@ const pictureOf = (within: Page | Locator, title: string) =>
   within.getByRole("img", { name: `Picture of ${title}`, exact: true });
 const added = (page: Page) =>
   expect(page.getByText("Picture added. Save to keep it.")).toBeVisible();
-
-/** Whether the file arrived, and not only the place for it. */
-async function expectLoaded(image: Locator) {
-  await image.scrollIntoViewIfNeeded();
-  await expect
-    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
-    .toBeGreaterThan(0);
-}
 
 /** Answers uploads in place of our server, as soon as `when` is over. */
 const answerUploads = (page: Page, status: number, body: object, when = Promise.resolve()) =>

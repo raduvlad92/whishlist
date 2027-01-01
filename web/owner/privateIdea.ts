@@ -3,12 +3,12 @@ import type { api } from "../../convex/_generated/api.js";
 import { amountText, type Currency, parseAmount, type Price } from "../../shared/money.ts";
 import { titleFromLink } from "../../shared/paste.ts";
 import type { Picture } from "../../shared/pictures.ts";
-import { shopHost } from "../../shared/shopLink.ts";
+import { parseShopLink, shopHost } from "../../shared/shopLink.ts";
 import { readTags } from "../../shared/tags.ts";
 import { type PrivateIdeaInput, privateIdeaInput } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { regionalLocale } from "../ui/language.ts";
-import { amountProblem, linkProblem, tagsProblem } from "./wishForm.ts";
+import { amountProblem, type FromShop, linkProblem, tagsProblem } from "./wishForm.ts";
 
 export type PrivateIdea = FunctionReturnType<typeof api.owner.privateIdeas.mine>["ideas"][number];
 type Content = Pick<PrivateIdea, "title" | "url" | "note">;
@@ -68,6 +68,22 @@ export const privateFieldsOf = (idea: PrivateIdea | null, currency: Currency): P
   date: idea?.date ?? "",
   tags: idea?.tags.join(", ") ?? "",
 });
+
+/** Puts what a shop's page says where nothing was typed yet, unless the link is another by now. */
+export function privateWithProduct(
+  fields: PrivateFields,
+  link: string,
+  { title, about, price }: FromShop,
+): PrivateFields {
+  if (parseShopLink(fields.url) !== link) return fields;
+  const isPriced = fields.amount !== "" || !price;
+  return {
+    ...fields,
+    title: fields.title || title,
+    note: fields.note || (about ?? ""),
+    ...(!isPriced && { amount: amountText(price, regionalLocale()), currency: price.currency }),
+  };
+}
 
 type Errors = Partial<Record<"profileName" | "title" | "url" | "amount" | "tags", string>>;
 

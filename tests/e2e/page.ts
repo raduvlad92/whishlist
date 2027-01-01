@@ -15,6 +15,14 @@ const setSticky = (page: Page, isSticky: boolean) =>
     isSticky ? "" : "static",
   );
 
+/** Half-way from one colour to another, no text has the contrast that it has before and after. */
+const endTransitions = (page: Page) =>
+  page.evaluate(() => {
+    for (const change of document.getAnimations()) {
+      if (change instanceof CSSTransition) change.finish();
+    }
+  });
+
 /** Whatever is less than 44 pixels wide or high, although it is there to be pressed. */
 const tooSmall = (page: Page) =>
   page.evaluate(() => {
@@ -76,6 +84,7 @@ const lostWithSpacing = (page: Page) =>
 export async function expectAccessible(page: Page) {
   // Something is always half behind such a bar. People scroll, but the check does not know that.
   await setSticky(page, false);
+  await endTransitions(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
@@ -87,6 +96,14 @@ export async function expectAccessible(page: Page) {
   );
   expect(overflow).toBe(0);
   expect(await lostWithSpacing(page)).toEqual([]);
+}
+
+/** Whether the file arrived, and not only the place for it. */
+export async function expectLoaded(image: Locator) {
+  await image.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+    .toBeGreaterThan(0);
 }
 
 /** Coming back to the tab makes a guest page check for changes. */

@@ -26,6 +26,7 @@ import {
   revealCall,
   servicePaths,
   sweepPicturesCall,
+  takePictureCall,
 } from "../shared/contracts.ts";
 import { SERVICE_TOKEN_HEADER, verifyServiceToken } from "../shared/serviceToken.ts";
 import { internal } from "./_generated/api";
@@ -197,6 +198,11 @@ serviceRoute(servicePaths.beginPicture, beginPictureCall, async (ctx) => {
 serviceRoute(servicePaths.finishPicture, finishPictureCall, async (ctx, input) => {
   const picture = await ctx.runMutation(internal.owner.pictures.finish, input);
   return picture ? ok(picture) : unavailable;
+});
+
+serviceRoute(servicePaths.takePicture, takePictureCall, async (ctx, input) => {
+  const wanted = await ctx.runMutation(internal.jobs.shopPictures.take, input);
+  return wanted ? ok(wanted) : unavailable;
 });
 
 serviceRoute(servicePaths.ownPicture, ownPictureCall, async (ctx, input) => {

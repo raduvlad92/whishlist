@@ -6,7 +6,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { exportJWK, generateKeyPair } from "jose";
 import { randomSecret } from "../shared/crypto.ts";
 import { createBackupKey, publicHalf } from "./backupKey.ts";
-import { SHOPS } from "../shared/shops.ts";
 import { MAILBOX, startMailbox } from "./mailbox.mjs";
 import { SHOP_PROXY, startShops } from "./shops.mjs";
 
@@ -67,12 +66,12 @@ writeFileSync(
     `PAUSED=${process.env.PAUSED || "nothing"}`,
     "RESEND_KEY=local",
     "MAIL_FROM=Wishlist <gifts@wishlist.test>",
-    // Where the tests run. `npm run dev` has another port, which it shows in the terminal.
-    "APP_URL=http://127.0.0.1:4173",
+    // Where the app runs, see vite.config.ts and playwright.config.ts.
+    `APP_URL=${command.startsWith("vite") ? "http://localhost:5190" : "http://127.0.0.1:4173"}`,
     `RESEND_URL=${MAILBOX}`,
     `BACKUP_KEY='${JSON.stringify(publicHalf(keys.backupKey))}'`,
-    // Set SHOPS=none in the terminal to see the app without any.
-    `SHOPS=${process.env.SHOPS || Object.keys(SHOPS).join(" ")}`,
+    // Set it in the terminal to see the app without a shop. The word has no meaning.
+    `SHOPS_OFF=${process.env.SHOPS_OFF || "nothing"}`,
     `SHOP_PROXY=${SHOP_PROXY}`,
   ].join("\n"),
 );
