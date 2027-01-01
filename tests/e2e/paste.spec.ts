@@ -167,6 +167,10 @@ test("a pasted link can become another shop or another option", async ({ page })
     page,
     "Mars https://shop.example.com/mars\nhttps://example.com/p/space-puzzle-saturn\nhttps://example.com/p/3",
   );
+  // All tests together have two of its pages looked at at the same time.
+  await expect(page.getByRole("status")).toHaveText("We’ve looked at the shops’ pages.", {
+    timeout: 15_000,
+  });
   const mars = row(page, "1. Mars");
   await expect(mars).toContainText("This looks like “One space puzzle”");
   await press(mars, "Add to an existing idea");
