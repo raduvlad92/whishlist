@@ -18,6 +18,13 @@ const look = (page: Page, name: string) => page.getByRole("radio", { name, exact
 const background = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
+/** What a phone colours its own bar above the page with, beside the colour it should match. */
+const bar = (page: Page, colour: "canvas" | "paper") =>
+  page.evaluate((name) => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
+    return [meta.content, getComputedStyle(document.body).getPropertyValue(`--color-${name}`)];
+  }, colour);
+
 async function choose(page: Page, name: string) {
   await page.getByRole("link", { name: "Edit list details" }).click();
   await look(page, name).check();
@@ -48,6 +55,8 @@ for (const name of ["Warm", "Bright"]) {
     await expect(heading(guest, "Leo's birthday")).toBeVisible();
     const chosen = await background(guest);
     expect(chosen).not.toBe(own);
+    const [above, paper] = await bar(guest, "paper");
+    expect(above).toBe(paper);
     await expectAccessible(guest);
     await guest.getByRole("button", { name: "I’ll get this: Mars" }).click();
     await expect(guest.getByText("Reserved for you", { exact: true })).toBeVisible();
@@ -58,6 +67,8 @@ for (const name of ["Warm", "Bright"]) {
     await page.reload();
     await expect(heading(page, "Class parents")).toBeVisible();
     await expect.poll(() => background(page)).toBe(chosen);
+    const [top, canvas] = await bar(page, "canvas");
+    expect(top).toBe(canvas);
     await expectAccessible(page);
     await page.getByRole("link", { name: "Wishlist" }).click();
     await expect(heading(page, "My lists")).toBeVisible();

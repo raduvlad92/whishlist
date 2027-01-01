@@ -2,7 +2,7 @@ import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react"
 import { GUEST_NAME_LENGTH } from "../../shared/commitments.ts";
 import type { Receipt } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { useQuestion } from "../ui/Question.tsx";
 import { leaveName } from "./api.ts";
@@ -117,7 +117,7 @@ function NameForm({ name, busy, problem, onSave, onCancel }: FormProps) {
       )}
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button type="submit" look="secondary" busy={busy}>
-          {busy ? m.saving() : m.save()}
+          <Words isBusy={busy} busy={m.saving()}>{m.save()}</Words>
         </Button>
         <Button look="plain" className="-ml-2" busy={busy} onClick={onCancel}>
           {m.cancel()}

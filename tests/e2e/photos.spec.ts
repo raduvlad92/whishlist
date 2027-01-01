@@ -150,8 +150,12 @@ test("an idea can always be saved, whatever happens to its picture", async ({ pa
   await refuseUploads(page, 503, "temporary", new Promise((resolve) => (fail = resolve)));
   await chooser(page).setInputFiles(png());
   await expect(page.getByText("Adding the picture…")).toBeVisible();
+  const cancel = page.getByRole("link", { name: "Cancel" });
+  const before = await cancel.boundingBox();
   await button(page, "Save").click();
   await expect(button(page, "Saving…")).toBeVisible();
+  // The button beside it stays below the finger.
+  expect((await cancel.boundingBox())!.x).toBe(before!.x);
   fail();
   await expect(page.getByRole("alert")).toContainText("We couldn’t add the picture.");
   await button(page, "Save").click();

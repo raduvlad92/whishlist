@@ -194,6 +194,29 @@ test("replacing a link locks out whoever has the old one", async ({ page, browse
   await expect(heading(other, "Already covered")).toBeVisible();
 });
 
+test("a link whose address can't be shown again offers a new one right there", async ({
+  page,
+  browser,
+}) => {
+  const { links } = await openLeosList(page);
+  await page.getByRole("link", { name: "Class parents", exact: true }).click();
+  await expect(page.getByText(/we can’t show its address again/)).toBeVisible();
+  await expectAccessible(page);
+  // Only once on the page, where it is the next thing to do.
+  await button(page, "Make a new address").click();
+  await expect(page.getByText("Make a new address for this link?")).toBeFocused();
+  await expectAccessible(page);
+  await button(page, "Yes, make a new one").click();
+  // The button is gone by then, so the message takes over the focus.
+  await expect(page.getByText("The old address no longer works.")).toBeFocused();
+  const guest = await openAsGuest(browser, await addressOn(page));
+  await expect(heading(guest, "Leo's birthday")).toBeVisible();
+  const late = await openAddress(browser, `/g/${links.class.publicId}#${links.class.secret}`);
+  await expect(heading(late, "This list isn’t available")).toBeVisible();
+  await expect(button(page, "Make a new address")).toBeVisible();
+  await expectAccessible(page);
+});
+
 test("turning off one link leaves the others open", async ({ page, browser }) => {
   const { links } = await openLeosList(page);
   const guest = await openAsGuest(browser, await createLink(page, "Neighbours", ["Moon"]));

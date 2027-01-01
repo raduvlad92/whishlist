@@ -59,6 +59,33 @@ function inlineScripts(): Plugin {
   };
 }
 
+/**
+ * Asks for the letters together with the page. Otherwise they only start once the styles are here,
+ * and every text changes its shape after people have begun to read.
+ */
+function earlyLetters(): Plugin {
+  return {
+    name: "early-letters",
+    transformIndexHtml: {
+      order: "post",
+      handler: (_, { bundle }) =>
+        Object.keys(bundle ?? {})
+          .filter((name) => /gabarito-latin-wght-normal.*\.woff2$/.test(name))
+          .map((name) => ({
+            tag: "link",
+            attrs: {
+              rel: "preload",
+              href: `/${name}`,
+              as: "font",
+              type: "font/woff2",
+              crossorigin: true,
+            },
+            injectTo: "head" as const,
+          })),
+    },
+  };
+}
+
 export default defineConfig({
   // A fixed port keeps the links printed by `npm run seed` correct.
   server: { port: 5190, strictPort: true },
@@ -76,6 +103,7 @@ export default defineConfig({
     cloudflare(),
     guestBundleGuard(),
     inlineScripts(),
+    earlyLetters(),
   ],
   environments: {
     client: {

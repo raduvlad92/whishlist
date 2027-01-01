@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, use, useLayoutEffect, useMemo, useState } from "react";
 import { useMatch } from "react-router";
 import { DEFAULT_THEME, type Theme } from "../../shared/themes.ts";
+import { dress } from "../ui/dress.ts";
 import { ThemeContext } from "../ui/Themed.tsx";
 
 type Looks = {
@@ -17,7 +18,7 @@ export function Look({ children }: { children: ReactNode }) {
   const [looks, setLooks] = useState<Record<string, Theme>>({});
   const [tried, setTried] = useState<Theme | null>(null);
   const theme = tried ?? looks[listId ?? ""] ?? DEFAULT_THEME;
-  useLayoutEffect(() => void (document.documentElement.dataset.theme = theme), [theme]);
+  useLayoutEffect(() => dress(theme, "canvas"), [theme]);
   const context = useMemo<Looks>(
     () => ({
       remember: (id, look) => setLooks((known) => ({ ...known, [id]: look })),

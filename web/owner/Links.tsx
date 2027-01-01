@@ -119,7 +119,7 @@ export function Links({ list, links }: Props) {
   return (
     <section
       aria-labelledby="links"
-      className="overflow-hidden rounded-md bg-surface shadow-sheet lg:sticky lg:top-6"
+      className="overflow-hidden rounded-md bg-surface shadow-sheet"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 pt-2 pb-1">
         <h2 id="links" className="py-1.5 text-xl font-extrabold">
@@ -141,7 +141,7 @@ export function Links({ list, links }: Props) {
           {links.map(({ id, label, role, ideas, cap, ...link }, index) => (
             <li
               key={id}
-              className={`relative flex items-center gap-3 px-4 py-2.5 hover:bg-tint ${showsAll || index < FEW ? "" : "max-lg:hidden"}`}
+              className={`relative flex items-center gap-3 px-4 py-2.5 hover:bg-tint active:bg-tint ${showsAll || index < FEW ? "" : "max-lg:hidden"}`}
             >
               <div className="min-w-0 flex-1">
                 <h3 className="text-lg leading-snug font-bold wrap-anywhere">

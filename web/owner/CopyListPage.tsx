@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { nextOccasion } from "../../shared/lists.ts";
 import { m } from "../paraglide/messages.js";
-import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Button, buttonStyle, Words } from "../ui/Button.tsx";
 import { Choice } from "../ui/Choice.tsx";
 import { Field } from "../ui/Field.tsx";
 import { today } from "./dates.ts";
@@ -105,7 +105,7 @@ function CopyListForm({ list }: { list: OwnList }) {
         )}
         <ActionBar notice={problem && <Notice>{problem}</Notice>}>
           <Button type="submit" disabled={saving}>
-            {saving ? m.saving() : m.copy_list_save()}
+            <Words isBusy={saving} busy={m.saving()}>{m.copy_list_save()}</Words>
           </Button>
           <Link to={`/lists/${list.id}`} className={buttonStyle("secondary")}>
             {m.cancel()}

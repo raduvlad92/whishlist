@@ -1,7 +1,7 @@
 import type { OfferView } from "../../shared/contracts.ts";
 import type { PublicKind } from "../../shared/kinds.ts";
 import { m } from "../paraglide/messages.js";
-import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Button, buttonStyle, Words } from "../ui/Button.tsx";
 import { Ask } from "../ui/Question.tsx";
 import { ShopLink } from "../ui/Shops.tsx";
 import { chooseText } from "../ui/words.ts";
@@ -27,7 +27,7 @@ export function BeforeYouGo({ kind, name, offer, busy, onReserve, onLeave }: Pro
       onCancel={onLeave}
     >
       <Button disabled={busy} onClick={onReserve}>
-        {busy ? m.choosing() : chooseText(kind)}
+        <Words isBusy={busy} busy={m.choosing()}>{chooseText(kind)}</Words>
       </Button>
       <ShopLink href={offer.url} className={buttonStyle("secondary")} onClick={onLeave}>
         {wordsFor(kind).justLooking}

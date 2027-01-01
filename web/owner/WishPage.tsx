@@ -11,11 +11,11 @@ import { Field } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { More } from "../ui/More.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
-import { amountOf, priceSummary } from "../ui/words.ts";
+import { amountOf, kindIcon, priceSummary } from "../ui/words.ts";
 import { answersFrom, ChangedLinks, changedLinks, noChoices } from "./ChangedLinks.tsx";
 import { CurrencyField, FormFooter } from "./FormParts.tsx";
 import { useKept } from "./kept.ts";
-import { IdeaPreview } from "./LinkPreview.tsx";
+import { IdeaPreview, NoPreview } from "./LinkPreview.tsx";
 import { hasEnded, isLimited, lacksPrice, type OwnLink, shownPart, useShowing } from "./Links.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { startWith } from "./newIdeas.ts";
@@ -274,12 +274,19 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
         <div className="grid gap-6 lg:sticky lg:top-6">
           {isWide && (
             <section aria-labelledby="preview">
-              <h2 id="preview" className="font-bold">
+              <h2 id="preview" className="leading-[1.45] font-bold">
                 {m.preview_idea()}
               </h2>
               {shownIn && <p className="text-muted">{m.preview_idea_hint()}</p>}
               <div className="mt-2">
-                <IdeaPreview idea={{ ...previewOf(fields), picture: picture.shown }} role="guest" />
+                {fields.title.trim() || picture.shown ? (
+                  <IdeaPreview
+                    idea={{ ...previewOf(fields), picture: picture.shown }}
+                    role="guest"
+                  />
+                ) : (
+                  <NoPreview>{m.preview_idea_empty()}</NoPreview>
+                )}
               </div>
             </section>
           )}
@@ -432,7 +439,11 @@ function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind)
               checked={props.value === kind}
               onChange={() => props.onChange(kind)}
             />
-            {props.value === kind && <Icon name="check" className="-ml-1 size-4" />}
+            {/* In the same place, so that choosing one doesn't push the others aside. */}
+            <Icon
+              name={props.value === kind ? "check" : kindIcon[kind]}
+              className="-ml-0.5 size-4.5"
+            />
             {name}
           </label>
         ))}

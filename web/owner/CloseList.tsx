@@ -3,13 +3,14 @@ import { useState } from "react";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { Ask, useQuestion } from "../ui/Question.tsx";
 import type { OwnList } from "./ListPage.tsx";
 import { explain } from "./refusals.ts";
 import { Notice } from "./Screen.tsx";
 
 /** Ends a list, after saying what that means. The words never depend on what guests did. */
-export function CloseList({ list, look }: { list: OwnList; look: "secondary" | "plain" }) {
+export function CloseList({ list, look }: { list: OwnList; look: "secondary" | "row" }) {
   const closeList = useMutation(api.owner.lists.close);
   const { asking, opener, ask, close } = useQuestion();
   const [busy, setBusy] = useState(false);
@@ -50,6 +51,7 @@ export function CloseList({ list, look }: { list: OwnList; look: "secondary" | "
         </Ask>
       ) : (
         <Button ref={opener} look={look} onClick={ask}>
+          <Icon name="lock" />
           {m.close_list()}
         </Button>
       )}

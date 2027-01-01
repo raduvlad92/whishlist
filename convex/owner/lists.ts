@@ -41,7 +41,7 @@ async function listsIn(
 async function describeList(ctx: QueryCtx, list: Doc<"lists">) {
   const { _id, title, state, occasionDate, closedAt, profileId } = list;
   const profile = await ctx.db.get("profiles", profileId);
-  const hasLinks = (await activeShares(ctx, _id)).length > 0;
+  const linkCount = (await activeShares(ctx, _id)).length;
   return {
     id: _id,
     title,
@@ -51,7 +51,9 @@ async function describeList(ctx: QueryCtx, list: Doc<"lists">) {
     theme: list.theme ?? DEFAULT_THEME,
     cover: list.cover ?? null,
     closedAt,
-    hasLinks,
+    linkCount,
+    /** For pages that were open before there was a number. */
+    hasLinks: linkCount > 0,
   };
 }
 

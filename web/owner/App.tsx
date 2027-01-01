@@ -137,7 +137,7 @@ function Header() {
 function Footer() {
   const { isAuthenticated } = useConvexAuth();
   return (
-    <footer className={`${column} flex flex-wrap items-center gap-x-4 gap-y-2 pt-4 pb-10`}>
+    <footer className={`${column} flex flex-wrap items-center gap-x-6 gap-y-2 pt-4 pb-10 *:[a]:-mx-2`}>
       <LanguagePicker />
       {isAuthenticated && (
         <Link to="/account" className={buttonStyle("plain")}>

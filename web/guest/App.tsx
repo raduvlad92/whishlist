@@ -17,6 +17,7 @@ import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
 import { Invitation } from "./Invitation.tsx";
 import { MyGiftsLink } from "./MyGiftsLink.tsx";
+import { dress } from "../ui/dress.ts";
 import { Paused } from "./Paused.tsx";
 import { coverOf, pictureOf } from "./picture.tsx";
 import { Report } from "./Report.tsx";
@@ -29,8 +30,7 @@ export function App({ publicId }: { publicId: string }) {
   const [announcement, setAnnouncement] = useState("");
   const list = state.status === "ready" ? state.list : null;
   const theme = list?.theme ?? DEFAULT_THEME;
-  // On the whole page, whose background reaches beyond everything that React draws.
-  useLayoutEffect(() => void (document.documentElement.dataset.theme = theme), [theme]);
+  useLayoutEffect(() => dress(theme, "paper"), [theme]);
 
   /** Only the first shop link of a visit leads to a question. After that it would be in the way. */
   const hasAsked = useRef(false);

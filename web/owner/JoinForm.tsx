@@ -2,7 +2,7 @@ import { useMutation } from "convex/react";
 import { useState } from "react";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { Choice } from "../ui/Choice.tsx";
 import { Field } from "../ui/Field.tsx";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
@@ -117,7 +117,7 @@ export function JoinForm({ row, list, onDone }: Props) {
       {problem && <Notice>{problem}</Notice>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={saving}>
-          {saving ? m.saving() : m.add()}
+          <Words isBusy={saving} busy={m.saving()}>{m.add()}</Words>
         </Button>
         <Button look="secondary" onClick={onDone}>
           {m.cancel()}

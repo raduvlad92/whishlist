@@ -16,9 +16,10 @@ import { kindText, priceSummary } from "../ui/words.ts";
 import { Finder } from "./Finder.tsx";
 import { type OwnLink, shownPart } from "./Links.tsx";
 import type { OwnList, OwnWish } from "./ListPage.tsx";
-import { OwnPicture, pictureOf } from "./OwnPicture.tsx";
+import { pictureOf } from "./OwnPicture.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
 import { useNews } from "./Screen.tsx";
+import { Thumb } from "./Thumb.tsx";
 import { useView } from "./views.ts";
 
 const SORTS: Sort[] = ["list", "wanted", "newest", "price"];
@@ -157,7 +158,7 @@ function Row({ wish, hasPictures, isHidden, isSaved, hint }: RowProps) {
     link.current?.scrollIntoView({ block: "center" });
   }, [isSaved]);
 
-  const { kind, title, mostWanted, options, picture, tags } = wish;
+  const { kind, title, mostWanted, options, tags } = wish;
   const labels = options.map(({ label }) => label).filter(Boolean);
   const shops = options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url)));
   const details = [
@@ -171,21 +172,9 @@ function Row({ wish, hasPictures, isHidden, isSaved, hint }: RowProps) {
   return (
     <li
       hidden={isHidden}
-      className={`relative flex min-h-16 items-center gap-3 px-4 py-2.5 hover:bg-tint ${isSaved ? "bg-tint" : ""}`}
+      className={`relative flex min-h-16 items-center gap-3 px-4 py-2.5 hover:bg-tint active:bg-tint ${isSaved ? "bg-tint" : ""}`}
     >
-      {hasPictures && (
-        <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-sm bg-tint text-edge">
-          <Icon name="picture" />
-          {picture && (
-            <OwnPicture
-              picture={picture}
-              size="small"
-              alt=""
-              className="absolute inset-0 size-full object-cover"
-            />
-          )}
-        </span>
-      )}
+      {hasPictures && <Thumb idea={wish} />}
       <div className="min-w-0 flex-1">
         <h3 className="text-lg leading-snug font-bold long-words">
           <Link ref={link} to={`wishes/${wish.id}`} className="after:absolute after:inset-0">
@@ -212,7 +201,7 @@ function Row({ wish, hasPictures, isHidden, isSaved, hint }: RowProps) {
           </p>
         )}
       </div>
-      {price && <p className="shrink-0 font-bold">{price}</p>}
+      {price && <p className="shrink-0 font-bold tabular-nums">{price}</p>}
       <Icon
         name="next"
         className={`size-5 text-accent ${hasPictures ? "max-[23rem]:hidden" : ""}`}

@@ -204,6 +204,7 @@
   "loading_page": "Se încarcă…",
   "home_title": "Idei de cadouri, fără dubluri",
   "home_body": "Trimite o listă familiei și prietenilor. Fiecare cadou e ales o singură dată, iar surpriza rămâne surpriză, chiar și pentru tine.",
+  "home_start_hint": "Scrie-o acum. Te conectezi abia când o salvezi.",
   "start_first_list": "Creează prima ta listă",
   "how_title": "Cum funcționează",
   "how_ideas": "Notează ideile",
@@ -212,6 +213,11 @@
   "how_link_body": "Familia și prietenii îl deschid fără cont.",
   "how_once": "Fiecare cadou vine o singură dată",
   "how_once_body": "Ceilalți văd că e deja ales. Tu nu, ca să rămână o surpriză.",
+  "sample_list": "Leo împlinește opt ani",
+  "sample_idea": "O minge de fotbal",
+  "sample_idea_other": "Puzzle cu spațiul",
+  "guests_see": "Invitații tăi văd",
+  "you_see": "Tu vezi",
   "profile_name": "Pentru cine e?",
   "profile_name_hint": "E de ajuns o poreclă.",
   "profile_name_missing": "Scrie pentru cine e.",
@@ -284,7 +290,22 @@
   "no_open_lists": "Nu ai nicio listă deschisă în care să o copiezi.",
   "find_list": "Caută o listă",
   "no_list_matches": "Nicio listă nu se potrivește.",
-  "shared": "Distribuită",
+  "shared_links": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Distribuită prin {count} link",
+        "countPlural=few": "Distribuită prin {count} linkuri",
+        "countPlural=other": "Distribuită prin {count} de linkuri"
+      }
+    }
+  ],
   "not_shared": "Nu o poate vedea nimeni altcineva",
   "day_passed": "Ziua a trecut. S-a încheiat?",
   "day_passed_body": "Dacă da, poți închide lista. Până atunci rămâne deschisă.",
@@ -593,6 +614,7 @@
   "edit_idea_title": "Editează ideea",
   "remove_this": "Șterge această idee",
   "preview_idea": "Cum arată ideea întreagă",
+  "preview_idea_empty": "Ideea ta apare aici în timp ce scrii.",
   "preview_idea_hint": "Opțiunile și linkurile noi către magazine rămân private până le arăți.",
   "shown_in_title": "Unde se vede",
   "shown_none": "Nu se vede",
@@ -742,7 +764,7 @@
   "all_links": "Arată toate cele {count} linkuri",
   "for_givers": "Pentru cei care fac cadouri",
   "change_link": "Schimbă ce arată",
-  "change_link_hint": "Adresa rămâne aceeași, așa că nimeni nu are nevoie de alta.",
+  "change_link_hint": "Poți schimba asta oricând. Adresa rămâne aceeași.",
   "link_label": "Numele linkului",
   "family_and_friends": "Familie și prieteni",
   "link_label_hint": "De exemplu „Părinții din clasă”. Îl vezi doar tu.",

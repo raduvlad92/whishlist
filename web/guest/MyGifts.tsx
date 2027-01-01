@@ -13,6 +13,7 @@ import { NewLink } from "./NewLink.tsx";
 import { OpenGift } from "./OpenGift.tsx";
 import { Paused } from "./Paused.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
+import { dress } from "../ui/dress.ts";
 import { PrivacyLink } from "../ui/PrivacyLink.tsx";
 import { EmptyCards } from "../ui/Skeleton.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
@@ -60,7 +61,7 @@ export function MyGifts() {
     );
 
   const theme = list?.theme ?? DEFAULT_THEME;
-  useLayoutEffect(() => void (document.documentElement.dataset.theme = theme), [theme]);
+  useLayoutEffect(() => dress(theme, "paper"), [theme]);
   const page = { title: m.my_gifts(), announcement };
   const back = list && (
     <a href={`/g/${list.publicId}`} className={buttonStyle("quiet", "-ml-2")}>

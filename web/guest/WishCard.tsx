@@ -4,7 +4,7 @@ import type { GuestWish, OptionView, Receipt, ReserveRequest } from "../../share
 import type { Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { reserve } from "./api.ts";
-import { Button } from "../ui/Button.tsx";
+import { Button, Words } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
 import { chooseText } from "../ui/words.ts";
@@ -155,7 +155,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
                 disabled={busy}
                 onClick={() => choose(option)}
               >
-                {pending?.request.optionId === option.id ? m.choosing() : chooseText(wish.kind)}
+                <Words isBusy={pending?.request.optionId === option.id} busy={m.choosing()}>{chooseText(wish.kind)}</Words>
               </Button>
             ))
           }

@@ -203,6 +203,7 @@
   "loading_page": "Wird geladen…",
   "home_title": "Geschenkideen ohne Doppelkäufe",
   "home_body": "Teile eine Liste mit Familie und Freunden. Jedes Geschenk wird nur einmal ausgesucht, und es bleibt eine Überraschung, sogar für dich.",
+  "home_start_hint": "Schreib sie jetzt auf. Anmelden musst du dich erst zum Speichern.",
   "start_first_list": "Leg deine erste Liste an",
   "how_title": "So funktioniert es",
   "how_ideas": "Ideen aufschreiben",
@@ -211,6 +212,11 @@
   "how_link_body": "Familie und Freunde öffnen ihn ohne Konto.",
   "how_once": "Jedes Geschenk gibt es nur einmal",
   "how_once_body": "Die anderen sehen, dass es vergeben ist. Du nicht, damit es eine Überraschung bleibt.",
+  "sample_list": "Leo wird acht",
+  "sample_idea": "Ein Fußball",
+  "sample_idea_other": "Weltraum-Puzzle",
+  "guests_see": "Deine Gäste sehen",
+  "you_see": "Du siehst",
   "profile_name": "Für wen ist das?",
   "profile_name_hint": "Ein Spitzname genügt.",
   "profile_name_missing": "Trag ein, für wen sie ist.",
@@ -225,7 +231,7 @@
   "discard": "Verwerfen",
   "save_list": "Liste speichern",
   "sign_in_to_save": "Zum Speichern anmelden",
-  "saving": "Wird gespeichert…",
+  "saving": "Speichert…",
   "sign_in_title": "Anmelden",
   "sign_in_body": "Ein Konto brauchst nur du. Gäste öffnen einfach den Link, den du ihnen schickst.",
   "sign_in_unavailable": "Die Anmeldung funktioniert gerade nicht. Prüf deine Verbindung und lade die Seite neu.",
@@ -282,7 +288,21 @@
   "no_open_lists": "Du hast keine offene Liste, in die du sie kopieren könntest.",
   "find_list": "Liste suchen",
   "no_list_matches": "Keine passende Liste.",
-  "shared": "Geteilt",
+  "shared_links": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Über {count} Link geteilt",
+        "countPlural=other": "Über {count} Links geteilt"
+      }
+    }
+  ],
   "not_shared": "Niemand sonst kann sie sehen",
   "day_passed": "Der Tag ist vorbei. Ist die Liste erledigt?",
   "day_passed_body": "Dann kannst du sie schließen. Bis dahin bleibt sie offen.",
@@ -585,6 +605,7 @@
   "edit_idea_title": "Idee bearbeiten",
   "remove_this": "Diese Idee entfernen",
   "preview_idea": "So sieht die ganze Idee aus",
+  "preview_idea_empty": "Deine Idee erscheint hier, während du schreibst.",
   "preview_idea_hint": "Neue Varianten und Shop-Links bleiben privat, bis du sie zeigst.",
   "shown_in_title": "Wo sie zu sehen ist",
   "shown_none": "Nicht zu sehen",
@@ -734,7 +755,7 @@
   "all_links": "Alle {count} Links zeigen",
   "for_givers": "Für alle, die schenken",
   "change_link": "Ändern, was er zeigt",
-  "change_link_hint": "Die Adresse bleibt gleich, also braucht niemand eine neue.",
+  "change_link_hint": "Du kannst das jederzeit ändern. Die Adresse bleibt gleich.",
   "link_label": "Name des Links",
   "family_and_friends": "Familie und Freunde",
   "link_label_hint": "Zum Beispiel „Eltern aus der Klasse“. Nur du siehst ihn.",

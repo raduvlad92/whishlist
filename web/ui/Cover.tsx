@@ -14,6 +14,8 @@ type Props = {
   /** The organiser's own, stuck on the tag. */
   picture?: ((size: PictureSize, className: string) => ReactNode) | undefined;
   level?: 1 | 2;
+  /** For the first thing that anyone ever sees of the app. */
+  isLarge?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   /** Can move the knot: `--x` and `--y` say where the ribbons cross. */
   className?: string;
@@ -22,7 +24,7 @@ type Props = {
 
 /** A wrapped gift, seen from close up. Its tag says what the list is about. */
 export function Cover({ title, greeting, picture, level = 1, headingRef, ...props }: Props) {
-  const { className = "", children } = props;
+  const { className = "", isLarge = false, children } = props;
   const Heading = `h${level}` as const;
   return (
     <div className={`cover relative isolate overflow-hidden ${className}`}>
@@ -38,7 +40,7 @@ export function Cover({ title, greeting, picture, level = 1, headingRef, ...prop
           <Heading
             ref={headingRef}
             tabIndex={headingRef ? -1 : undefined}
-            className={`font-extrabold long-words ${titleSize(title)}`}
+            className={`font-extrabold long-words ${titleSize(title)} ${isLarge ? "lg:mb-3 lg:text-[2.75rem]" : ""}`}
           >
             {title}
           </Heading>

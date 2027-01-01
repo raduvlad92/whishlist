@@ -2,7 +2,7 @@ import { useConvexAuth } from "convex/react";
 import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { m } from "../paraglide/messages.js";
-import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Button, buttonStyle, Words } from "../ui/Button.tsx";
 import { useDeleteSignIn } from "./auth.tsx";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 
@@ -47,7 +47,7 @@ export function NoRoomPage() {
       </Link>
       <p className="mt-8">{m.no_room_address()}</p>
       <Button look="quiet" className="mt-1 -ml-2" busy={busy} onClick={() => void remove()}>
-        {busy ? m.deleting_sign_in() : m.delete_sign_in()}
+        <Words isBusy={busy} busy={m.deleting_sign_in()}>{m.delete_sign_in()}</Words>
       </Button>
       {failed && <Notice>{m.delete_failed()}</Notice>}
     </Screen>

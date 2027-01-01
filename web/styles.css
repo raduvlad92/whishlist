@@ -163,6 +163,23 @@
     }
   }
 
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  /* No waiting for a second tap, and an answer to the first one in the colour of the page. */
+  a,
+  button,
+  input,
+  label,
+  select,
+  textarea {
+    touch-action: manipulation;
+    caret-color: var(--color-accent);
+    -webkit-tap-highlight-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  }
+
   :focus-visible {
     outline: 3px solid var(--color-accent);
     outline-offset: 2px;

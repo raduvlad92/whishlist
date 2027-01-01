@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
-import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Button, buttonStyle, Words } from "../ui/Button.tsx";
 import { useDeleteSignIn } from "./auth.tsx";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 
@@ -66,7 +66,7 @@ function LastStep({ receipt, onDone }: { receipt: string; onDone: () => void }) 
   return (
     <Screen title={m.last_step_title()} intro={m.last_step_body()}>
       <Button className="mt-6" busy={busy} onClick={() => void finish()}>
-        {busy ? m.deleting_sign_in() : m.delete_sign_in()}
+        <Words isBusy={busy} busy={m.deleting_sign_in()}>{m.delete_sign_in()}</Words>
       </Button>
       {failed && <Notice>{m.delete_failed()}</Notice>}
     </Screen>

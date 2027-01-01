@@ -1,6 +1,6 @@
 import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api.js";
 import { isPasted } from "../../shared/paste.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
@@ -83,7 +83,14 @@ export function useShopPages(
 export type RowPage = ReturnType<ReturnType<typeof useShopPages>["rowFor"]>;
 
 /** Below the link: what came of looking at its page, and a way to do that. */
-export function ShopPage({ url, row: { page, open } }: { url: string; row: RowPage }) {
+type ShopPageProps = {
+  url: string;
+  row: RowPage;
+  /** What else can be done with the link. */
+  children?: ReactNode;
+};
+
+export function ShopPage({ url, row: { page, open }, children }: ShopPageProps) {
   const link = parseShopLink(url);
   const current = link && page?.link === link ? page : null;
   const isLooking = current?.answer === null;
@@ -92,11 +99,14 @@ export function ShopPage({ url, row: { page, open } }: { url: string; row: RowPa
       <p role="status" className="text-muted not-empty:py-1">
         {current && (current.answer ? newsOf(current.answer) : m.row_fetching())}
       </p>
-      {link && productPage(link) && (
-        <Button look="quiet" className="-ml-2" busy={isLooking} onClick={() => open(url)}>
-          {m.fill_from_shop()}
-        </Button>
-      )}
+      <div className="-mx-2 flex flex-wrap justify-between gap-x-4">
+        {link && productPage(link) && (
+          <Button look="quiet" busy={isLooking} onClick={() => open(url)}>
+            {m.fill_from_shop()}
+          </Button>
+        )}
+        {children}
+      </div>
     </div>
   );
 }

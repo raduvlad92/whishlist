@@ -8,7 +8,7 @@ import { selectedWishes, type Selection } from "../../shared/selection.ts";
 import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { AmountField } from "../ui/AmountField.tsx";
-import { Button, buttonStyle } from "../ui/Button.tsx";
+import { Button, buttonStyle, Words } from "../ui/Button.tsx";
 import { Choice } from "../ui/Choice.tsx";
 import { Field } from "../ui/Field.tsx";
 import { languageNames, regionalLocale } from "../ui/language.ts";
@@ -194,6 +194,7 @@ function Choices(props: ChoicesProps) {
       ...(isFirst && { selection: selection.filter((id) => !left.includes(id)) }),
     });
   };
+  const hasPictures = list.wishes.some(({ picture }) => picture !== null);
   const missing = showErrors ? errors.selection : undefined;
 
   const page = `/lists/${list.id}`;
@@ -233,6 +234,7 @@ function Choices(props: ChoicesProps) {
               label={m.link_cap({ currency })}
               hint={m.link_cap_hint()}
               error={showErrors ? errors.cap : undefined}
+              className="sm:max-w-48"
               value={fields.cap}
               onChange={setCap}
             />
@@ -254,6 +256,7 @@ function Choices(props: ChoicesProps) {
                   wish={wish}
                   selection={selection}
                   cap={cap}
+                  hasPictures={hasPictures}
                   invalid={missing !== undefined}
                   onSelect={select}
                 />
@@ -329,7 +332,13 @@ function Choices(props: ChoicesProps) {
           </More>
           <ActionBar notice={noticeFor(problem, conflict)}>
             <Button type="submit" disabled={saving}>
-              {!isWide ? m.preview() : saving ? m.saving() : share ? m.save() : m.create_link()}
+              {isWide ? (
+                <Words isBusy={saving} busy={m.saving()}>
+                  {share ? m.save() : m.create_link()}
+                </Words>
+              ) : (
+                m.preview()
+              )}
             </Button>
             <Link to={back.to} onClick={onCancel} className={buttonStyle("secondary")}>
               {m.cancel()}
@@ -370,7 +379,9 @@ function PreviewStep({ list, share, fields, shown, save }: StepProps) {
         <ActionBar isSecondStep notice={noticeFor(problem, conflict)}>
           {!share && <p className="w-full font-medium">{m.not_created_yet()}</p>}
           <Button type="submit" disabled={saving}>
-            {saving ? m.saving() : share ? m.save() : m.create_link()}
+            <Words isBusy={saving} busy={m.saving()}>
+              {share ? m.save() : m.create_link()}
+            </Words>
           </Button>
           <Button look="secondary" disabled={saving} onClick={() => void navigate(-1)}>
             {m.back_to_choices()}
