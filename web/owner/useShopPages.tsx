@@ -2,6 +2,7 @@ import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api.js";
+import { isPasted } from "../../shared/paste.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
 import { productPage } from "../../shared/shops.ts";
 import { m } from "../paraglide/messages.js";
@@ -12,9 +13,6 @@ import type { PictureChoice } from "./usePicture.ts";
 type Look = FunctionReturnType<typeof api.owner.shopPages.look>;
 type Found = Extract<Look, { problem: null }>;
 type State = { link: string; answer: Look | null };
-
-/** More than anyone types at once, so it was pasted or filled in by the browser. */
-const PASTED = 8;
 
 /**
  * Looks at the shop's page behind a link in a form, so that nobody has to copy what it says. What
@@ -58,7 +56,7 @@ export function useShopPages(
       open: (text: string) => void open(key, text),
       /** Call this with every change. Whoever types a link is done when they leave the field. */
       typed: (text: string, before: string) => {
-        if (text.length > before.length + PASTED) void open(key, text);
+        if (isPasted(text, before)) void open(key, text);
       },
       left: (text: string, saved: string | undefined) => {
         const link = parseShopLink(text);

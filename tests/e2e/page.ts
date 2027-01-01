@@ -89,6 +89,14 @@ export async function expectAccessible(page: Page) {
   expect(await lostWithSpacing(page)).toEqual([]);
 }
 
+/** Whether the file arrived, and not only the place for it. */
+export async function expectLoaded(image: Locator) {
+  await image.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+    .toBeGreaterThan(0);
+}
+
 /** Coming back to the tab makes a guest page check for changes. */
 export const returnToTab = (page: Page) => page.evaluate(() => dispatchEvent(new Event("focus")));
 

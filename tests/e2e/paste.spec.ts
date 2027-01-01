@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   button,
   expectAccessible,
+  expectLoaded,
   heading,
   ideaRow,
   ideaRows,
@@ -96,7 +97,7 @@ test("a mixed paste keeps every row through a reload and adds each idea once", a
   await expect(ideaRow(page, "Toy 27")).toHaveCount(1);
 });
 
-test("the shop's page gives the name and the price, and what was typed first stays", async ({
+test("the shop's page gives what is missing, and what was typed first stays", async ({
   page,
 }) => {
   await openLeosList(page);
@@ -110,7 +111,7 @@ test("the shop's page gives the name and the price, and what was typed first sta
       "https://example.com/wooden-blocks",
     ].join("\n"),
   );
-  await expect(page.getByText(/for links to hugendubel\.de, ikea\.com\/de/)).toBeVisible();
+  await expect(page.getByText("We look at the shop’s page for each link")).toBeVisible();
   const progress = page.getByRole("status");
   await expect(progress).toHaveText("Looking at the shops’ pages…");
   const train = row(page, /^1\. /);
@@ -124,17 +125,21 @@ test("the shop's page gives the name and the price, and what was typed first sta
   await expect(progress).toHaveText("We’ve looked at the shops’ pages.");
   await expectAccessible(page);
   await press(train, "Save");
-  await expect(row(page, "1. A train")).toContainText(/€19\.99 · Seen on \w+ \d+, \d{4}/);
+  const named = row(page, "1. A train");
+  await expect(named).toContainText(/€19\.99 · Seen on \w+ \d+, \d{4}/);
+  await expect(named).toContainText("It comes in a box with a ribbon.");
+  await expectLoaded(named.getByRole("img", { name: "Picture of A train" }));
 
   const socks = row(page, "2. Socks for Leo");
-  await expect(socks).toContainText("The price depends on the size or version.");
+  await expect(socks).toContainText("€19.99");
+  await expect(socks).toContainText("This is the lowest price.");
   const kite = row(page, "3. Kite gone");
   await expect(kite).toContainText("We couldn’t read the shop’s page.");
   await press(kite, "Try again: Kite gone");
   await expect(page.getByRole("heading", { name: "3. Kite gone" })).toBeFocused();
   await expect(kite).toContainText("We couldn’t read the shop’s page.");
   await expect(row(page, "4. Story book, from the shop")).toContainText("€19.99 · Seen on");
-  await expect(row(page, "5. Wooden blocks")).not.toContainText("Seen on");
+  await expect(row(page, "5. Wooden blocks")).toContainText("We couldn’t read the shop’s page.");
   await expectAccessible(page);
 
   await button(page, "Add 5 ready ideas").click();
@@ -142,9 +147,11 @@ test("the shop's page gives the name and the price, and what was typed first sta
   await page.getByRole("link", { name: "Back to the list" }).click();
   await expect(ideaRow(page, "A train")).toContainText("€19.99");
   await expect(ideaRow(page, "Story book, from the shop")).toContainText("€19.99");
+  await expectLoaded(ideaRow(page, "A train").locator("img"));
 
   // The date goes with the price, and leaves with it.
   await openIdea(page, "A train");
+  await expect(page.getByLabel("Note for guests")).toHaveValue("It comes in a box with a ribbon.");
   const seen = page.getByText(/^€19\.99 · Seen on \w+ \d+, \d{4}$/);
   await expect(seen).toBeVisible();
   await page.getByLabel("Price in EUR").fill("18");
