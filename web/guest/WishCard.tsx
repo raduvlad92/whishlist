@@ -23,6 +23,7 @@ type Props = {
   upTo: Price | null;
   /** Somebody had it when the page opened, so nobody here was about to choose it. */
   isSettled: boolean;
+  isBesidePicture: boolean;
   /** Choosing is off while we cannot tell whether the gift is still free. */
   disabled: boolean;
   /** Whether to ask about reserving before a shop opens. Only true the first time. */
@@ -33,7 +34,7 @@ type Props = {
 };
 
 export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }: Props) {
-  const { askFirst, onReceipt, onOutdated, announce } = props;
+  const { isBesidePicture, askFirst, onReceipt, onOutdated, announce } = props;
   const words = wordsFor(wish.kind);
   const [problem, setProblem] = useState<string | null>(null);
   const [wasReleased, setWasReleased] = useState(false);
@@ -101,11 +102,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
   // As long as they may have it themselves, nobody else has it for sure.
   const isCovered = wish.status === "covered" && !uncertain;
   if (isCovered && isSettled) {
-    return (
-      <Card idea={wish} look="covered">
-        <p className="text-muted">{m.covered()}</p>
-      </Card>
-    );
+    return <Card idea={wish} look="covered" />;
   }
 
   const busy = disabled || pending !== null;
@@ -124,7 +121,12 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
   const canChoose = !isCovered && !uncertain;
   const news = problem ?? (isCovered ? m.covered() : wasReleased ? m.released() : null);
   return (
-    <Card idea={{ ...wish, options }} picture={pictureOf(publicId, wish)} answers={answers}>
+    <Card
+      idea={{ ...wish, options }}
+      picture={pictureOf(publicId, wish)}
+      isBesidePicture={isBesidePicture}
+      answers={answers}
+    >
       {canChoose && leaving ? (
         <BeforeYouGo
           kind={wish.kind}

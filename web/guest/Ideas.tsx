@@ -5,7 +5,7 @@ import type { Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { arrange, wholeList } from "../ui/arrange.ts";
 import { PriceSource } from "../ui/Options.tsx";
-import { Tools } from "./Tools.tsx";
+import { Toggle, Tools } from "./Tools.tsx";
 
 type Wish = GuestWish | RecipientWish;
 type Place = {
@@ -13,6 +13,8 @@ type Place = {
   upTo: Price | null;
   /** Somebody already had it when the page opened. */
   isSettled: boolean;
+  /** It has no picture itself, but the one on the same line does. */
+  isBesidePicture: boolean;
 };
 type Props = {
   list: ListView;
@@ -24,11 +26,10 @@ const statusOf = (wish: Wish) => ("status" in wish ? wish.status : null);
 const idsOf = (wishes: Wish[], status: GuestWish["status"]) =>
   wishes.filter((wish) => statusOf(wish) === status).map(({ id }) => id);
 
-/**
- * Side by side as soon as two gifts have enough room each. A gift of your own or one with a picture
- * is much taller than the rest, and would stretch whatever is beside it.
- */
-const GRID = "mt-4 grid gap-4 xl:grid-cols-2 xl:has-data-mine:items-start xl:has-[img]:items-start";
+/** Side by side as soon as two gifts have enough room each. Both end at the same height. */
+const GRID = "mt-4 grid gap-4 xl:grid-cols-2";
+/** What others have needs no more than its name. */
+const PARCELS = "mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
 /**
  * The ideas on a link: what this guest already has, what they can choose, and what others have.
@@ -60,13 +61,25 @@ export function Ideas({ list, gifts, children }: Props) {
   const count = ideas.filter(isShown).length;
   const text = view.text.trim();
 
+  const isBesidePicture = (wish: Wish, line: Wish[]) => {
+    const place = line.indexOf(wish);
+    const other = line[place % 2 === 0 ? place + 1 : place - 1];
+    return !wish.picture && Boolean(other?.picture);
+  };
   // Hidden and not left out, because a card may still be waiting for an answer.
-  const cards = (some: Wish[]) =>
-    some.map((wish) => (
+  const cards = (some: Wish[]) => {
+    const visible = some.filter(isShown);
+    return some.map((wish) => (
       <div key={wish.id} hidden={!isShown(wish)}>
-        {children(wish, { upTo, isSettled: isSettled(wish) })}
+        {children(wish, {
+          upTo,
+          isSettled: isSettled(wish),
+          isBesidePicture: isBesidePicture(wish, visible),
+        })}
       </div>
     ));
+  };
+  const hasCovered = wishes.some(isCovered);
 
   if (wishes.length === 0 && gifts.length === 0) {
     return <p className="text-lg">{m.nothing_to_show()}</p>;
@@ -78,20 +91,35 @@ export function Ideas({ list, gifts, children }: Props) {
           <div className={GRID}>
             {gifts}
             {mine.map((wish) => (
-              <div key={wish.id}>{children(wish, { upTo: null, isSettled: false })}</div>
+              <div key={wish.id}>{children(wish, { upTo: null, isSettled: false, isBesidePicture: false })}</div>
             ))}
           </div>
         </Section>
       )}
       {others.length > 0 && (
-        <Section title={isGiver ? m.choose_a_gift() : m.ideas()} hidden={open.length === 0}>
-          {isGiver && <p className="mt-0.5 text-muted">{m.choose_hint()}</p>}
+        <Section
+          title={isGiver ? m.choose_a_gift() : m.ideas()}
+          hidden={open.length === 0}
+          // Beside what it is about, so that nobody takes it for one of the prices.
+          aside={
+            isUseful &&
+            isGiver &&
+            (hasCovered || hidden) && (
+              <Toggle
+                isOn={hidden !== null}
+                onChange={(isOn) => setHidden(isOn ? idsOf(wishes, "covered") : null)}
+              >
+                {m.only_free()}
+              </Toggle>
+            )
+          }
+        >
+          {isGiver && <p className="mt-0.5 max-w-2xl text-muted">{m.choose_hint()}</p>}
           <Tools
             view={view}
             arranged={arranged}
             isGiver={isGiver}
             onlyFree={hidden !== null}
-            hasCovered={wishes.some(isCovered)}
             count={count}
             isHiddenByFilters={
               count === 0 &&
@@ -99,7 +127,7 @@ export function Ideas({ list, gifts, children }: Props) {
               others.some((wish) => matches(wish, { text, tag: null, upTo: null }))
             }
             onChange={setView}
-            onOnlyFree={(isOn) => setHidden(isOn ? idsOf(wishes, "covered") : null)}
+            onShowCovered={() => setHidden(null)}
           />
           <div className={GRID}>{cards(open)}</div>
         </Section>
@@ -107,9 +135,9 @@ export function Ideas({ list, gifts, children }: Props) {
       {settled.length > 0 && (
         <Section title={m.already_covered()} hidden={!settled.some(isShown)}>
           {isGiver && gifts.length === 0 && !wishes.some((wish) => statusOf(wish) === "mine") && (
-            <p className="mt-0.5 text-muted">{m.chose_elsewhere()}</p>
+            <p className="mt-0.5 max-w-2xl text-muted">{m.chose_elsewhere()}</p>
           )}
-          <div className={GRID}>{cards(settled)}</div>
+          <div className={PARCELS}>{cards(settled)}</div>
         </Section>
       )}
       {isGiver && <PriceSource wishes={open} />}
@@ -117,13 +145,18 @@ export function Ideas({ list, gifts, children }: Props) {
   );
 }
 
-function Section(props: { title: string; hidden?: boolean; children: ReactNode }) {
+type SectionProps = { title: string; hidden?: boolean; aside?: ReactNode; children: ReactNode };
+
+function Section(props: SectionProps) {
   const id = useId();
   return (
     <section aria-labelledby={id} hidden={props.hidden}>
-      <h2 id={id} className="text-2xl font-extrabold">
-        {props.title}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 id={id} className="text-2xl font-extrabold max-[22rem]:text-xl">
+          {props.title}
+        </h2>
+        {props.aside}
+      </div>
       {props.children}
     </section>
   );

@@ -101,6 +101,7 @@ function OwnGift({ offers, ...props }: Props) {
   const words = wordsFor(receipt.kind);
   const bought = receipt.state === "bought";
   const busy = disabled || pending !== null;
+  const canChange = !asking && pending?.phase !== "uncertain";
   // Nobody should buy something that was withdrawn before asking the organiser.
   const shops = bought || receipt.withdrawn ? [] : (offers ?? receipt.offers);
   const goTo = shops.length === 1 ? shops[0] : undefined;
@@ -130,33 +131,37 @@ function OwnGift({ offers, ...props }: Props) {
           onNo={close}
         />
       ) : (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          {goTo && (
-            <ShopLink href={goTo.url} className={buttonStyle()}>
-              {m.go_to({ place: shopHost(goTo.url) })}
-            </ShopLink>
-          )}
-          {bought ? (
-            <Button look="plain" className="-ml-2" disabled={busy} onClick={() => change("undo")}>
-              {words.undo}
+        !bought && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2.5">
+            {goTo && (
+              <ShopLink href={goTo.url} className={buttonStyle()}>
+                {m.go_to({ place: shopHost(goTo.url) })}
+              </ShopLink>
+            )}
+            <Button
+              look={goTo ? "secondary" : "primary"}
+              disabled={busy}
+              onClick={() => change("confirm")}
+            >
+              {words.confirm}
             </Button>
-          ) : (
-            <>
-              <Button
-                look={goTo ? "secondary" : "primary"}
-                disabled={busy}
-                onClick={() => change("confirm")}
-              >
-                {words.confirm}
+          </div>
+        )
+      )}
+      {!receipt.readOnly && (
+        <GuestName {...props} disabled={busy}>
+          {canChange &&
+            (bought ? (
+              <Button look="plain" disabled={busy} onClick={() => change("undo")}>
+                {words.undo}
               </Button>
-              <Button ref={opener} look="plain" className="-ml-2" disabled={busy} onClick={ask}>
+            ) : (
+              <Button ref={opener} look="plain" disabled={busy} onClick={ask}>
                 {m.release()}
               </Button>
-            </>
-          )}
-        </div>
+            ))}
+        </GuestName>
       )}
-      {!receipt.readOnly && <GuestName {...props} disabled={busy} />}
       <WayBack {...props} />
     </div>
   );

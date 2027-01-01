@@ -73,7 +73,7 @@ test("a guest needs nothing but a keyboard", async ({ browser }) => {
   await expectFocusKept(page);
   await page.keyboard.press("Escape");
   await expect(button(page, "Leave your name")).toBeFocused();
-  await pressBefore(button(page, "I changed my mind"));
+  await press(button(page, "I changed my mind"));
   await expectFocusKept(page);
   await press(button(page, "Yes, let it go"));
   await expect(heading(page, "One space puzzle")).toBeFocused();

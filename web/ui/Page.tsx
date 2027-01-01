@@ -14,14 +14,14 @@ type PageProps = {
 /** A page for guests. */
 export function Page({ title, announcement, cover, children }: PageProps) {
   return (
-    <Frame title={title} announcement={announcement}>
+    <Frame title={title} announcement={announcement} hasCover={Boolean(cover)}>
       <div className={cover ? "lg:grid lg:grid-cols-[25rem_minmax(0,1fr)]" : ""}>
         {cover ? (
           <div className="lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto">{cover}</div>
         ) : (
           <PaperEdge className="h-19" />
         )}
-        <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-12 sm:px-6 lg:pt-10 xl:max-w-5xl">
+        <div className="mx-auto w-full max-w-2xl px-4 pt-5 pb-12 sm:px-6 sm:pt-6 lg:pt-10 xl:max-w-5xl">
           {children}
         </div>
       </div>
@@ -53,14 +53,18 @@ export function MessagePage({ title, announcement, heading, body, ...props }: Me
   );
 }
 
-function Frame({ title, announcement, children }: PageProps) {
+type FrameProps = Omit<PageProps, "cover"> & { hasCover?: boolean };
+
+function Frame({ title, announcement, hasCover = false, children }: FrameProps) {
   useEffect(() => {
     document.title = title;
   }, [title]);
   return (
     <>
       {/* First, so that someone who can't read the page finds this before anything else. */}
-      <header className="absolute top-3 right-4 z-10">
+      <header
+        className={`absolute top-3 right-4 z-10 ${hasCover ? "lg:right-[calc(100%-24rem)]" : ""}`}
+      >
         <LanguagePicker isShort />
       </header>
       <main>

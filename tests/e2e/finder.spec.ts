@@ -148,7 +148,7 @@ test("covered gifts can be hidden, but none disappears while someone looks at it
   const guest = await openGuest(browser, links.family);
   const other = await openGuest(browser, links.family);
   // As long as everything is available, there is nothing to hide.
-  await expect(button(guest, "Available")).toHaveCount(0);
+  await expect(button(guest, "Only available")).toHaveCount(0);
   const choose = (page: Page, name: string) =>
     page.getByRole("button", { name: `I’ll get this: ${name}` });
   await choose(other, "Ball").click();
@@ -156,7 +156,7 @@ test("covered gifts can be hidden, but none disappears while someone looks at it
 
   await returnToTab(guest);
   await expect(guest.getByText("Someone has this covered.")).toBeVisible();
-  const available = button(guest, "Available");
+  const available = button(guest, "Only available");
   await available.click();
   await expect(names(guest)).toHaveCount(8);
   await expect(guest.getByText("Showing 8 of 9 ideas.")).toBeVisible();
@@ -189,7 +189,7 @@ test("covered gifts can be hidden, but none disappears while someone looks at it
   // Leo's own view offers nothing of the kind.
   const own = await openGuest(browser, links.leo);
   await expect(own.getByLabel("Sort by")).toBeVisible();
-  await expect(button(own, "Available")).toHaveCount(0);
+  await expect(button(own, "Only available")).toHaveCount(0);
   await expect(own.getByRole("button", { name: /^Up to/ })).toHaveCount(0);
   await expectAccessible(own);
 });

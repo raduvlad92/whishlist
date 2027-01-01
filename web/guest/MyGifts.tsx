@@ -14,6 +14,7 @@ import { OpenGift } from "./OpenGift.tsx";
 import { Paused } from "./Paused.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
 import { PrivacyLink } from "../ui/PrivacyLink.tsx";
+import { EmptyCards } from "../ui/Skeleton.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
 
 type State = { status: "loading" | "failed" | "paused" } | ({ status: "ready" } & Gifts);
@@ -114,7 +115,10 @@ export function MyGifts() {
         <Page {...page}>
           {back}
           {state.status !== "ready" ? (
-            <p className="mt-3 text-lg text-muted">{m.loading_gifts()}</p>
+            <div className="animate-appear">
+              <p className="mt-3 text-lg text-muted">{m.loading_gifts()}</p>
+              <EmptyCards count={2} className="mt-6 grid gap-4 xl:grid-cols-2" />
+            </div>
           ) : (
             <>
               <h1 ref={heading} tabIndex={-1} className="mt-1 text-3xl font-extrabold">

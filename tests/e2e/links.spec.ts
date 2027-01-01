@@ -191,7 +191,7 @@ test("replacing a link locks out whoever has the old one", async ({ page, browse
   const late = await openAddress(browser, old);
   await expect(heading(late, "This list isn’t available")).toBeVisible();
   const other = await openAsGuest(browser, fresh);
-  await expect(other.getByText("Someone has this covered.")).toBeVisible();
+  await expect(heading(other, "Already covered")).toBeVisible();
 });
 
 test("turning off one link leaves the others open", async ({ page, browser }) => {

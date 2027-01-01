@@ -2,9 +2,11 @@ import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import type { OptionView } from "../../shared/contracts.ts";
 import type { PublicKind, Term } from "../../shared/kinds.ts";
 import type { PictureSize } from "../../shared/pictures.ts";
+import { Icon } from "./Icon.tsx";
 import { Labels } from "./Labels.tsx";
 import { Parcel, Wrapping } from "./Parcel.tsx";
 import { Terms } from "./Terms.tsx";
+import { kindIcon } from "./words.ts";
 
 type Props = {
   idea: {
@@ -19,6 +21,8 @@ type Props = {
   picture?: ((size: PictureSize) => ReactNode) | undefined;
   /** Wrapped means that somebody has it. Then nobody needs to know the details any more. */
   look?: "open" | "covered" | "mine";
+  /** Without a picture, its type fills the place of one, in line with the card beside it. */
+  isBesidePicture?: boolean;
   /** Below which heading of the page it stands. */
   level?: 2 | 3;
   /** How far a gift of your own has come. */
@@ -28,12 +32,14 @@ type Props = {
   children?: ReactNode;
 };
 
+const STAGE = "h-56 shrink-0 sm:h-64";
+
 /**
  * One gift. The button someone pressed is often gone once the answer arrives, and without a new
  * place for focus, keyboard and screen reader users would be thrown back to the top of the page.
  */
 export function Card({ idea, picture, look = "open", level = 3, ...props }: Props) {
-  const { status, answers = 0, children } = props;
+  const { isBesidePicture = false, status, answers = 0, children } = props;
   const { title, kind, note, mostWanted = false, terms, options } = idea;
   const Heading = `h${level}` as const;
   const headingId = useId();
@@ -56,13 +62,10 @@ export function Card({ idea, picture, look = "open", level = 3, ...props }: Prop
     return (
       <article
         aria-labelledby={headingId}
-        className="flex h-full gap-4 rounded-md bg-surface p-4 shadow-sheet"
+        className="flex h-full items-center gap-3 rounded-md bg-surface p-3 shadow-sheet"
       >
-        <Parcel />
-        <div className="min-w-0 flex-1 self-center">
-          {name("text-lg")}
-          {children}
-        </div>
+        <Parcel className="size-11" />
+        <div className="min-w-0 flex-1">{name("text-lg")}</div>
       </article>
     );
   }
@@ -74,7 +77,20 @@ export function Card({ idea, picture, look = "open", level = 3, ...props }: Prop
       data-mine={isMine || undefined}
       className={`flex h-full flex-col overflow-hidden rounded-md shadow-sheet ${isMine ? "bg-mine" : "bg-surface"}`}
     >
-      {isMine ? <Wrapping isNew={answers > 0} /> : picture?.("large")}
+      {isMine ? (
+        <Wrapping isNew={answers > 0} />
+      ) : picture ? (
+        // As high for every picture, so that two cards side by side line up.
+        <div className={`flex items-center justify-center px-4 pt-4 empty:hidden ${STAGE}`}>
+          {picture("large")}
+        </div>
+      ) : (
+        isBesidePicture && (
+          <div className={`hidden place-items-center bg-tint text-accent xl:grid ${STAGE}`}>
+            <Icon name={kindIcon[kind]} className="size-16 stroke-[1.25]" />
+          </div>
+        )
+      )}
       <div className="flex grow flex-col px-5 py-4">
         <div className="flex items-start gap-4">
           <div className="min-w-0 flex-1">

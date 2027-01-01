@@ -26,7 +26,7 @@ export function kindText(kind: Kind): string | null {
 }
 
 export const kindIcon: Record<Kind, IconName> = {
-  exact: "check",
+  exact: "idea",
   any_one: "several",
   similar: "similar",
   surprise: "dice",

@@ -56,6 +56,14 @@
     }
   }
 
+  /* Most answers are there before anyone could read that they are on their way. */
+  --animate-appear: appear 200ms 250ms ease-out backwards;
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+
   /* For a moment, nothing can be pressed. See ActionBar. */
   --animate-settle: settle 400ms;
   @keyframes settle {

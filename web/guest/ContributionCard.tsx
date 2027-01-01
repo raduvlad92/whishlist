@@ -22,6 +22,7 @@ type Props = {
   progress: Progress;
   /** It was fully pledged when the page opened. */
   isSettled: boolean;
+  isBesidePicture: boolean;
   /** Pledging is off while we cannot tell what is still missing. */
   disabled: boolean;
   onReceipt: (receipt: Receipt) => void;
@@ -42,7 +43,7 @@ export function ContributionCard({
   disabled,
   ...props
 }: Props) {
-  const { onReceipt, onOutdated, announce } = props;
+  const { isBesidePicture, onReceipt, onOutdated, announce } = props;
   const { asking, opener, ask, close } = useQuestion();
   const [news, setNews] = useState<News | null>(null);
   const [answers, setAnswers] = useState(0);
@@ -104,18 +105,19 @@ export function ContributionCard({
   // As long as it may be this guest who pledged the rest, it is not just something others did.
   const isCovered = wish.status === "covered" && !uncertain;
   if (isCovered && isSettled) {
-    return (
-      <Card idea={wish} look="covered">
-        <p className="text-muted">{m.fully_pledged()}</p>
-      </Card>
-    );
+    return <Card idea={wish} look="covered" />;
   }
 
   const busy = disabled || pending !== null;
   const canPledge = !isCovered && !uncertain;
   const text = news && (news === "too_much" && isCovered ? m.pledged_meanwhile : textOf[news])();
   return (
-    <Card idea={wish} picture={pictureOf(publicId, wish)} answers={answers}>
+    <Card
+      idea={wish}
+      picture={pictureOf(publicId, wish)}
+      isBesidePicture={isBesidePicture}
+      answers={answers}
+    >
       <Goal progress={progress} />
       {canPledge && asking ? (
         <PledgeForm

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigationType } from "react-router";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
+import { EmptyCards } from "../ui/Skeleton.tsx";
 import { titleSize } from "../ui/words.ts";
 
 /** Browsers take care of focus for the first screen themselves. */
@@ -95,7 +96,12 @@ export function Unsaved({ onDiscard }: { onDiscard: () => void }) {
 export const column = "mx-auto w-full max-w-5xl px-4 sm:px-6";
 
 export function Loading() {
-  return <p className={`${column} py-10 text-lg text-muted`}>{m.loading_page()}</p>;
+  return (
+    <div className={`${column} animate-appear pt-10`}>
+      <p className="text-lg text-muted">{m.loading_page()}</p>
+      <EmptyCards count={4} className="mt-5 grid gap-4 md:grid-cols-2" />
+    </div>
+  );
 }
 
 export const NotFound = () => <Screen title={m.not_found_title()} intro={m.not_found_body()} />;

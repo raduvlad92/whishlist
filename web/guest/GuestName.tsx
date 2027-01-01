@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { GUEST_NAME_LENGTH } from "../../shared/commitments.ts";
 import type { Receipt } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
@@ -12,10 +12,12 @@ type Props = {
   disabled: boolean;
   onChanged: (receipt: Receipt) => void;
   onOutdated: () => Promise<void>;
+  /** What else they can do that matters less, on the same line. */
+  children?: ReactNode;
 };
 
 /** Lets a guest tell the organiser who a gift is from. Nobody has to, and no other guest sees it. */
-export function GuestName({ receipt, disabled, onChanged, onOutdated }: Props) {
+export function GuestName({ receipt, disabled, onChanged, onOutdated, children }: Props) {
   const { guestName } = receipt;
   const { asking, opener, ask, close } = useQuestion();
   const [busy, setBusy] = useState(false);
@@ -58,16 +60,18 @@ export function GuestName({ receipt, disabled, onChanged, onOutdated }: Props) {
           {m.name_left({ name: guestName })}
         </p>
       )}
-      <Button
-        ref={opener}
-        look="quiet"
-        className="mt-1 -ml-2"
-        disabled={disabled}
-        aria-describedby={guestName ? text : undefined}
-        onClick={ask}
-      >
-        {guestName ? m.name_change() : m.name_leave()}
-      </Button>
+      <div className="mt-1 -ml-2 flex flex-wrap gap-x-2">
+        <Button
+          ref={opener}
+          look="quiet"
+          disabled={disabled}
+          aria-describedby={guestName ? text : undefined}
+          onClick={ask}
+        >
+          {guestName ? m.name_change() : m.name_leave()}
+        </Button>
+        {children}
+      </div>
     </div>
   );
 }

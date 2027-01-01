@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { Picture, PictureSize } from "../../shared/pictures.ts";
 
 const looks: Record<PictureSize, string> = {
-  // Never cut off, because people should recognise it in a shop. Most shops show things on white,
-  // so nothing is behind it that would make a box of that.
-  large: "max-h-72 w-full object-contain",
+  // Never cut off, because people should recognise it in a shop. Only as large as the picture itself,
+  // so that one on white melts into the card, and any other looks like a photo that lies on it.
+  large: "h-auto max-h-full w-auto max-w-full rounded-sm",
   small: "size-16 rounded-sm bg-tint object-cover sm:size-20",
 };
 
