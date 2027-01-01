@@ -9,6 +9,8 @@ test.each([
   ["zalando.de/marke-shirt-print-black-na824g4ai-q11.html", "zalando.de"],
   ["https://shop.toys.example/products/train?variant=12&utm_source=x", "shop.toys.example"],
   ["https://toys.example/?product=12", "toys.example"],
+  ["https://www.amazon.de/Wooden-Train/dp/B000000000/ref=sr_1_4?keywords=train&th=1", "amazon.de"],
+  ["https://amzn.eu/d/abc1234", "amzn.eu"],
 ])("%s is a page that we look at", (link, shop) => {
   const page = productPage(link)!;
   expect(page.shop).toBe(shop);
@@ -19,14 +21,15 @@ test.each([
 
 test.each([
   // Their terms forbid it.
-  "https://www.amazon.de/dp/B000000000",
-  "https://www.amazon.co.uk/dp/B000000000",
-  "https://amzn.to/abc",
   "https://www.ebay.it/itm/1",
+  "https://www.ebay.co.uk/itm/1",
+  "https://ebay.us/abc",
   "https://www.ikea.com/ro/ro/p/miel-12345678/",
   "https://www.libris.ro/carte",
   // Not about anything.
   "https://toys.example/",
+  "https://www.amazon.de/s?k=train",
+  "https://www.amazon.de/hz/wishlist/ls/ABCDEFGHIJKL",
   // Nowhere that only we could reach.
   "http://toys.example/train",
   "https://127.0.0.1/train",
@@ -39,7 +42,7 @@ test.each([
 });
 
 test("a shop that only looks like one that we leave alone is not", () => {
-  expect(productPage("https://myamazon.de/x")).not.toBeNull();
+  expect(productPage("https://myebay.de/x")).not.toBeNull();
   expect(productPage("https://www.ikea.com/it/it/p/agnello-12345678/")).not.toBeNull();
 });
 
@@ -51,6 +54,24 @@ test("some shops want us to ask for nothing but the variant", () => {
   expect(productPage(`${socks}?article_id=`)?.address).toBe(socks);
   const shirt = "https://www.zalando.de/marke-shirt-black-na824g4ai-q11.html";
   expect(productPage(`${shirt}?size=122%2F128&foo=1`)?.address).toBe(`${shirt}?size=122%2F128`);
+});
+
+test("links to Amazon are all about a number, however they look", () => {
+  const address = (path: string) => productPage(`https://www.amazon.de${path}`)?.address;
+  const short = "https://www.amazon.de/dp/B000000000";
+  for (const path of [
+    "/dp/B000000000",
+    "/dp/B000000000?psc=1",
+    "/Wooden-Train/dp/B000000000/ref=sr_1_4?crid=1&keywords=train",
+    "/gp/product/B000000000/",
+    "/gp/aw/d/B000000000",
+  ]) {
+    expect(address(path), path).toBe(short);
+  }
+  expect(address("/-/en/Wooden-Train/dp/B000000000")).toBe(
+    "https://www.amazon.de/-/en/dp/B000000000",
+  );
+  expect(address("/dp/product-availability/B000000000")).toBeUndefined();
 });
 
 test("a shop's robots.txt decides what we read", () => {
@@ -335,4 +356,68 @@ test("names are cleaned up and fit into the field", () => {
   expect(named("x".repeat(300))).toHaveLength(120);
   // Only some shops leave the brand out of the name.
   expect(named("Socks", { brand: { name: "Marke" } })).toBe("Socks");
+});
+
+/** What Amazon's pages have in them, as far as we read it. */
+const amazon = (more: Partial<Record<"number" | "family" | "price" | "shown" | "unit", string>>) => {
+  const { number = "B000000001", family = "B000000009", price = "12.5", ...rest } = more;
+  const { shown = price, unit = "EUR" } = rest;
+  const basket = (what: string, value: string) =>
+    `<input type="hidden" name="items[0.base][customerVisiblePrice][${what}]" value="${value}" id="${what}"/>`;
+  const picture = (name: string, best: string) =>
+    `{"hiRes":${best},"thumb":"https://m.example/${name}_S.jpg","large":"https://m.example/${name}_L.jpg"}`;
+  return `
+    <span id="productTitle" class="a-size-medium">   Wooden train &amp; rails  </span>
+    <script>data = { 'colorImages': { 'initial': [${picture("a", '"https://m.example/a_XL.jpg"')},${picture("b", "null")}]},
+    "parentAsin" : "${family}" }</script>
+    <form id="addToCart">${price && basket("amount", price) + basket("currencyCode", unit)}
+    <input type="hidden" id="ASIN" name="ASIN" value="${number}"></form>
+    <form id="addToCart">${basket("amount", "9.99")}${basket("currencyCode", unit)}</form>
+    ${shown && `<input type="hidden" id="twister-plus-price-data-price" value="${shown}" />`}
+    <div id="feature-bullets" class="a-section"> <hr/> <ul class="a-list">
+      <li><span> It is made of wood </span></li> <li><span>It goes around!</span></li>
+    </ul></div>`;
+};
+
+test("Amazon keeps what it knows in places of its own", () => {
+  const link = "https://www.amazon.de/dp/B000000001";
+  expect(read(amazon({}), link)).toEqual({
+    title: "Wooden train & rails",
+    about: "It is made of wood. It goes around!",
+    price: euros(1250),
+    hasSeveralPrices: false,
+    pictures: ["https://m.example/a_XL.jpg", "https://m.example/b_L.jpg"],
+  });
+  const without = amazon({}).replace(/<div id="feature-bullets".*/s, "");
+  const facts = '<h3 class="product-facts-title"> About </h3> <ul><li>Warm</li></ul>';
+  expect(read(without + facts, link)?.about).toBe("Warm.");
+  const book = `<div id="bookDescription_feature_div" class="x"><div><p>About a</p><p>witch.</p>
+    </div><div class="a-expander-header">Read more</div></div>`;
+  expect(read(without + book, link)?.about).toBe("About a witch.");
+  // That list is far away, so it belongs to something else.
+  const far = `<div id="feature-bullets"></div>${" ".repeat(2_000)}<ul><li>Find a gift</li></ul>`;
+  expect(read(without + far, link)?.about).toBeNull();
+});
+
+test("a page at Amazon is only about the number in the link, or about one of its variants", () => {
+  const link = "https://www.amazon.de/dp/B000000001";
+  expect(read(amazon({ number: "B000000002" }), link)).toBeNull();
+  expect(read(amazon({ number: "B000000002", family: "B000000001" }), link)).toMatchObject({
+    price: euros(1250),
+  });
+  expect(read("<title>Amazon</title>", link)).toBeNull();
+});
+
+test("a price at Amazon is only taken if it is clear", () => {
+  const price = (more: Parameters<typeof amazon>[0], shop = "amazon.de") =>
+    read(amazon(more), `https://www.${shop}/dp/B000000001`)!.price;
+  expect(price({ price: "1299.0", shown: "1299" })).toEqual(euros(129900));
+  // The second form is about a used one.
+  expect(price({ price: "" })).toBeNull();
+  expect(price({ shown: "" })).toBeNull();
+  expect(price({ price: "7.0958187", shown: "9.05" })).toBeNull();
+  // Visitors from abroad see some prices converted.
+  expect(price({}, "amazon.co.uk")).toBeNull();
+  expect(price({ unit: "GBP" }, "amazon.co.uk")).toEqual({ amountMinor: 1250, currency: "GBP" });
+  expect(price({}, "amazon.pl")).toBeNull();
 });

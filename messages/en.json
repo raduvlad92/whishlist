@@ -463,7 +463,7 @@
   "done": "Done",
   "paste_too_long": "That is too much text at once. Paste it in parts.",
   "review_title": "Check what you pasted",
-  "shops_known": "We look at the shop’s page for each link, and fill in the name, price, a picture and a short description. Some shops, such as Amazon, don’t allow that. There, you enter them yourself.",
+  "shops_known": "We look at the shop’s page for each link, and fill in the name, price, a picture and a short description. Some shops, such as eBay, don’t allow that. There, you enter them yourself.",
   "shops_looking": "Looking at the shops’ pages…",
   "shops_looked": "We’ve looked at the shops’ pages.",
   "review_progress": "{decided} of {total} decided",

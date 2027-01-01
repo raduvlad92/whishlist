@@ -1,6 +1,7 @@
+import { amazonProduct } from "./amazon.ts";
 import { CURRENCIES, type Price } from "./money.ts";
 import { parseShopLink } from "./shopLink.ts";
-import { hasBrandApart, type ProductPage } from "./shops.ts";
+import { hasBrandApart, isAmazon, type ProductPage } from "./shops.ts";
 
 /**
  * Reads what a shop says about a product in the parts of its page that are meant for machines:
@@ -29,7 +30,8 @@ const MAX_PICTURES = 10;
 /** Null if the page does not say what it is about, or is about another product than the link is. */
 export function readProduct(html: string, page: ProductPage, today: string): Product | null {
   const meta = metaIn(html);
-  const data = productIn(structuredData(html), page, titleIn(meta)) ?? {};
+  const products = isAmazon(page) ? listOf(amazonProduct(html, page)) : structuredData(html);
+  const data = productIn(products, page, titleIn(meta)) ?? {};
   const all = offersOf(data);
   if (isAnotherVariant(data, all, page)) return null;
   const title = titleOf(data, hasBrandApart(page)) || titleIn(meta);

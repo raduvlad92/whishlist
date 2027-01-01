@@ -42,6 +42,23 @@ function pageFor(words) {
   return `<!doctype html><title>${name}</title>${words.includes("empty") ? "" : data}`;
 }
 
+/** Amazon has a way of its own, see shared/amazon.ts. */
+function amazonPage(number, origin) {
+  const field = (name, value) => `<input type="hidden" id="${name}" name="${name}" value="${value}">`;
+  const pictures = ["wide", "tall"].map((shape) => {
+    const address = `${origin}/picture-${shape}.png`;
+    return { hiRes: address, thumb: address, large: address };
+  });
+  return `<!doctype html><span id="productTitle"> Something from Amazon </span>
+    <script>const data = { 'colorImages': { 'initial': ${JSON.stringify(pictures)} } };
+    </script>
+    ${field("items[0.base][customerVisiblePrice][amount]", "19.99")}
+    ${field("items[0.base][customerVisiblePrice][currencyCode]", "EUR")}
+    ${field("twister-plus-price-data-price", "19.99")}
+    ${field("ASIN", number)}
+    <div id="feature-bullets"><ul><li>It comes in a box with a ribbon.</li></ul></div>`;
+}
+
 /** A plain green picture. */
 function png(width, height) {
   const chunk = (name, data) => {
@@ -94,7 +111,8 @@ export function startShops() {
       return response.writeHead(301, { Location }).end();
     }
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    response.end(pageFor(words));
+    const number = /^\/dp\/(\w{10})$/.exec(path)?.[1];
+    response.end(number ? amazonPage(number, `https://${shop}`) : pageFor(words));
   });
   server.listen(PORT, "127.0.0.1");
   // Whatever was started with it decides when this ends.

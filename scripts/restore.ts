@@ -41,7 +41,8 @@ for (const [table, rows] of backup) console.log(`  ${table}: ${rows.length}`);
 if (flag) {
   const paused = convex("env", "get", ...target, "PAUSED");
   if (!/\beverything\b/.test(paused)) {
-    throw new Error("Keep everyone out first: npx convex env set --prod PAUSED everything");
+    const command = `npx convex env set --deployment ${CONVEX_DEPLOYMENT} PAUSED everything`;
+    throw new Error(`Keep everyone out first: ${command}`);
   }
   const before = `.local/before-${Date.now()}.zip`;
   convex("export", ...target, "--path", before);
