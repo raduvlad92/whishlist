@@ -139,8 +139,9 @@ export default defineSchema({
 
   /**
    * Pictures that organisers uploaded, or that came from a shop's page. Their files are in a
-   * private bucket which only the Worker can reach. A row is there before its files, and goes after them. See convex/jobs/pictures.ts.
-   * Several ideas can show the same one, if one of them was copied from the other.
+   * private bucket which only the Worker can reach. A row is there before its files, and goes after
+   * them. See convex/jobs/pictures.ts. Several ideas can show the same one, if one of them was
+   * copied from the other.
    */
   pictures: defineTable({
     accountId: v.id("accounts"),
