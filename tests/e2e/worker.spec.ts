@@ -113,6 +113,7 @@ test("the organiser app may only talk to Convex", async ({ request }) => {
     "/private/new",
     "/account",
     "/account/deleted",
+    "/save",
     "/support",
   ]) {
     const page = await request.get(path);

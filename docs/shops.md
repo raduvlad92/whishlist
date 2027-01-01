@@ -1,6 +1,6 @@
 # Shops
 
-When an organiser adds a link, the app looks at the shop's page and fills in what is missing: the name, the price, a picture and a short description. This works for any shop whose pages describe the product for search engines, which most do. It happens while they fill in the form for an idea, and for every link in a pasted list. Links to all other shops work as well, and the organiser types what is missing.
+When an organiser adds a link, the app looks at the shop's page and fills in what is missing: the name, the price, a picture and a short description. This works for any shop whose pages describe the product for search engines, which most do, and that lets us read them. For the others, there is [a button for the browser](#shops-that-only-show-their-pages-to-people). It happens while they fill in the form for an idea, and for every link in a pasted list. Links to all other shops work as well, and the organiser types what is missing.
 
 ## What we ask for, and how
 
@@ -63,7 +63,24 @@ Where the price depends on a size and the link doesn't say which, the app fills 
 
 On 1 January 2027, a page of a shop made with Shopify was read as well, with its name, its lowest price, its description and seven pictures. Many smaller shops are made with it. All others are untested.
 
-These shops turned away even the request for `robots.txt` from a computer at home, so they will probably turn us away as well: Altex, buecher.de, Cărturești, Dedeman, eMAG, Feltrinelli, Fnac, IBS, MediaWorld, Müller, Noriel, tausendkind, Thalia and Waterstones.
+These shops turned away even the request for `robots.txt` from a computer at home, so they will probably turn us away as well: Altex, buecher.de, Cărturești, Dedeman, eMAG, Feltrinelli, Fnac, IBS, MediaWorld, Müller, Noriel, tausendkind, Thalia and Waterstones. otto.de allows pages of products in its `robots.txt`, but answers `400` with a test for browsers.
+
+## Shops that only show their pages to people
+
+We don't get around a shop that turns us away. But an organiser who has the page open can bring what it says. **Your account** has a button for the bookmarks bar of their browser. Pressed on the page of a product, it opens the app and asks for a list. Then the form opens with the name, the price, the description and a picture. If the list has an idea with this link already, that one opens, and only what it is lacking gets filled in.
+
+- **The button reads what is there already,** and asks the shop for nothing. It takes the same parts for machines that we would read ourselves, and only when somebody presses it.
+- **Our server still fetches the picture** from wherever the page says, with our honest name and as for any shop. For otto.de that is `i.otto.de`, which sent us one on 1 January 2027.
+- **What it takes goes behind the `#` of an address,** so it is in no log. Any website could open such an address, so nothing is done with it before somebody has chosen a list.
+- **No price that could belong to another size.** Once somebody picks a size, otto.de changes what is visible and the address, and leaves the parts for machines as they were. So the button also says which address the page was loaded with. If that is another one and the data does not name the new one, the form has no price and says why. After reloading the page there, it has.
+- **The price has no date.** We did not see it ourselves, and anyone could claim it.
+- **Shops that we leave alone or switched off stay that way.** The button only brings their link.
+- **A bookmark is never updated.** Whatever `shopButton` in `web/owner/openPage.ts` sends, old ones will keep sending, so the app has to understand it for good.
+- **It is made for computers.** On a phone, somebody has to copy it and edit a bookmark by hand.
+
+Tried on 1 January 2027 with four products at otto.de: two jackets, an audio figure and a camera. All names were right, and so were the prices of the three pages that were as they had been loaded. On both jackets, after picking another size, the price was left out. That is very few.
+
+**otto.de's terms are strict.** The ones from 9 July 2025 are for private use only, and ask for permission before its texts and pictures are copied. We found nothing in them about programs that read its pages. We keep a small copy of one picture and up to 300 characters of a description, as from any other shop. That belongs to the same question for somebody who knows the law, before the public release.
 
 ## Amazon
 

@@ -171,10 +171,19 @@ const attempt = v.object({
 export type Attempt = Infer<typeof attempt>;
 export type Found = { product: Product | null; picture: Picture | null };
 
-/** Reads a page and has its first picture fetched. Everything arrives together. */
-export async function carryOut(ctx: ActionCtx, attempt: Attempt): Promise<Found> {
+/**
+ * Reads a page and has its first picture fetched. Everything arrives together. What is known
+ * already from the browser of the organiser needs no answer from the shop.
+ */
+export async function carryOut(
+  ctx: ActionCtx,
+  attempt: Attempt,
+  known: Product | null = null,
+): Promise<Found> {
   const { page, accountId, ...which } = attempt;
-  const reading = await readPage(page);
+  const reading = known
+    ? { product: known, problem: null, canPass: false }
+    : await readPage(page);
   const { product } = reading;
   const pictureId = product && (await fetchPicture(ctx, accountId, product.pictures));
   const finish = internal.jobs.lookups.finish;
@@ -258,7 +267,9 @@ async function settle(
   if (end.problem)
     console.error(JSON.stringify({ event: "page_not_read", shop, attempts, ...end }));
   const now = Date.now();
-  const found = news && { price: news.product.price, at: now, pictures: news.product.pictures };
+  // Only what the shop told us itself counts as seen there, see `withSeen`.
+  const seen = lookup.wasOpen ? null : news?.product.price ?? null;
+  const found = news && { price: seen, at: now, pictures: news.product.pictures };
   await ctx.db.patch("lookups", lookup._id, { ...end, ...(found && { found }) });
   for (const row of await waitingRows(ctx, lookup)) {
     const more = row.wishId !== null ? {} : news ? newsFor(row, news.product, now) : failed(end);

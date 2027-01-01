@@ -20,6 +20,7 @@ export default defineConfig({
         "/private/*",
         "/account",
         "/account/*",
+        "/save",
         "/sign-in",
         "/support",
         "/privacy",

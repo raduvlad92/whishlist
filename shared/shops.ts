@@ -23,6 +23,8 @@ const zalando: Rule = { parameters: ["size"], hasBrandApart: true };
 const RULES: Record<string, Rule> = {
   "hugendubel.de": { parameters: [] },
   "ikea.com": { parameters: [] },
+  // It turns us away, so its pages only come from the browser of an organiser.
+  "otto.de": { parameters: ["variationId"], hasBrandApart: true },
   "tchibo.de": { parameters: ["article_id"] },
   "zalando.de": zalando,
   "zalando.it": zalando,

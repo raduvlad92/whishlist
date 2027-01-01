@@ -100,7 +100,7 @@ const checks: Record<Attention, (ctx: QueryCtx, now: number) => Promise<boolean>
       ctx.db
         .query("lookups")
         .withIndex("by_creation_time", (q) => q.gt("_creationTime", now - DAY))
-        .filter((q) => q.eq(q.field("state"), state));
+        .filter((q) => q.and(q.eq(q.field("state"), state), q.neq(q.field("wasOpen"), true)));
     // Whoever switched them off knows that.
     if (!looksAtShops() || (await recent("read").first())) return false;
     return (await recent("failed").take(TOO_MANY_PAGES)).length === TOO_MANY_PAGES;

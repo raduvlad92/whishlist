@@ -137,6 +137,7 @@ const ownerPages = [
   "/private/*",
   "/account",
   "/account/*",
+  "/save",
   "/sign-in",
   "/support",
 ];

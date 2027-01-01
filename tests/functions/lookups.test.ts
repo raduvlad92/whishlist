@@ -530,7 +530,7 @@ test("one organiser can have a limited number of pages looked at in a day", asyn
 });
 
 test("somebody is told once a shop can't be read any more", async () => {
-  const { paste, wait, shop, attention } = await withShops();
+  const { paste, wait, shop, attention, owner } = await withShops();
   await paste(socks(1));
   await wait();
   await wait(DAY / 2);
@@ -540,6 +540,12 @@ test("somebody is told once a shop can't be read any more", async () => {
   // Another one worked today.
   expect(await attention()).toEqual([]);
   vi.setSystemTime(Date.now() + DAY / 2 + HOUR);
+  expect(await attention()).toEqual(["shops_failing"]);
+  // What somebody brought along says nothing about that.
+  const open = { text: pageOf("Lamb", "5.00"), loaded: lamb(9) };
+  expect(await owner.action(api.owner.shopPages.look, { link: lamb(9), open })).toMatchObject({
+    problem: null,
+  });
   expect(await attention()).toEqual(["shops_failing"]);
   // Whoever switched them off knows that.
   vi.stubEnv("PAUSED", "shops");
@@ -555,7 +561,8 @@ async function withForm() {
   const image = [1, 2, 3, 4].map((place) => `https://cdn.example/${place}.jpg`);
   const page = { name: "Train", description: "It is red.", image };
   shop.answer = () => new Response(pageWith(page, "12.99", "15.99"));
-  const look = (link: string) => owner.action(shopPages.look, { link });
+  const look = (link: string, text?: string) =>
+    owner.action(shopPages.look, { link, ...(text && { open: { text, loaded: link } }) });
   const another = (link: string, place: number) =>
     owner.action(shopPages.picture, { link, place });
   return { ...context, look, another };
@@ -574,6 +581,7 @@ test("the form of an idea gets everything from a link at once", async () => {
     },
     picture: { id: expect.any(String), width: 600, height: 400 },
     more: 4,
+    isOutdated: false,
   });
   expect(await lookups()).toMatchObject([{ state: "read", address: train, attempts: 1 }]);
   expect((await lookups())[0]).not.toHaveProperty("batchId");
@@ -607,6 +615,47 @@ test("the form hears why there is nothing to fill in, and nothing is tried twice
   ]);
   vi.stubEnv("PAUSED", "shops");
   expect(await look("https://other.example/kite")).toEqual({ problem: "unknown" });
+});
+
+test("a page that an organiser had open is read without asking the shop", async () => {
+  const context = await withForm();
+  const { look, another, shop, asked, fetched, lookups, owner, listId, list, t } = context;
+  const image = ["https://cdn.example/1.jpg", "https://cdn.example/2.jpg"];
+  const text = pageWith({ name: "Kite", image }, "9.99");
+  const kite = "https://closed.example/kite";
+  shop.answer = () => status(403);
+  expect(await look(kite)).toEqual({ problem: "unreadable" });
+  expect(asked).toHaveLength(1);
+  // The shop turned us away, but not them.
+  expect(await look(kite, text)).toMatchObject({
+    problem: null,
+    product: { title: "Kite", price: euros(999) },
+    picture: { width: 600 },
+    more: 2,
+    isOutdated: false,
+  });
+  expect(await another(kite, 1)).toMatchObject({ width: 600 });
+  expect(fetched.at(-1)).toEqual(["https://cdn.example/2.jpg"]);
+  expect(asked).toHaveLength(1);
+
+  // Anyone could claim such a price, so it never counts as seen in the shop.
+  expect((await lookups()).at(-1)).toMatchObject({ wasOpen: true, found: { price: null } });
+  const offers = [{ id: null, url: kite, price: null }];
+  const wish = { ...simpleWish("Kite"), options: [{ ...plain, price: euros(999), offers }] };
+  await owner.mutation(api.owner.wishes.add, { listId, wish });
+  expect((await list()).wishes.at(-1)!.options[0]!.offers[0]!.seenAt ?? null).toBeNull();
+
+  // What says nothing is no better than the link alone.
+  shop.answer = () => show("Ball", "5.00");
+  const ball = await look("https://toys.example/ball", "<p>Hello</p>");
+  expect(ball).toMatchObject({ product: { title: "Ball" } });
+  expect(asked).toHaveLength(2);
+  expect(await look("https://www.ebay.de/itm/1", text)).toEqual({ problem: "unknown" });
+  vi.stubEnv("SHOPS_OFF", "closed.example");
+  expect(await look(kite, text)).toEqual({ problem: "unknown" });
+  const open = { text, loaded: kite };
+  const anyone = t.action(api.owner.shopPages.look, { link: kite, open });
+  await expect(anyone).rejects.toThrow("Not signed in");
 });
 
 test("a form counts towards what one organiser can have looked at in a day", async () => {

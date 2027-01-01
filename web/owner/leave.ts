@@ -1,6 +1,7 @@
 import { forgetBrowser } from "./browser.ts";
 import { forgetForms } from "./kept.ts";
 import { forgetNewIdeas } from "./newIdeas.ts";
+import { forgetOpenPage } from "./openPage.ts";
 import { forgetPictures } from "./pictures.ts";
 import { forgetAllViews } from "./views.ts";
 
@@ -10,5 +11,6 @@ export function forgetEverything(): Promise<void> {
   forgetForms();
   forgetNewIdeas();
   forgetPictures();
+  forgetOpenPage();
   return forgetBrowser();
 }
