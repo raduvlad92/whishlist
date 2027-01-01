@@ -176,7 +176,7 @@ function Row({ wish, hasPictures, isHidden, isSaved, hint }: RowProps) {
     >
       {hasPictures && <Thumb idea={wish} />}
       <div className="min-w-0 flex-1">
-        <h3 className="text-lg leading-snug font-bold long-words">
+        <h3 className="leading-snug font-bold long-words sm:text-lg">
           <Link ref={link} to={`wishes/${wish.id}`} className="after:absolute after:inset-0">
             {title}
           </Link>

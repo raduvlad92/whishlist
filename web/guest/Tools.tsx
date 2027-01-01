@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, type Ref, useRef } from "react";
 import type { Sort } from "../../shared/browse.ts";
 import { amountText, type Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
@@ -14,15 +14,12 @@ type Props = {
   arranged: Arranged;
   /** For people who can choose a gift. The person it is all for never sees amounts here. */
   isGiver: boolean;
-  /** Whether what others already have is out of the way. */
-  onlyFree: boolean;
-  /** How many ideas are on the page now. */
-  count: number;
-  /** Something fits what was typed, and only the filters keep it away. */
-  isHiddenByFilters: boolean;
+  search: Ref<HTMLInputElement>;
+  /** On a phone, the field takes the place of a button once somebody needs it. */
+  isFieldHidden: boolean;
+  /** Something fits what was typed, and only the price keeps it away. */
+  isHiddenByPrice: boolean;
   onChange: (view: View) => void;
-  /** Ends the filter that is beside the heading. */
-  onShowCovered: () => void;
 };
 
 const forGivers: Sort[] = ["list", "wanted", "price"];
@@ -30,39 +27,37 @@ const forRecipient: Sort[] = ["list", "wanted"];
 
 /**
  * Finding a gift on a long list. On a phone it all fits into one line, because the gifts are what
- * people came for: searching is only a symbol there until someone needs it.
+ * people came for.
  */
-export function Tools({ view, arranged, isGiver, onlyFree, count, ...props }: Props) {
-  const search = useRef<HTMLInputElement>(null);
-  /** Stays open from then on. Closing would move everything below, maybe under a finger. */
-  const [isSearching, setIsSearching] = useState(false);
+export function Tools({ view, arranged, isGiver, search, isFieldHidden, ...props }: Props) {
+  const { isHiddenByPrice } = props;
+  const picker = useRef<HTMLSelectElement>(null);
   if (!arranged.isUseful) return null;
-  const { ideas, budgets, currency, upTo, hasUnpriced } = arranged;
+  const { ideas, shown, budgets, currency, upTo, isFiltered, hasUnpriced } = arranged;
   const change = (changed: Partial<View>) => props.onChange({ ...view, ...changed });
-  const isFiltered = arranged.isFiltered || onlyFree;
   const showAll = (text: string) => {
     change({ text, tag: "", upTo: "" });
-    props.onShowCovered();
-    // The button that was pressed is gone now.
-    search.current?.focus();
+    // The button that was pressed is gone now. The field would bring up the keyboard of a phone.
+    picker.current?.focus();
   };
   const sorts = (isGiver ? forGivers : forRecipient).filter((sort) => sort !== "price" || currency);
   const isChosen = (budget: Price) => budget.amountMinor === upTo?.amountMinor;
   return (
     <div role="search" className="mt-3 sm:mt-4">
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-x-2 sm:gap-y-3">
-        <div
-          className={`flex gap-2 sm:basis-full ${isSearching ? "basis-full" : "max-sm:contents"}`}
-        >
+        <div className={`flex basis-full gap-2 ${isFieldHidden ? "max-sm:contents" : ""}`}>
           <SearchField
             ref={search}
             value={view.text}
-            className={isSearching ? "" : "max-sm:w-11 max-sm:flex-none"}
-            inputClassName={isSearching ? "" : "max-sm:cursor-pointer max-sm:pr-0 max-sm:pl-10"}
-            onFocus={() => setIsSearching(true)}
+            className={isFieldHidden ? "max-sm:hidden" : ""}
             onChange={(text) => change({ text })}
           />
-          <SortPicker sorts={sorts} value={view.sort} onChange={(sort) => change({ sort })} />
+          <SortPicker
+            ref={picker}
+            sorts={sorts}
+            value={view.sort}
+            onChange={(sort) => change({ sort })}
+          />
         </div>
         {isGiver && budgets.length > 0 && (
           <>
@@ -88,16 +83,16 @@ export function Tools({ view, arranged, isGiver, onlyFree, count, ...props }: Pr
       <div aria-live="polite" className="mt-2 flex flex-wrap items-center gap-x-1 empty:mt-0 sm:mt-3">
         {isFiltered && (
           <p className="font-medium">
-            {count > 0
-              ? m.showing({ count, total: ideas.length })
-              : props.isHiddenByFilters
+            {shown.size > 0
+              ? m.showing({ count: shown.size, total: ideas.length })
+              : isHiddenByPrice
                 ? m.hidden_by_filters()
                 : m.nothing_matches()}
           </p>
         )}
         {isFiltered && (
-          <Button look="quiet" onClick={() => showAll(props.isHiddenByFilters ? view.text : "")}>
-            {props.isHiddenByFilters ? m.show_hidden() : m.show_all()}
+          <Button look="quiet" onClick={() => showAll(isHiddenByPrice ? view.text : "")}>
+            {isHiddenByPrice ? m.show_hidden() : m.show_all()}
           </Button>
         )}
         {upTo && hasUnpriced && <p className="w-full text-muted">{m.unpriced_hidden()}</p>}
@@ -114,7 +109,7 @@ type ToggleProps = {
   children: ReactNode;
 };
 
-export function Toggle({ label, isOn, onChange, children }: ToggleProps) {
+function Toggle({ label, isOn, onChange, children }: ToggleProps) {
   return (
     <button
       type="button"
@@ -129,10 +124,15 @@ export function Toggle({ label, isOn, onChange, children }: ToggleProps) {
   );
 }
 
-type SortProps = { sorts: Sort[]; value: Sort; onChange: (sort: Sort) => void };
+type SortProps = {
+  ref: Ref<HTMLSelectElement>;
+  sorts: Sort[];
+  value: Sort;
+  onChange: (sort: Sort) => void;
+};
 
 /** On a phone only a symbol, because the choices open over the whole screen there anyway. */
-function SortPicker({ sorts, value, onChange }: SortProps) {
+function SortPicker({ ref, sorts, value, onChange }: SortProps) {
   return (
     <div className="relative shrink-0 rounded-md border-2 border-edge bg-surface text-accent hover:border-accent">
       <Icon
@@ -140,6 +140,7 @@ function SortPicker({ sorts, value, onChange }: SortProps) {
         className="pointer-events-none absolute top-1/2 left-2.5 size-6 -translate-y-1/2"
       />
       <select
+        ref={ref}
         aria-label={m.sort_by()}
         value={value}
         onChange={(event) => onChange(event.target.value as Sort)}

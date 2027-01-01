@@ -384,7 +384,7 @@ function PreviewStep({ list, share, fields, shown, save }: StepProps) {
             </Words>
           </Button>
           <Button look="secondary" disabled={saving} onClick={() => void navigate(-1)}>
-            {m.back_to_choices()}
+            {m.back()}
           </Button>
         </ActionBar>
       </form>

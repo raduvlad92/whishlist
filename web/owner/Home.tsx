@@ -81,7 +81,7 @@ function Welcome() {
         <h2 id="how" className="text-2xl font-extrabold">
           {m.how_title()}
         </h2>
-        <ol className="mt-5 grid gap-x-6 gap-y-9 sm:grid-cols-3 sm:gap-y-0">
+        <ol className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-3 sm:gap-y-0">
           <Step title={m.how_ideas()} text={m.how_ideas_body()}>
             <WritingScene />
           </Step>
@@ -100,9 +100,9 @@ function Welcome() {
 function Step(props: { title: string; text: string; children: ReactNode }) {
   return (
     // Shares its rows with the others, so that pictures, headings and texts each start together.
-    <li className="grid content-start sm:row-span-3 sm:grid-rows-subgrid">
+    <li className="grid content-start max-sm:grid-cols-[9rem_minmax(0,1fr)] max-sm:grid-rows-[auto_1fr] max-sm:gap-x-4 sm:row-span-3 sm:grid-rows-subgrid">
       {props.children}
-      <h3 className="mt-4 text-xl font-extrabold">{props.title}</h3>
+      <h3 className="text-xl font-extrabold max-sm:text-lg sm:mt-4">{props.title}</h3>
       <p className="mt-1 text-muted">{props.text}</p>
     </li>
   );
@@ -219,7 +219,6 @@ export function DraftForm({ children }: { children?: ReactNode }) {
             <textarea
               {...control}
               rows={4}
-              placeholder={`${m.sample_idea_other()}\n${m.sample_idea()}`}
               value={draft.ideas}
               onChange={(event) => change({ ideas: event.target.value })}
             />

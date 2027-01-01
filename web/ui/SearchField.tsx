@@ -7,13 +7,10 @@ type Props = {
   ref?: Ref<HTMLInputElement>;
   value: string;
   className?: string;
-  inputClassName?: string;
-  onFocus?: () => void;
   onChange: (value: string) => void;
 };
 
-export function SearchField({ ref, value, onFocus, onChange, ...props }: Props) {
-  const { className = "", inputClassName = "" } = props;
+export function SearchField({ ref, value, className = "", onChange }: Props) {
   return (
     <label className={`relative min-w-0 flex-1 ${className}`}>
       <span className="sr-only">{m.find_idea()}</span>
@@ -27,8 +24,7 @@ export function SearchField({ ref, value, onFocus, onChange, ...props }: Props) 
         placeholder={m.find_idea()}
         value={value}
         autoComplete="off"
-        className={`${inputStyle} pl-11 ${inputClassName}`}
-        onFocus={onFocus}
+        className={`${inputStyle} pl-11`}
         onChange={(event) => onChange(event.target.value)}
       />
     </label>

@@ -1,11 +1,29 @@
 import type { ReactNode } from "react";
 import { m } from "../paraglide/messages.js";
+import { buttonStyle } from "../ui/Button.tsx";
 import { contact } from "../ui/contact.ts";
+import { Icon } from "../ui/Icon.tsx";
 import { regionalLocale } from "../ui/language.ts";
 import { Page } from "../ui/Page.tsx";
 
 /** When what it says last changed. */
 const UPDATED = "2026-12-26";
+
+/** Most people come from a list. Apps for chats show a page without any way back of their own. */
+const BackLink = () => (
+  <a
+    href="/"
+    className={buttonStyle("quiet", "-ml-3")}
+    onClick={(event) => {
+      if (history.length < 2) return;
+      event.preventDefault();
+      history.back();
+    }}
+  >
+    <Icon name="back" />
+    {m.back()}
+  </a>
+);
 
 /**
  * What the app does with people's data, for guests and organisers alike. Whoever changes what is
@@ -17,6 +35,7 @@ export function Privacy() {
   return (
     <Page title={m.privacy_title()}>
       <div className="mx-auto max-w-2xl">
+        <BackLink />
         <h1 className="text-3xl font-extrabold">{m.privacy_title()}</h1>
         <p className="mt-1 text-lg text-muted">{m.privacy_intro()}</p>
         <section className="mt-6 rounded-md bg-surface p-5 shadow-sheet">

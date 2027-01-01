@@ -13,10 +13,14 @@ export function EmptyCards({ count, className, hasPicture = false }: Props) {
   return (
     <div aria-hidden className={className}>
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="rounded-md bg-surface p-5 shadow-sheet">
-          {hasPicture && <span className="mb-4 block h-40 rounded-sm bg-tint sm:h-48" />}
-          <Line className="w-3/5" />
-          <Line className="mt-3 w-2/5 opacity-60" />
+        <div key={index} className="flex gap-5 rounded-md bg-surface p-5 shadow-sheet">
+          <div className="flex-1">
+            <Line className="w-3/5" />
+            <Line className="mt-3 w-2/5 opacity-60" />
+          </div>
+          {hasPicture && (
+            <span className="size-28 rounded-sm bg-tint sm:order-first sm:size-40 xl:size-32" />
+          )}
         </div>
       ))}
     </div>

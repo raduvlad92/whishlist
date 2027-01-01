@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { GuestWish, PledgeRequest, Progress, Receipt } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
-import { type Beside, Card } from "../ui/Card.tsx";
+import { Card } from "../ui/Card.tsx";
 import { Goal } from "../ui/Goal.tsx";
 import { Options } from "../ui/Options.tsx";
 import { useQuestion } from "../ui/Question.tsx";
@@ -22,7 +22,7 @@ type Props = {
   progress: Progress;
   /** It was fully pledged when the page opened. */
   isSettled: boolean;
-  beside: Beside | undefined;
+  isBesidePictures: boolean;
   /** Pledging is off while we cannot tell what is still missing. */
   disabled: boolean;
   onReceipt: (receipt: Receipt) => void;
@@ -43,7 +43,7 @@ export function ContributionCard({
   disabled,
   ...props
 }: Props) {
-  const { beside, onReceipt, onOutdated, announce } = props;
+  const { isBesidePictures, onReceipt, onOutdated, announce } = props;
   const { asking, opener, ask, close } = useQuestion();
   const [news, setNews] = useState<News | null>(null);
   const [answers, setAnswers] = useState(0);
@@ -76,6 +76,7 @@ export function ContributionCard({
       <Card
         idea={{ ...ideaOf(receipt), note: wish.note }}
         picture={pictureOf(publicId, wish)}
+      isBesidePictures={isBesidePictures}
         look={lookOf(receipt)}
         status={<Status receipt={receipt} />}
         answers={answers}
@@ -120,7 +121,7 @@ export function ContributionCard({
     <Card
       idea={wish}
       picture={pictureOf(publicId, wish)}
-      beside={beside}
+      isBesidePictures={isBesidePictures}
       answers={answers}
     >
       <Goal progress={progress} />

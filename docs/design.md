@@ -12,9 +12,10 @@ The organiser's screens never show a parcel around an idea, whatever happened. T
 
 ## Pictures
 
-- **An open idea shows its picture large, across the top of its card,** and never cut off, because people should recognise the thing in a shop. Nothing is behind it, since most shops photograph on white.
-- **A gift of your own shows it small.** The wrapping is what matters there, and the picture only reminds you what to buy. What others have is a parcel without a picture.
-- **It looks like a photo that lies on the card,** no larger than it really is, in a stage of the same height on every card. With two cards side by side, one without a picture gets a panel with the sign of its type, so that the names stay on one line. Beside an idea with several options, the picture grows instead of leaving a hole in the card.
+- **An idea shows its picture beside its name,** and never cut off, because people should recognise the thing in a shop. It looks like a photo that lies on the card. Nothing is behind it, since most shops photograph on white.
+- **On a phone it lies on the right,** no larger than it has to be, so that a guest sees a whole gift at a time and not just its picture. With more room, pictures have a column of their own on the left. An idea without one shows the sign of its type there, so that all names stay in line.
+- **A card keeps its shape when it gets wrapped.** The picture stays where it was, and only the paper comes on top. What others have is a parcel without a picture.
+- **Two cards side by side leave no holes.** An idea with three or more options is as high as two others, and takes the place of two.
 - **In the organiser's lists it is a small square in front of the name,** also where ideas are ticked for a link and on the page of that link. As soon as one idea has a picture, the others get the sign of their type, so that the names line up.
 - **A private idea shows it small, beside its name.** On a narrow phone the price moves below the name, so that the name never breaks into single letters.
 - **An organiser's own cover is a photo on the tag,** above the title. The paper, the ribbon and the look stay, and the photo takes nothing away from the title. In the organiser's own lists, it stands in place of the gift.
@@ -47,11 +48,11 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 
 1. The next step is one press away. The price stands on the left and the button on the right, so a long list can be read down its two edges.
 2. The button says what the guest takes on: "I'll get this", "I'll arrange this", "I'll choose something", "I'll chip in".
-3. Say what others learn, before anyone has to ask. Others see that a gift is taken, but never by whom. The organiser isn't told, but can look it up.
+3. Say what others learn, before anyone has to ask. Others see that a gift is taken, but never by whom. The organiser isn't told, but can look up what was chosen.
 4. Nothing jumps. Where an idea belongs is decided when the page opens. A gift that is taken later stays where it is and says so.
 5. Your own gifts come first when you return.
 6. A gift belongs to one browser, so its card says what to do before leaving that browser, and offers a private link. It never insists.
-7. Tools appear when they help. Searching starts at nine ideas, "Only available" once something is taken, and a price limit has to leave at least three ideas. They must not push the first gift off the screen, so on a phone the search is a sign until it is pressed. "Only available" stands beside the heading and apart from the prices, because it answers another question.
+7. Tools appear when they help. Searching starts at nine ideas, and a price limit has to leave at least three. They must not push the first gift off the screen, so on a phone with prices the search is a button beside the heading until it is pressed. There is nothing to hide what is taken, because that is at the end of the page anyway.
 8. Leaving a name for the organiser is a quiet offer on a gift that is already chosen, never a question on the way there. It says who will see it before anything is typed.
 9. If the organiser cancels something, it stays where it was and says so until the guest has pressed **Got it**.
 
@@ -77,7 +78,7 @@ There are six, in [web/ui/Button.tsx](../web/ui/Button.tsx).
 
 | Look | For |
 | --- | --- |
-| `primary` | The one thing to do next. At most one for each card or form |
+| `primary` | The one thing to do next. At most one for each card or form. On the way to **What was chosen** that is the way back, because nobody can forget what they saw |
 | `secondary` | The other choice beside it |
 | `choice` | One of several equal choices, such as the options of an idea |
 | `quiet` | Actions beside more important ones |

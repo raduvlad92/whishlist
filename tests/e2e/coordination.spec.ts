@@ -74,7 +74,7 @@ test("an organiser agrees to see what was chosen and cancels a reservation", asy
   // Before the answer, nothing about it even reaches the browser.
   expect(received.join()).toContain("Leo's birthday");
   expect(received.join()).not.toMatch(/isLate|reserved/);
-  await page.getByRole("link", { name: "Cancel" }).click();
+  await page.getByRole("link", { name: "Keep the surprise" }).click();
   await expect(heading(page, "Leo's birthday")).toBeFocused();
 
   await reveal(page);

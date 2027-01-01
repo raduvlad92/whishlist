@@ -123,7 +123,7 @@ export function ChangedLinks({ list, edited, links, choices, onChange, ...form }
             <Words isBusy={saving} busy={m.saving()}>{conflict ? m.save_anyway() : m.save()}</Words>
           </Button>
           <Button look="secondary" disabled={saving} onClick={() => void navigate(-1)}>
-            {m.back_to_choices()}
+            {m.back()}
           </Button>
         </ActionBar>
       </form>

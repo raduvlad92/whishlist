@@ -11,9 +11,10 @@ function Scene({ children }: { children: ReactNode }) {
   return (
     <div
       aria-hidden
-      className="grid min-h-48 content-center justify-items-center rounded-md bg-tint p-5"
+      className="grid content-center rounded-md bg-tint p-3 max-sm:row-span-2 sm:min-h-48 sm:p-5"
     >
-      {children}
+      {/* On a phone it is a small picture beside its words, so its own words need not be read. */}
+      <div className="grid justify-items-center max-sm:[zoom:0.55]">{children}</div>
     </div>
   );
 }

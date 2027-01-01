@@ -13,7 +13,7 @@ const address = (page: Page) => page.getByLabel("Your private link");
 
 /** Asks for a private link and returns its address. */
 async function getLink(page: Page) {
-  await button(page, "Get a private link").press("Enter");
+  await button(page, "Show me the link").press("Enter");
   await expect(address(page)).toBeFocused();
   await expect(address(page)).toHaveValue(/\/my-gifts#.{43}$/);
   return address(page).inputValue();
@@ -95,9 +95,9 @@ test("a pledge has a private link too, and there can be a new one", async ({ bro
 
   let isOffline = true;
   await page.route("**/recovery", (route) => (isOffline ? route.abort() : route.continue()));
-  await button(page, "Get a private link").press("Enter");
+  await button(page, "Show me the link").press("Enter");
   await expect(page.getByText("We couldn’t create the link.")).toBeVisible();
-  await expect(button(page, "Get a private link")).toBeFocused();
+  await expect(button(page, "Show me the link")).toBeFocused();
   isOffline = false;
   const first = await getLink(page);
 

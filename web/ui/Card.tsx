@@ -8,13 +8,6 @@ import { Parcel, Wrapping } from "./Parcel.tsx";
 import { Terms } from "./Terms.tsx";
 import { kindIcon } from "./words.ts";
 
-export type Beside = {
-  /** Then the type of an idea without one fills its place, so that the names stay in line. */
-  hasPicture: boolean;
-  /** Many options make that card long. Then the picture of this one fills what would stay empty. */
-  isLong: boolean;
-};
-
 type Props = {
   idea: {
     title: string;
@@ -24,12 +17,12 @@ type Props = {
     terms: Term[];
     options: Pick<OptionView, "label">[];
   };
-  /** Large above an idea that is free, and small beside what you chose. */
+  /** Beside the name, so that several gifts fit on the screen of a phone. */
   picture?: ((size: PictureSize) => ReactNode) | undefined;
+  /** Others on the page have pictures. Then the type of this one fills the place of one. */
+  isBesidePictures?: boolean;
   /** Wrapped means that somebody has it. Then nobody needs to know the details any more. */
   look?: "open" | "covered" | "mine";
-  /** The card in the same line, if there is room for two. */
-  beside?: Beside | undefined;
   /** Below which heading of the page it stands. */
   level?: 2 | 3;
   /** How far a gift of your own has come. */
@@ -39,14 +32,12 @@ type Props = {
   children?: ReactNode;
 };
 
-const STAGE = "h-56 shrink-0 sm:h-64";
-
 /**
  * One gift. The button someone pressed is often gone once the answer arrives, and without a new
  * place for focus, keyboard and screen reader users would be thrown back to the top of the page.
  */
 export function Card({ idea, picture, look = "open", level = 3, ...props }: Props) {
-  const { beside, status, answers = 0, children } = props;
+  const { isBesidePictures = false, status, answers = 0, children } = props;
   const { title, kind, note, mostWanted = false, terms, options } = idea;
   const Heading = `h${level}` as const;
   const headingId = useId();
@@ -80,8 +71,7 @@ export function Card({ idea, picture, look = "open", level = 3, ...props }: Prop
     );
   }
   const isMine = look === "mine";
-  const isStretched = beside?.isLong && options.length < 2 && (picture || beside.hasPicture);
-  const stage = `${STAGE} ${isStretched ? "xl:h-0 xl:min-h-64 xl:grow" : ""}`;
+  const hasPlace = picture || isBesidePictures;
   const [only] = options;
   return (
     <article
@@ -89,35 +79,36 @@ export function Card({ idea, picture, look = "open", level = 3, ...props }: Prop
       data-mine={isMine || undefined}
       className={`flex h-full flex-col overflow-hidden rounded-md shadow-sheet ${isMine ? "bg-mine" : "bg-surface"}`}
     >
-      {isMine ? (
-        <Wrapping isNew={answers > 0} />
-      ) : picture ? (
-        // As high for every picture, so that two cards side by side line up.
-        <div className={`flex items-center justify-center px-4 pt-4 empty:hidden ${stage}`}>
-          {picture("large")}
+      {isMine && <Wrapping isNew={answers > 0} />}
+      {/* On a phone the name comes first and its picture is beside it. With more room, the pictures
+          stand in a column of their own, and so do the names. */}
+      <div
+        className={`grid grow grid-rows-[auto_1fr] gap-x-4 px-5 py-4 ${hasPlace ? "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-5 sm:pl-4" : ""}`}
+      >
+        <div className={`min-w-0 ${hasPlace ? "sm:col-start-2" : ""}`}>
+          {status ?? <Labels kind={kind} mostWanted={mostWanted} />}
+          {name("text-xl")}
+          {/* With several options, each has a line of its own below. */}
+          {only?.label && options.length === 1 && (
+            <p className="mt-0.5 font-medium wrap-anywhere">{only.label}</p>
+          )}
+          {note && <p className="mt-1 whitespace-pre-line text-muted wrap-anywhere">{note}</p>}
         </div>
-      ) : (
-        beside?.hasPicture && (
-          <div className={`hidden place-items-center bg-tint text-accent xl:grid ${stage}`}>
-            <Icon name={kindIcon[kind]} className="size-16 stroke-[1.25]" />
+        {picture ? (
+          <div className="flex items-start justify-end empty:hidden sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:w-40 sm:justify-center xl:w-32">
+            {picture("large")}
           </div>
-        )
-      )}
-      <div className={`flex flex-col px-5 py-4 ${isStretched ? "max-xl:grow" : "grow"}`}>
-        <div className="flex items-start gap-4">
-          <div className="min-w-0 flex-1">
-            {status ?? <Labels kind={kind} mostWanted={mostWanted} />}
-            {name("text-xl")}
-            {/* With several options, each has a line of its own below. */}
-            {only?.label && options.length === 1 && (
-              <p className="mt-0.5 font-medium wrap-anywhere">{only.label}</p>
-            )}
-            {note && <p className="mt-1 whitespace-pre-line text-muted wrap-anywhere">{note}</p>}
-          </div>
-          {isMine && picture?.("small")}
+        ) : (
+          isBesidePictures && (
+            <div className="hidden size-40 place-items-center rounded-sm bg-tint text-accent sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:grid xl:size-32">
+              <Icon name={kindIcon[kind]} className="size-12 stroke-[1.25]" />
+            </div>
+          )
+        )}
+        <div className={`flex min-w-0 flex-col ${hasPlace ? "col-span-2 sm:col-span-1 sm:col-start-2" : ""}`}>
+          <Terms terms={terms} />
+          {children}
         </div>
-        <Terms terms={terms} />
-        {children}
       </div>
     </article>
   );

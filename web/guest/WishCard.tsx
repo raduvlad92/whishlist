@@ -5,7 +5,7 @@ import type { Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { reserve } from "./api.ts";
 import { Button, Words } from "../ui/Button.tsx";
-import { type Beside, Card } from "../ui/Card.tsx";
+import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
 import { chooseText } from "../ui/words.ts";
 import { BeforeYouGo } from "./BeforeYouGo.tsx";
@@ -23,7 +23,7 @@ type Props = {
   upTo: Price | null;
   /** Somebody had it when the page opened, so nobody here was about to choose it. */
   isSettled: boolean;
-  beside: Beside | undefined;
+  isBesidePictures: boolean;
   /** Choosing is off while we cannot tell whether the gift is still free. */
   disabled: boolean;
   /** Whether to ask about reserving before a shop opens. Only true the first time. */
@@ -34,7 +34,7 @@ type Props = {
 };
 
 export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }: Props) {
-  const { beside, askFirst, onReceipt, onOutdated, announce } = props;
+  const { askFirst, isBesidePictures, onReceipt, onOutdated, announce } = props;
   const words = wordsFor(wish.kind);
   const [problem, setProblem] = useState<string | null>(null);
   const [wasReleased, setWasReleased] = useState(false);
@@ -71,6 +71,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
       <Card
         idea={{ ...ideaOf(receipt), note: wish.note }}
         picture={pictureOf(publicId, wish)}
+      isBesidePictures={isBesidePictures}
         look={lookOf(receipt)}
         status={<Progress receipt={receipt} />}
         answers={answers}
@@ -124,7 +125,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
     <Card
       idea={{ ...wish, options }}
       picture={pictureOf(publicId, wish)}
-      beside={beside}
+      isBesidePictures={isBesidePictures}
       answers={answers}
     >
       {canChoose && leaving ? (

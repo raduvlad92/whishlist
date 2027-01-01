@@ -60,7 +60,7 @@ test("reserving Mars on one phone closes the puzzle on the other", async ({ brow
   await expectAccessible(grandma.page);
 
   // In another browser, a gift of your own looks like anybody's, so the page says where to look.
-  const hint = "Did you choose one of these? Open the list where you chose it";
+  const hint = "Is one of these yours? Open the list on the device";
   await grandma.page.reload();
   await expect(grandma.page.getByText(hint)).toBeVisible();
   await expectAccessible(grandma.page);

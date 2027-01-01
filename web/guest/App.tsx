@@ -90,13 +90,13 @@ export function App({ publicId }: { publicId: string }) {
               />
             ))}
           >
-            {(wish, { upTo, isSettled, beside }) => {
+            {(wish, { upTo, isSettled, isBesidePictures }) => {
               if (!("status" in wish)) {
                 return (
                   <Card
                     idea={wish}
                     picture={pictureOf(publicId, wish)}
-                    beside={beside}
+                    isBesidePictures={isBesidePictures}
                   >
                     <Options kind={wish.kind} options={wish.options} />
                   </Card>
@@ -105,7 +105,7 @@ export function App({ publicId }: { publicId: string }) {
               const common = {
                 publicId,
                 isSettled,
-                beside,
+                isBesidePictures,
                 disabled: stale,
                 onReceipt: (receipt: Receipt) => {
                   applyReceipt(wish.id, receipt);
