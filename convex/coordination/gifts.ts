@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import type { CommitmentState } from "../../shared/commitments.ts";
+import type { CommitmentState, Copies } from "../../shared/commitments.ts";
 import type { Progress } from "../../shared/contracts.ts";
 import type { Kind } from "../../shared/kinds.ts";
 import type { Price } from "../../shared/money.ts";
@@ -8,7 +8,7 @@ import { mutation, query, type QueryCtx } from "../_generated/server";
 import { happened } from "../lib/happened.ts";
 import { heldFor } from "../lib/held.ts";
 import { changeTotal, getGoal, progressOf } from "../lib/pledges.ts";
-import { freeSlot, getSlot } from "../lib/slots.ts";
+import { freeSlot } from "../lib/slots.ts";
 import { listedWishes } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "../owner/account.ts";
 import { refuse } from "../owner/input.ts";
@@ -44,7 +44,9 @@ type Overview = {
   withdrawn: boolean;
   /** Only for a contribution. */
   progress: Progress | null;
-  /** At most one for a gift. Says who chose it only if they wanted that. */
+  /** How many people can get it. */
+  copies: Copies;
+  /** Says who chose it only if they wanted that. */
   taken: Taken[];
 };
 
@@ -57,18 +59,11 @@ function describe({ _id, ...commitment }: Doc<"commitments">, now: number): Take
   return { id: _id, revision, wishTitle, optionLabel, amount, name, state, isLate };
 }
 
-async function takenOf(ctx: QueryCtx, wish: Doc<"wishes">): Promise<Doc<"commitments">[]> {
-  if (wish.kind === "contribution") return heldFor(ctx, wish._id);
-  const { commitmentId } = await getSlot(ctx, wish._id);
-  const commitment = commitmentId && (await ctx.db.get("commitments", commitmentId));
-  return commitment ? [commitment] : [];
-}
-
 async function overview(ctx: QueryCtx, wish: Doc<"wishes">, now: number): Promise<Overview> {
-  const { _id: id, title, kind, state } = wish;
+  const { _id: id, title, kind, state, copies = 1 } = wish;
   const progress = kind === "contribution" ? progressOf(await getGoal(ctx, id)) : null;
-  const taken = (await takenOf(ctx, wish)).map((commitment) => describe(commitment, now));
-  return { id, title, kind, withdrawn: state === "withdrawn", progress, taken };
+  const taken = (await heldFor(ctx, id)).map((commitment) => describe(commitment, now));
+  return { id, title, kind, withdrawn: state === "withdrawn", progress, copies, taken };
 }
 
 /** Counts that an organiser agreed to see it, without keeping who, or on which list. */

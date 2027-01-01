@@ -23,9 +23,11 @@ import {
   type QueryCtx,
 } from "../_generated/server";
 import {
+  allOf,
   approvedBy,
   changeMarker,
   divide,
+  holdRest,
   insertShare,
   selectOptions,
   type SelectedWish,
@@ -34,7 +36,7 @@ import {
 import { happened } from "../lib/happened.ts";
 import { isPaused } from "../lib/pauses.ts";
 import { language, price } from "../lib/validators.ts";
-import { optionsOf, selectionsOf } from "../lib/wishes.ts";
+import { listedWishes, optionsOf, selectionsOf } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
 import { check, draftKeyInput, refuse, refuseMore } from "./input.ts";
 
@@ -88,7 +90,8 @@ export const forList = query({
           .filter((row) => row.held && row.held.optionIds.length > 0)
           .map(({ wishId }) => wishId);
         const { _id: id, label, role, expiresAt, cap = null, suspended = false } = share;
-        return { id, label, role, expiresAt, cap, suspended, ideas, held };
+        const { follows = false } = share;
+        return { id, label, role, expiresAt, cap, suspended, follows, ideas, held };
       }),
     );
   },
@@ -106,12 +109,12 @@ export const forWish = query({
     if (!wish || !(await findOwnList(ctx, wish.listId))) return [];
     const selections = await selectionsOf(ctx, wish._id);
     const shares = (await activeShares(ctx, wish.listId)).reverse();
-    return shares.flatMap(({ _id, label, role, expiresAt, cap = null }) => {
+    return shares.flatMap(({ _id, label, role, expiresAt, cap = null, follows = false }) => {
       const row = selections.find(({ shareId }) => shareId === _id);
       if (!row) return [];
       const { optionIds, offerIds } = approvedBy(row);
       const selection: Selection = [...optionIds, ...offerIds];
-      return [{ id: _id, label, role, expiresAt, cap, selection }];
+      return [{ id: _id, label, role, expiresAt, cap, follows, selection }];
     });
   },
 });
@@ -122,12 +125,12 @@ export const get = query({
     const share = await findOwnShare(ctx, shareId);
     if (!share) return null;
     const { _id: id, listId, label, role, state, version, greeting, expiresAt } = share;
-    const { language = null, cap = null, suspended = false } = share;
+    const { language = null, cap = null, suspended = false, follows = false } = share;
     /** Everything that was approved. The cap may hold some of it back. */
     const selection: Selection = (await selectionOf(ctx, share))
       .map(approvedBy)
       .flatMap(({ optionIds, offerIds }) => [...optionIds, ...offerIds]);
-    const details = { label, greeting, expiresAt, language, cap };
+    const details = { label, greeting, expiresAt, language, cap, follows };
     return { id, listId, role, state, version, suspended, ...details, selection };
   },
 });
@@ -139,6 +142,8 @@ const approval = {
   language: v.union(language, v.null()),
   /** The highest price of anything it shows. */
   cap: v.union(price, v.null()),
+  /** Whether new ideas and changes show by themselves. If it is missing, that stays as it is. */
+  follows: v.optional(v.boolean()),
   /** Versions of everything the organiser saw in the preview. */
   listRevision: v.number(),
   wishes: v.array(
@@ -156,6 +161,7 @@ type Details = {
   expiresAt: number | null;
   language: Language | null;
   cap: Price | null;
+  follows?: boolean | undefined;
 };
 
 /** What the organiser said about the link itself. */
@@ -165,7 +171,17 @@ const checkDetails = (input: Details): Details => ({
   expiresAt: check(linkExpiry(Date.now()), input.expiresAt),
   language: input.language,
   cap: check(linkCap, input.cap),
+  ...(input.follows !== undefined && { follows: input.follows }),
 });
+
+/** From now on, whatever costs too much for a link that follows the list is only waiting. */
+async function startFollowing(ctx: MutationCtx, shareId: Id<"shares">): Promise<void> {
+  const share = (await ctx.db.get("shares", shareId))!;
+  if (!share.follows || !share.cap) return;
+  for (const { _id, kind } of await listedWishes(ctx, share.listId)) {
+    await holdRest(ctx, share, kind, _id, await optionsOf(ctx, _id));
+  }
+}
 
 type Approval = {
   listRevision: number;
@@ -245,6 +261,7 @@ export const insert = internalMutation({
     }
     const fields = { listId: list._id, draftKey, role, ...details, publicId };
     const shareId = await insertShare(ctx, { ...fields, secretDigest }, wishes);
+    await startFollowing(ctx, shareId);
     await ctx.db.insert("shareSecrets", { shareId, copy });
     // Links only open lists that are in use.
     if (list.state === "draft") await ctx.db.patch("lists", list._id, { state: "active" });
@@ -261,6 +278,7 @@ export const update = mutation({
     const wishes = await checkApproval(ctx, list, details.cap, args);
     await ctx.db.patch("shares", share._id, details);
     await selectOptions(ctx, share._id, wishes);
+    await startFollowing(ctx, share._id);
     // Guests notice these, so a page that is open has to load them again. A cap can hide a price
     // without hiding anything else.
     const { greeting, language = null, cap = null } = share;
@@ -293,10 +311,7 @@ export const showWish = mutation({
     if (wish?.listId !== share.listId || wish.state !== "listed") throw refuse("not_found");
     if (wish.revision !== revision) throw refuse("conflict");
     const options = shown ? await optionsOf(ctx, wish._id) : [];
-    const { shown: selected } = divide(share, wish.kind, options, {
-      optionIds: options.map(({ _id }) => _id),
-      offerIds: options.flatMap(({ offers }) => offers.map((offer) => offer.id)),
-    });
+    const { shown: selected } = divide(share, wish.kind, options, allOf(options));
     if (shown && selected.optionIds.length === 0) throw refuse("invalid");
     await selectWish(ctx, share._id, { wishId: wish._id, ...selected });
     return null;

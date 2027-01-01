@@ -19,7 +19,8 @@ const setSticky = (page: Page, isSticky: boolean) =>
 const endTransitions = (page: Page) =>
   page.evaluate(() => {
     for (const change of document.getAnimations()) {
-      if (change instanceof CSSTransition) change.finish();
+      // Whatever turns while something loads has no end.
+      if (Number.isFinite(change.effect!.getComputedTiming().endTime)) change.finish();
     }
   });
 
@@ -31,6 +32,8 @@ const tooSmall = (page: Page) =>
       const { labels, type } = element as HTMLInputElement;
       let area: Element = element;
       if (/^(checkbox|radio|file)$/.test(type)) area = labels?.[0] ?? element;
+      // Its label is right above it, and a press on that one works as well.
+      else if (element.matches(".field label + textarea")) area = element.parentElement!;
       // The link in a row is as large as the whole row.
       else if (getComputedStyle(element, "::after").position === "absolute") {
         area = element.closest(".relative") ?? element;
@@ -147,7 +150,7 @@ export async function startList(page: Page) {
   await page.goto("/");
   await page.getByLabel("Who is it for?").fill("Leo");
   await page.getByLabel("Name of the list").fill("Leo turns eight");
-  await page.getByLabel("First ideas (optional)").fill("LEGO fire station\n\n  A football ");
+  await page.getByLabel("First ideas").fill("LEGO fire station\n\n  A football ");
 }
 
 /** Leo's list, opened by its organiser. It may have more ideas after the puzzle. */
@@ -168,14 +171,29 @@ export const ideaRow = (page: Page, title: string) =>
 /** Goes from the list to the page of one idea. */
 export async function openIdea(page: Page, title: string) {
   await ideaRow(page, title).getByRole("link").click();
-  await expect(heading(page, "Edit idea")).toBeVisible();
+  await expect(heading(page, "Change anything you like")).toBeVisible();
 }
+
+/** Where ideas are typed or pasted on the page of a list. */
+export const quickAdd = (page: Page) => page.getByLabel("Type an idea or paste a link");
+
+const KIND = "What kind of idea is it?";
+/** Changes what type of idea the form is about. */
+export async function pickKind(page: Page, kind: string) {
+  await page.getByRole("button", { name: KIND }).click();
+  const kinds = page.getByRole("list", { name: KIND });
+  await kinds.getByRole("button", { name: new RegExp(`^${kind}`) }).click();
+}
+
+/** The switch in the form of an idea that decides whether a link shows it. */
+export const shownTo = (page: Page, link: string) =>
+  page.getByRole("switch", { name: `Show to ${link}` });
 
 /** Goes from the list to a new idea of a certain type. */
 export async function startIdea(page: Page, title: string, kind: string) {
   await page.getByRole("link", { name: "Add with details" }).click();
   await page.getByLabel("What is it?").fill(title);
-  await page.getByRole("radio", { name: new RegExp(`^${kind}`) }).check();
+  await pickKind(page, kind);
 }
 
 /** The address on the page of a link, once it has loaded. */
@@ -185,33 +203,32 @@ export async function addressOn(page: Page) {
   return field.inputValue();
 }
 
-/** With enough room, the preview of a link is beside the choices. On a phone it is a second step. */
+/** With enough room, the preview of a link is beside the choices. On a phone it is behind a row. */
 export const isWide = (page: Page) => page.viewportSize()!.width >= 1024;
 
-/** The button below the choices for a link. */
-export const submitChoices = (page: Page, last: "Create a link" | "Save" = "Create a link") =>
-  button(page, isWide(page) ? last : "Preview").click();
+/** Opens a row that says what was decided, unless it is open already. */
+export async function unfold(page: Page, name: string | RegExp) {
+  const row = page.getByRole("button", { name }).and(page.locator("[aria-expanded]"));
+  await expect(row).toBeVisible();
+  if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
+}
+/** On the page of a link, the row that says how many ideas it shows. */
+export const showIdeas = (page: Page) => unfold(page, /^(All )?\d+ (of \d+ )?ideas?/);
+export const showOptions = (page: Page) => unfold(page, /^More options/);
+
+/** Goes from the list to the page that shares it. */
+export const startSharing = (page: Page) =>
+  page.getByRole("link", { name: /^Share (this list|with others)$/ }).click();
 
 export async function openPreview(page: Page) {
-  if (!isWide(page)) await button(page, "Preview").click();
-  await expect(heading(page, "This is what they will see")).toBeVisible();
+  if (!isWide(page)) await unfold(page, "What they will see");
+  await expect(page.getByText("What they will see")).toBeVisible();
 }
-export async function publishLink(page: Page) {
-  await openPreview(page);
-  await button(page, "Create a link").click();
-}
-/** Saves changes to a link that already exists. */
-export async function saveLink(page: Page) {
-  await openPreview(page);
-  await button(page, "Save").click();
-}
-
-/** Saves a change to an idea that is on a link already, and leaves it there. */
-export async function saveForLinks(page: Page) {
-  await button(page, "Save").click();
-  await expect(heading(page, "Which links show the change?")).toBeFocused();
-  await button(page, "Save").click();
-}
+/** One press creates the link, and copies it or opens the menu of the phone. */
+export const publishLink = (page: Page) =>
+  page.locator("[data-action-bar]").getByRole("button", { name: /^(Copy link|Share)$/ }).click();
+/** Saves changes to a link that already exists, or to an idea. */
+export const save = (page: Page) => button(page, "Save").click();
 
 /** From the page of a link or an idea to Leo's list, which they belong to. */
 export async function backToLeosList(page: Page) {
@@ -221,9 +238,12 @@ export async function backToLeosList(page: Page) {
 
 /** Creates a link to some options of the puzzle on Leo's list, and returns its address. */
 export async function createLink(page: Page, name: string, options: string[]) {
-  await page.getByRole("link", { name: "Create a link" }).click();
-  await page.getByLabel("Name of the link").fill(name);
+  await startSharing(page);
+  await showIdeas(page);
+  await button(page, "Select none").click();
   for (const label of options) await page.getByRole("checkbox", { name: label }).check();
+  await showOptions(page);
+  await page.getByLabel("Name of the link").fill(name);
   await publishLink(page);
   await expect(heading(page, name)).toBeVisible();
   return addressOn(page);

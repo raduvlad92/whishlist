@@ -130,16 +130,26 @@ test("an edit based on an older version is refused and changes nothing", async (
   expect(title).toBe("One space puzzle");
 });
 
-test("the type of an idea is fixed once it has been shared", async () => {
-  const { owner, listId, list, editPuzzle } = await withOwners();
-  const asExact = ({ options }: OwnWish) => ({ kind: "exact" as const, options: [options[0]!] });
-  expect((await list()).wishes[0]).toMatchObject({ kindLocked: true });
-  await expect(editPuzzle(asExact)).rejects.toMatchObject(refused("kind_locked"));
+test("the type of an idea can change, and whoever has it keeps what they chose", async () => {
+  const { owner, listId, list, editPuzzle, links, exchange, reserve, view } = await withOwners();
+  const maria = (await exchange(links.class))!;
+  const grandma = (await exchange(links.family))!;
+  await reserve(links.class, maria, "Moon");
+  const asExact = ({ options }: OwnWish) => ({ kind: "exact" as const, options: [options[1]!] });
+  const [{ id }] = (await list()).wishes as [OwnWish];
+  expect((await list()).wishes[0]).toMatchObject({ wasShared: true });
+  await editPuzzle(asExact);
+  expect((await list()).wishes[0]).toMatchObject({ id, kind: "exact", options: [{ label: "Mars" }] });
+  expect((await view(links.class, maria))!.wishes[0]).toMatchObject({
+    status: "mine",
+    receipt: { optionLabel: "Moon" },
+  });
+  expect((await view(links.family, grandma))!.wishes[0]).toMatchObject({ status: "covered" });
 
   const option = { ...plain, label: "Red" };
   const wish = { ...simpleWish("A football"), options: [option] };
   const wishId = await owner.mutation(api.owner.wishes.add, { listId, wish });
-  expect((await list()).wishes[1]).toMatchObject({ kindLocked: false });
+  expect((await list()).wishes[1]).toMatchObject({ wasShared: false });
   const options = [option, { ...option, label: "Blue" }];
   const either = { ...wish, kind: "any_one" as const, options };
   await owner.mutation(api.owner.wishes.update, { wishId, revision: 1, wish: either });

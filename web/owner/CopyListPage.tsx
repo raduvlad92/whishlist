@@ -49,7 +49,7 @@ function CopyListForm({ list }: { list: OwnList }) {
       back={{ to: `/lists/${list.id}`, label: list.title }}
     >
       <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-6">
-        <Field label={m.list_title()} error={showErrors ? titleProblem : undefined}>
+        <Field label={m.list_title()} example={m.list_title_hint()} error={showErrors ? titleProblem : undefined}>
           {(control) => (
             <input
               {...control}

@@ -135,7 +135,7 @@ test("without the link, a pledge can only become smaller", async ({ browser }) =
 test("an organiser asks for contributions", async ({ page }) => {
   await openLeosList(page);
   await startIdea(page, FUND, "Chip in together");
-  await expect(button(page, "Add a shop link")).toHaveCount(0);
+  await expect(page.getByLabel("Link from a shop")).toHaveCount(0);
   await button(page, "Save").click();
   await expect(page.getByText("Say how much is needed in total.")).toBeVisible();
   await expect(page.getByLabel("Target in EUR")).toBeFocused();
@@ -177,8 +177,7 @@ test("changing a shared target shows what was pledged only after a warning", asy
   await expect(page.getByText("Pledged so far: €90")).toBeVisible();
   await page.getByLabel("Target in EUR").fill("90");
   await button(page, "Save").click();
-  await expect(heading(page, "Edit idea")).toBeVisible();
-  // With enough room, the preview beside the form shows it as well.
+  await expect(heading(page, "Change anything you like")).toBeVisible();
   await expect(page.locator("form").getByText("Target €90")).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Pledged");
 });

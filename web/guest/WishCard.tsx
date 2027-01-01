@@ -7,6 +7,7 @@ import { reserve } from "./api.ts";
 import { Button, Words } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
+import { StillWanted } from "../ui/StillWanted.tsx";
 import { chooseText } from "../ui/words.ts";
 import { BeforeYouGo } from "./BeforeYouGo.tsx";
 import { Commitment, ideaOf, lookOf, Progress } from "./Commitment.tsx";
@@ -128,6 +129,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
       isBesidePictures={isBesidePictures}
       answers={answers}
     >
+      {!isCovered && wish.left !== null && <StillWanted left={wish.left} />}
       {canChoose && leaving ? (
         <BeforeYouGo
           kind={wish.kind}

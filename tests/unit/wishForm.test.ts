@@ -4,11 +4,15 @@ import {
   fieldsOf,
   type OfferRow,
   type OptionRow,
-  previewOf,
+  canRepeat,
+  linkIn,
   readFields,
+  seenAt,
   type WishFields,
   withKind,
+  withLink,
   withProduct,
+  withTitleFrom,
 } from "../../web/owner/wishForm.ts";
 
 const jumper: WishFields = { ...fieldsOf(null, "EUR"), title: "Jumper" };
@@ -17,6 +21,10 @@ const sized = {
   ...jumper,
   options: [{ ...row!, label: "Size 128", offers: [{ ...emptyOffer(), url: "not a link" }] }],
 };
+
+/** The date that belongs to the price of the only shop. */
+const dateOf = ({ options, currency }: WishFields) =>
+  seenAt(options[0]!.offers[0]!, options[0]!.amount, currency);
 
 test("details of one thing become what matters about anything like it", () => {
   const similar = withKind(sized, "similar");
@@ -81,7 +89,7 @@ test("a price has its date for as long as the form says what the shop showed", (
     const [first] = saved.options;
     const offers = [{ ...first!.offers[0]!, ...offer }];
     const changed = { ...saved, ...more, options: [{ ...first!, offers, ...option }] };
-    return previewOf(changed).options[0]!.offers[0]?.seenAt;
+    return dateOf(changed);
   };
   expect(dateWith({})).toBe(1_000);
   expect(dateWith({ amount: "12,99" }, { url: `${url}?utm_source=chat` })).toBe(1_000);
@@ -117,13 +125,13 @@ test("what a shop's page says goes where nothing was typed yet", () => {
   expect(empty.options[0]).toMatchObject({ label: "", amount: AMOUNT });
   const [offer] = empty.options[0]!.offers;
   expect(offer).toMatchObject({ amount: "", seen: { at: 5, url: LINK, price: train.price } });
-  expect(previewOf(empty).options[0]!.offers[0]!.seenAt).toBe(5);
+  expect(dateOf(empty)).toBe(5);
 
   const typed = filled(linked({ title: "Mine", note: "Blue!" }, "10", [LINK, ""]));
   expect(typed).toMatchObject({ title: "Mine", note: "Blue!", currency: "EUR" });
   // An amount in another currency has no place beside the one that is there.
   expect(typed.options[0]).toMatchObject({ amount: "10", offers: [{ amount: "" }] });
-  expect(previewOf(typed).options[0]!.offers[0]!.seenAt).toBeUndefined();
+  expect(dateOf(typed)).toBeUndefined();
 });
 
 test("another shop only gets a price of its own if it is another one", () => {
@@ -148,4 +156,45 @@ test("an answer about a link that is no longer there changes nothing", () => {
   expect(filled(fields, "gone")).toBe(fields);
   const unpriced = filled(linked({}, "", [LINK, ""]), "0", { ...train, price: null as never });
   expect(unpriced).toMatchObject({ title: "Train", currency: "EUR", options: [{ amount: "" }] });
+});
+
+test("there is always a place for a link, and it does not count until there is one", () => {
+  expect(jumper.options[0]!.offers).toMatchObject([{ url: "", amount: "" }]);
+  expect(readFields(jumper).wish).toMatchObject({ copies: 1, options: [{ offers: [] }] });
+  expect(withLink(jumper, LINK).options[0]!.offers).toMatchObject([{ url: LINK }]);
+  expect(withLink(jumper, "")).toBe(jumper);
+});
+
+test("a link that was pasted as the name moves to its own place", () => {
+  const empty = { ...jumper, title: "" };
+  expect(linkIn(empty, ` ${LINK} `)).toBe(LINK);
+  // With words around it, somebody meant to write that.
+  expect(linkIn(empty, `Train from ${LINK}`)).toBeNull();
+  expect(linkIn(empty, "A very long name for a train")).toBeNull();
+  // There is a link already, or the type has none.
+  expect(linkIn(withLink(empty, "https://a.example/1"), LINK)).toBeNull();
+  expect(linkIn({ ...empty, kind: "surprise" }, LINK)).toBeNull();
+  expect(linkIn({ ...empty, kind: "any_one" }, LINK)).toBeNull();
+});
+
+test("without an answer from the shop, its link may still say what it is", () => {
+  const link = "https://toys.example/products/space-rocket";
+  const pasted = withLink({ ...jumper, title: "" }, link);
+  const { key } = pasted.options[0]!.offers[0]!;
+  expect(withTitleFrom(pasted, key, link).title).toBe("Space rocket");
+  expect(withTitleFrom({ ...pasted, title: "Mine" }, key, link).title).toBe("Mine");
+  expect(withTitleFrom(pasted, key, "https://toys.example/p/1").title).toBe("");
+  const several = withTitleFrom(withKind(pasted, "any_one"), key, link);
+  expect(several).toMatchObject({ title: "", options: [{ label: "Space rocket" }, { label: "" }] });
+});
+
+test("only what one person gets as a whole can be for several people", () => {
+  const several = { ...jumper, copies: 3 };
+  expect(readFields(several).wish).toMatchObject({ copies: 3 });
+  expect(readFields({ ...several, copies: "any" }).wish).toMatchObject({ copies: "any" });
+  const fund = withKind({ ...several, options: [{ ...row!, amount: "120" }] }, "contribution");
+  expect(readFields(fund).wish).toMatchObject({ copies: 1 });
+  // It is still there for those who switch back.
+  expect(withKind(fund, "exact").copies).toBe(3);
+  expect(canRepeat("any_one")).toBe(false);
 });

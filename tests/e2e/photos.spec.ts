@@ -16,6 +16,7 @@ import {
   openPreview,
   returnToTab,
   startIdea,
+  startSharing,
 } from "./page.ts";
 
 /** What people see of pictures. How they are kept and guarded is in pictures.spec.ts. */
@@ -26,11 +27,11 @@ const png = (width = 2000, height = 1000) => ({
   buffer: Buffer.from(pngFile(width, height)),
 });
 const PUZZLE = "One space puzzle";
-const chooser = (page: Page) => page.getByLabel(/^(Add a picture|Use another one)$/);
+const chooser = (page: Page) => page.getByLabel(/^(Add a picture|Change)$/);
 const pictureOf = (within: Page | Locator, title: string) =>
   within.getByRole("img", { name: `Picture of ${title}`, exact: true });
 const added = (page: Page) =>
-  expect(page.getByText("Picture added. Save to keep it.")).toBeVisible();
+  expect(page.getByText("Picture added. Save to keep it.")).toBeAttached();
 
 /** Answers uploads in place of our server, as soon as `when` is over. */
 const answerUploads = (page: Page, status: number, body: object, when = Promise.resolve()) =>
@@ -60,9 +61,9 @@ test("a picture appears wherever the idea does, until it is removed", async ({ p
   await openIdea(page, PUZZLE);
   await chooser(page).setInputFiles(png());
   // Nobody has to wait for it.
-  await page.getByLabel("Note for guests").fill("He loves the Moon.");
+  await page.getByLabel("Anything else to know?").fill("He loves the Moon.");
   await added(page);
-  await expect(page.getByLabel("Note for guests")).toHaveValue("He loves the Moon.");
+  await expect(page.getByLabel("Anything else to know?")).toHaveValue("He loves the Moon.");
   await expectLoaded(pictureOf(page.locator("form"), PUZZLE));
   await expectAccessible(page);
   await button(page, "Save").click();
@@ -71,8 +72,7 @@ test("a picture appears wherever the idea does, until it is removed", async ({ p
   await expect(ideaRow(page, "A kite").locator("img")).toHaveCount(0);
   await expectAccessible(page);
 
-  await page.getByRole("link", { name: "Create a link" }).click();
-  await page.getByRole("checkbox", { name: "Moon" }).check();
+  await startSharing(page);
   await openPreview(page);
   await expectLoaded(pictureOf(page, PUZZLE));
 
@@ -88,7 +88,7 @@ test("a picture appears wherever the idea does, until it is removed", async ({ p
 
   await page.goto(page.url().replace(/links\/.*$/, ""));
   await openIdea(page, PUZZLE);
-  await button(page, "Remove it").press("Enter");
+  await button(page, "Remove").press("Enter");
   await expect(chooser(page)).toBeFocused();
   await expect(pictureOf(page, PUZZLE)).toHaveCount(0);
   await button(page, "Save").click();
@@ -252,7 +252,7 @@ test("a picture of a private idea is on a list only if it is copied there", asyn
   // From here on, each of the two has a picture of its own.
   await page.goto("/private");
   await ring.getByRole("link", { name: "Silver ring", exact: true }).click();
-  await button(page, "Remove it").click();
+  await button(page, "Remove").click();
   await button(page, "Save").click();
   await expect(ring).toBeVisible();
   await expect(ring.locator("img")).toHaveCount(0);
@@ -337,12 +337,11 @@ test("a cover is on the tag of the list, for everyone who opens it", async ({ pa
   await page.getByRole("link", { name: "My lists" }).click();
   await expectLoaded(page.locator("li img"));
   await page.goto(`/lists/${listId}/links/new`);
-  await page.getByRole("checkbox", { name: "Moon" }).check();
   await openPreview(page);
   await expectLoaded(page.locator(".cover img"));
 
   await page.goto(`/lists/${listId}/edit`);
-  await button(page, "Remove it").click();
+  await button(page, "Remove").click();
   await button(page, "Save").click();
   await expect(heading(page, "Leo's birthday")).toBeFocused();
   await expect(page.locator("img")).toHaveCount(0);

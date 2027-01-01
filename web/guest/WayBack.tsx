@@ -2,9 +2,10 @@ import { useState } from "react";
 import type { PrivateLink, Receipt } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
-import { AddressField, addressToShare } from "../ui/AddressField.tsx";
+import { AddressField } from "../ui/AddressField.tsx";
 import { Button } from "../ui/Button.tsx";
 import { regionalLocale } from "../ui/language.ts";
+import { addressToShare } from "../ui/passOn.ts";
 import { issueLink } from "./api.ts";
 import { ByMail } from "./ByMail.tsx";
 

@@ -10,6 +10,7 @@ import {
   openAddress,
   openIdea,
   openLeosList,
+  showOptions,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -84,8 +85,8 @@ test("tags stay with the organiser, and what is most wanted is for everyone", as
   const { links } = await openLeosList(page, ["Ball"]);
   await openIdea(page, "Ball");
   // Most ideas do without tags, so they are out of the way.
-  await page.getByText("Tags and currency").click();
-  const tags = page.getByLabel("Tags (optional)");
+  await showOptions(page);
+  const tags = page.getByLabel("Tags", { exact: true });
   await tags.fill("Outdoor, " + "x".repeat(31));
   await button(page, "Save").click();
   await expect(tags).toBeFocused();

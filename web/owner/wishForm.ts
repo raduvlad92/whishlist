@@ -1,7 +1,8 @@
-import type { OfferView } from "../../shared/contracts.ts";
+import type { Copies } from "../../shared/commitments.ts";
 import { isSamePrice } from "../../shared/edits.ts";
-import { type Kind, publicKind, type TermName, TERMS } from "../../shared/kinds.ts";
+import { type Kind, type TermName, TERMS } from "../../shared/kinds.ts";
 import { amountText, type Currency, parseAmount, type Price } from "../../shared/money.ts";
+import { isPasted, readPaste, titleFromLink } from "../../shared/paste.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
 import { readTags } from "../../shared/tags.ts";
 import { LIMITS, type WishInput, wishInput } from "../../shared/wishes.ts";
@@ -29,6 +30,8 @@ export type WishFields = {
   title: string;
   note: string;
   mostWanted: boolean;
+  /** How many people can get one each. */
+  copies: Copies;
   /** Also those that do not apply to the current type, in case they switch back. */
   terms: Record<TermName, string>;
   /** With commas between them. */
@@ -41,7 +44,8 @@ const noTerms = { must: "", likes: "", avoid: "", where: "", when: "" };
 
 const emptyRow = (): Row => ({ key: crypto.randomUUID(), id: null, amount: "" });
 export const emptyOffer = (): OfferRow => ({ ...emptyRow(), url: "" });
-export const emptyOption = (): OptionRow => ({ ...emptyRow(), label: "", offers: [] });
+/** With a place for a shop from the start. As long as it stays empty, it does not count. */
+export const emptyOption = (): OptionRow => ({ ...emptyRow(), label: "", offers: [emptyOffer()] });
 
 const savedRow = ({ id, price }: { id: string; price: Price | null }): Row => ({
   key: id,
@@ -56,6 +60,7 @@ export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFiel
       title: "",
       note: "",
       mostWanted: false,
+      copies: 1,
       terms: noTerms,
       tags: "",
       currency: listCurrency,
@@ -72,21 +77,22 @@ export function fieldsOf(wish: OwnWish | null, listCurrency: Currency): WishFiel
     title: wish.title,
     note: wish.note ?? "",
     mostWanted: wish.mostWanted,
+    copies: wish.copies,
     terms: {
       ...noTerms,
       ...Object.fromEntries(wish.terms.map(({ name, text }) => [name, text])),
     },
     tags: wish.tags.join(", "),
     currency: prices.find((price) => price !== null)?.currency ?? listCurrency,
-    options: wish.options.map((option) => ({
-      ...savedRow(option),
-      label: option.label,
-      offers: option.offers.map((offer) => {
+    options: wish.options.map((option) => {
+      const offers = option.offers.map((offer): OfferRow => {
         const { url, price, seenAt: at } = offer;
         const seen = at === undefined ? undefined : { at, url, price: price ?? option.price };
         return { ...savedRow(offer), url, seen };
-      }),
-    })),
+      });
+      const shops = offers.length > 0 ? offers : [emptyOffer()];
+      return { ...savedRow(option), label: option.label, offers: shops };
+    }),
   };
 }
 
@@ -95,6 +101,8 @@ export type Draft = PictureDraft & {
   fields: WishFields;
   /** What it was based on. */
   revision: number;
+  /** The links that were told to show it, or not to. All others do what they did before. */
+  links?: Record<string, boolean> | undefined;
 };
 export const draftOf = (wish: OwnWish) => `idea ${wish.id}`;
 
@@ -104,7 +112,7 @@ export function fieldsFrom({ title, details, url, price }: Copied, listCurrency:
     ...emptyOption(),
     label: details,
     amount: price ? amountText(price, regionalLocale()) : "",
-    offers: url ? [{ ...emptyOffer(), url }] : [],
+    offers: [{ ...emptyOffer(), url: url ?? "" }],
   };
   return { ...fieldsOf(null, price?.currency ?? listCurrency), title, options: [option] };
 }
@@ -159,6 +167,47 @@ export function withProduct(
   };
 }
 
+/** Puts a link where the first shop is. */
+export function withLink(fields: WishFields, url: string): WishFields {
+  if (!url) return fields;
+  const [first, ...others] = fields.options;
+  const [offer, ...shops] = first!.offers;
+  return { ...fields, options: [{ ...first!, offers: [{ ...offer!, url }, ...shops] }, ...others] };
+}
+
+/** The link that someone pasted where the name belongs, if there is a better place for it. */
+export function linkIn({ kind, title, options }: WishFields, text: string): string | null {
+  const isFree = kind !== "any_one" && !hasNoShops(kind) && !options[0]!.offers[0]!.url.trim();
+  if (!isFree || !isPasted(text, title)) return null;
+  // With words around it, it is a name that happens to have a link in it.
+  const link = /\s/.test(text.trim()) ? undefined : readPaste(text)[0]?.url;
+  return link ? parseShopLink(link) : null;
+}
+
+/** What each option costs, as far as the form says so already. */
+export const pricedOptions = (fields: WishFields) => {
+  const priceOf = (amount: string): Price | null => {
+    const amountMinor = parseAmount(amount);
+    return amountMinor === null ? null : { amountMinor, currency: fields.currency };
+  };
+  return rowsOf(fields).map(({ key, amount, offers }) => ({
+    id: key,
+    price: priceOf(amount),
+    offers: offers.filter(isFilled).map((offer) => ({ price: priceOf(offer.amount) })),
+  }));
+};
+
+/** What a shop's page would have said, as far as the link gives it away. */
+export function withTitleFrom(fields: WishFields, offerKey: string, link: string): WishFields {
+  const title = titleFromLink(link);
+  const option = fields.options.find(({ offers }) => offers.some(({ key }) => key === offerKey));
+  if (!title || !option) return fields;
+  if (fields.kind !== "any_one") return fields.title ? fields : { ...fields, title };
+  if (option.label) return fields;
+  const named = { ...option, label: title };
+  return { ...fields, options: fields.options.map((row) => (row === option ? named : row)) };
+}
+
 /** Switching types keeps everything typed so far. "Any one of these" needs a second row. */
 export function withKind(fields: WishFields, kind: Kind): WishFields {
   const tooFew = kind === "any_one" && fields.options.length < 2;
@@ -167,6 +216,9 @@ export function withKind(fields: WishFields, kind: Kind): WishFields {
   const must = fields.terms.must || (kind === "similar" ? options[0]!.label : "");
   return { ...fields, kind, options, terms: { ...fields.terms, must } };
 }
+
+/** Whether several people can get one each. Otherwise, one of several things is for one person. */
+export const canRepeat = (kind: Kind) => kind !== "any_one" && kind !== "contribution";
 
 /** Whether an idea of this type leaves open what to buy, or is not about buying at all. */
 export const hasNoShops = (kind: Kind) => kind === "surprise" || kind === "contribution";
@@ -242,7 +294,8 @@ export function readFields(fields: WishFields): { wish: WishInput | null; errors
   const terms = TERMS[kind]
     .map((name) => ({ name, text: fields.terms[name] }))
     .filter(({ text }) => text.trim());
-  const wish = { kind, title, note, mostWanted, terms, tags, options };
+  const copies = canRepeat(kind) ? fields.copies : 1;
+  const wish = { kind, title, note, mostWanted, copies, terms, tags, options };
   return { wish: wishInput.parse(wish), errors };
 }
 
@@ -256,34 +309,6 @@ export function seenAt(
   const price = amountMinor === null ? null : { amountMinor, currency };
   const isAsSeen = seen && parseShopLink(url) === seen.url && isSamePrice(price, seen.price);
   return isAsSeen ? seen.at : undefined;
-}
-
-/** The idea as guests would see it if it were saved now, as far as it makes sense already. */
-export function previewOf(fields: WishFields) {
-  const { kind, title, note, mostWanted, currency } = fields;
-  const priceOf = (amount: string): Price | null => {
-    const amountMinor = parseAmount(amount);
-    return amountMinor === null ? null : { amountMinor, currency };
-  };
-  return {
-    kind: publicKind(kind),
-    title: title.trim() || "…",
-    note: note.trim(),
-    mostWanted,
-    terms: TERMS[kind]
-      .map((name) => ({ name, text: fields.terms[name].trim() }))
-      .filter(({ text }) => text),
-    options: rowsOf(fields).map(({ key, label, amount, offers }) => ({
-      id: key,
-      label: isLabelled(kind) ? label.trim() : "",
-      price: priceOf(amount),
-      offers: offers.flatMap((offer): OfferView[] => {
-        const url = parseShopLink(offer.url);
-        const seen = seenAt(offer, amount, currency);
-        return url ? [{ id: offer.key, url, price: priceOf(offer.amount), seenAt: seen }] : [];
-      }),
-    })),
-  };
 }
 
 /** A row that was added and left alone does not count. */

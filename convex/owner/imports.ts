@@ -8,7 +8,13 @@ import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/
 import { lookUp } from "../jobs/lookups.ts";
 import { looksAtShops } from "../lib/shopPages.ts";
 import { price } from "../lib/validators.ts";
-import { insertWish, listedWishes, optionsOf, saveOptions, wasShared } from "../lib/wishes.ts";
+import {
+  insertWish,
+  listedWishes,
+  optionsOf,
+  saveOptions,
+  showInFollowing,
+} from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
 import { check, draftKeyInput, refuse, refuseMore } from "./input.ts";
 import { release } from "./pictures.ts";
@@ -217,7 +223,7 @@ const asOption = ({ url, price, seenAt }: Doc<"batchRows">, label: string) => ({
 /**
  * Adds a row to an idea that is already on the list: as one more shop for one of its options, or
  * as an option of its own. Links that show the idea stay as they are until the organiser changes
- * them, so nothing has to be announced.
+ * them, unless they follow the list.
  */
 export const join = mutation({
   args: {
@@ -247,12 +253,12 @@ export const join = mutation({
     const joined = args.optionId
       ? { kind: wish.kind, options: withShop(current, args.optionId, row) }
       : { kind: "any_one", options: withOption(current, wish, row) };
-    if (joined.kind !== wish.kind && (await wasShared(ctx, wish))) throw refuse("kind_locked");
     const { title, note, mostWanted, terms, tags } = wish;
-    const edited = { title, note, mostWanted, terms, tags, ...joined };
+    const copies = joined.kind === wish.kind ? wish.copies : undefined;
+    const edited = { title, note, mostWanted, terms, tags, copies, ...joined };
     const { options, ...fields } = check(wishInput, edited);
     await ctx.db.patch("wishes", wish._id, { ...fields, revision: wish.revision + 1 });
-    await saveOptions(ctx, wish._id, options);
+    await showInFollowing(ctx, wish._id, await saveOptions(ctx, wish._id, options));
     await ctx.db.patch("batchRows", row._id, { wishId: wish._id, skipped: false });
     await updateDone(ctx, batch._id);
     return null;

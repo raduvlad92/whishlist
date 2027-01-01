@@ -9,7 +9,10 @@ import {
   openAddress,
   openLeosList,
   openPreview,
+  publishLink,
+  showOptions,
   signIn,
+  startSharing,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -59,8 +62,8 @@ test("changing the language keeps what was typed", async ({ page }) => {
   await page.getByLabel("What is it?").fill("A telescope");
   await page.getByLabel("Price in EUR").fill("12.50");
   await picker(page).selectOption("Deutsch");
-  await expect(heading(page, "Idee hinzufügen")).toBeVisible();
-  await expect(page).toHaveTitle("Idee hinzufügen · Wishlist");
+  await expect(heading(page, "Was wünscht sich Leo?")).toBeVisible();
+  await expect(page).toHaveTitle("Was wünscht sich Leo? · Wishlist");
   await expect(page.getByLabel("Was ist es?")).toHaveValue("A telescope");
   await button(page, "Speichern").click();
   // The names of parts of the page are German now, too.
@@ -75,14 +78,13 @@ test("changing the language keeps what was typed", async ({ page }) => {
 
 test("a link has a language, unless whoever opens it chose one", async ({ page, browser }) => {
   await openLeosList(page);
-  await page.getByRole("link", { name: "Create a link" }).click();
+  await startSharing(page);
+  await showOptions(page);
   await page.getByLabel("Name of the link").fill("Nonna");
-  await button(page, "Last day and language").click();
   await page.getByLabel("Language of the page").selectOption("Italiano");
-  await page.getByRole("checkbox", { name: "Moon" }).check();
   await openPreview(page);
   await expect(page.getByText("Language of the page: Italiano")).toBeVisible();
-  await button(page, "Create a link").click();
+  await publishLink(page);
   await expect(heading(page, "Nonna")).toBeVisible();
   await expect(page.getByText("Language of the page: Italiano")).toBeVisible();
   const field = page.getByLabel("Address of the link");
@@ -91,18 +93,18 @@ test("a link has a language, unless whoever opens it chose one", async ({ page, 
   // This browser prefers English.
   const guest = await openAddress(browser, await field.inputValue());
   await expect(guest).toHaveURL(/\/g\/[\w-]+$/);
-  await expect(guest.getByRole("button", { name: "Lo regalo io: One space puzzle" })).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Lo regalo io: Moon" })).toBeVisible();
   await speaks(guest, "it");
   await guest.goto("/my-gifts");
   await speaks(guest, "it");
   await guest.goBack();
   await picker(guest).selectOption("Deutsch");
   await expect(
-    guest.getByRole("button", { name: "Das schenke ich: One space puzzle" }),
+    guest.getByRole("button", { name: "Das schenke ich: Moon" }),
   ).toBeVisible();
   await guest.reload();
   await expect(
-    guest.getByRole("button", { name: "Das schenke ich: One space puzzle" }),
+    guest.getByRole("button", { name: "Das schenke ich: Moon" }),
   ).toBeVisible();
 });
 

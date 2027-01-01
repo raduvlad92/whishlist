@@ -21,7 +21,7 @@ test.afterEach(async ({ browser }) => {
 const SHOP = "https://toys.example/products";
 const ABOUT = "It comes in a box with a ribbon.";
 const filled = (page: Page) =>
-  page.getByText("We’ve filled in what was missing. Please check it.", { exact: true });
+  page.getByText("Filled in. Please check it.", { exact: true });
 const pictureOf = (within: Page | Locator, title: string) =>
   within.getByRole("img", { name: `Picture of ${title}`, exact: true });
 
@@ -34,13 +34,12 @@ const expectShape = async (picture: Locator, isWide: boolean) => {
 test("a link is enough for a whole idea", async ({ page }) => {
   await openLeosList(page);
   await page.getByRole("link", { name: "Add with details" }).click();
-  await button(page, "Add a shop link").click();
-  const link = page.getByLabel("Shop link 1", { exact: true });
+  const link = page.getByLabel("Link from a shop", { exact: true });
   await link.fill(`${SHOP}/space-rocket?utm_source=chat`);
   await expect(filled(page)).toBeVisible({ timeout: 15_000 });
   const title = "Space rocket, from the shop";
   await expect(page.getByLabel("What is it?")).toHaveValue(title);
-  await expect(page.getByLabel("Note for guests")).toHaveValue(ABOUT);
+  await expect(page.getByLabel("Anything else to know?")).toHaveValue(ABOUT);
   await expect(page.getByLabel("Price in EUR")).toHaveValue("19.99");
   const picture = pictureOf(page.locator("form"), title);
   await expectShape(picture, true);
@@ -48,9 +47,9 @@ test("a link is enough for a whole idea", async ({ page }) => {
   await expectAccessible(page);
 
   // The shop has two, and after the last one comes the first one again.
-  await button(page, "Another one from the shop").click();
+  await button(page, "Next one").click();
   await expectShape(picture, false);
-  await button(page, "Another one from the shop").click();
+  await button(page, "Next one").click();
   await expectShape(picture, true);
 
   await button(page, "Save").click();
@@ -59,30 +58,29 @@ test("a link is enough for a whole idea", async ({ page }) => {
   await expectLoaded(row.locator("img"));
   await openIdea(page, title);
   await expect(link).toHaveValue(`${SHOP}/space-rocket`);
-  await expect(page.getByText(/^€19\.99 · Seen on \w+ \d+, \d{4}$/)).toBeVisible();
+  await expect(page.getByText(/^Seen on \w+ \d+, \d{4}$/)).toBeVisible();
 });
 
 test("what was typed first stays, and some pages say less", async ({ page }) => {
   await openLeosList(page);
   await page.getByRole("link", { name: "Add with details" }).click();
   await page.getByLabel("What is it?").fill("A rocket");
-  await page.getByLabel("Note for guests").fill("The red one.");
-  await button(page, "Add a shop link").click();
-  const link = page.getByLabel("Shop link 1", { exact: true });
+  await page.getByLabel("Anything else to know?").fill("The red one.");
+  const link = page.getByLabel("Link from a shop", { exact: true });
   await link.fill(`${SHOP}/plain-rocket-sizes`);
   await expect(
-    page.getByText(/^We’ve filled in what was missing.* This is the lowest price\./),
+    page.getByText(/^Filled in\..* This is the lowest price\./),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("What is it?")).toHaveValue("A rocket");
-  await expect(page.getByLabel("Note for guests")).toHaveValue("The red one.");
+  await expect(page.getByLabel("Anything else to know?")).toHaveValue("The red one.");
   await expect(page.getByLabel("Price in EUR")).toHaveValue("19.99");
   await expect(page.getByLabel("Add a picture")).toBeVisible();
-  await expect(button(page, "Another one from the shop")).toHaveCount(0);
+  await expect(button(page, "Next one")).toHaveCount(0);
 
   // A shop that wants to be left alone is never asked.
   await link.fill("https://www.amazon.de/dp/B0000000000");
   await expect(page.getByText("We can’t look at this shop’s pages.")).toBeVisible();
-  await expect(button(page, "Fill in from the shop’s page")).toHaveCount(0);
+  await expect(button(page, "Fill in from the shop")).toHaveCount(0);
   await link.fill(`${SHOP}/rocket-forbidden`);
   await expect(page.getByText("We couldn’t read the shop’s page.")).toBeVisible();
   await expectAccessible(page);
@@ -100,8 +98,7 @@ test("a link that was saved already is only looked at when asked", async ({ page
   await openLeosList(page);
   await page.getByRole("link", { name: "Add with details" }).click();
   await page.getByLabel("What is it?").fill("A rocket");
-  await button(page, "Add a shop link").click();
-  const link = page.getByLabel("Shop link 1", { exact: true });
+  const link = page.getByLabel("Link from a shop", { exact: true });
   await link.fill(`${SHOP}/rocket-gone`);
   await expect(page.getByText("We couldn’t read the shop’s page.")).toBeVisible();
   await link.fill(`${SHOP}/slow-rocket`);
@@ -114,7 +111,7 @@ test("a link that was saved already is only looked at when asked", async ({ page
   await link.focus();
   await link.blur();
   await expect(page.getByText("Looking at the shop’s page…")).toHaveCount(0);
-  await button(page, "Fill in from the shop’s page").click();
+  await button(page, "Fill in from the shop").click();
   await expect(page.getByText("Looking at the shop’s page…")).toBeVisible();
   await expect(filled(page)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Price in EUR")).toHaveValue("19.99");
@@ -125,7 +122,7 @@ test("a private idea is filled in as well", async ({ page }) => {
   await signIn(page, someone());
   await page.getByRole("link", { name: "Save an idea" }).click();
   await page.getByLabel("Who is it for?").fill("Anna");
-  await page.getByLabel("Shop link").fill(`${SHOP}/silver-ring`);
+  await page.getByLabel("Link from a shop").fill(`${SHOP}/silver-ring`);
   await expect(filled(page)).toBeVisible({ timeout: 15_000 });
   const title = "Silver ring, from the shop";
   await expectShape(pictureOf(page.locator("form"), title), true);

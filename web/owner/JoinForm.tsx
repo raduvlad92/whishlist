@@ -132,6 +132,5 @@ function alternativeTo(wish: OwnWish | undefined, row: BatchRow): string | undef
   if (wish?.kind === "similar" || wish?.kind === "experience") {
     return m.join_not_product({ title: wish.title });
   }
-  if (wish?.kind === "exact" && wish.kindLocked) return m.join_locked({ title: wish.title });
   return row.title ? undefined : m.row_unnamed();
 }

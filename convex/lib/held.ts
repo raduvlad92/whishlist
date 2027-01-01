@@ -3,8 +3,9 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
 /**
- * Everything that still counts for an idea: at most one gift, or the pledges for a contribution in
- * the order they were made. What guests let go of is never read here, because that can be a lot.
+ * Everything that still counts for an idea: the gift, one for each person if several can get it, or
+ * the pledges for a contribution in the order they were made. What guests let go of is never read
+ * here, because that can be a lot.
  */
 export async function heldFor(ctx: QueryCtx, wishId: Id<"wishes">): Promise<Doc<"commitments">[]> {
   const held = await Promise.all(

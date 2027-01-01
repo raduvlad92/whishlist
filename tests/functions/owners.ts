@@ -32,12 +32,12 @@ export const party: ListFields = {
 
 /** The part of an idea that its form saves. It never says when a shop showed a price. */
 export function editable(wish: Omit<OwnWish, "id" | "revision">) {
-  const { kind, title, note, mostWanted, terms, tags } = wish;
+  const { kind, title, note, mostWanted, terms, tags, copies } = wish;
   const options = wish.options.map(({ offers, ...option }) => ({
     ...option,
     offers: offers.map(({ id, url, price }) => ({ id, url, price })),
   }));
-  return { kind, title, note, mostWanted, terms, tags, options };
+  return { kind, title, note, mostWanted, terms, tags, copies, options };
 }
 
 /** Leo's list, its organiser, and a second organiser who has nothing to do with it. */

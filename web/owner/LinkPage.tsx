@@ -7,10 +7,11 @@ import { selectedWishes } from "../../shared/selection.ts";
 import { shopHost } from "../../shared/shopLink.ts";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
-import { AddressField, addressToShare } from "../ui/AddressField.tsx";
+import { AddressField } from "../ui/AddressField.tsx";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { contact } from "../ui/contact.ts";
 import { Icon, type IconName } from "../ui/Icon.tsx";
+import { addressToShare } from "../ui/passOn.ts";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { amountOf } from "../ui/words.ts";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
@@ -22,6 +23,9 @@ import { Loading, Notice, Screen, useNews } from "./Screen.tsx";
 import { Thumb } from "./Thumb.tsx";
 
 export type OwnShare = NonNullable<FunctionReturnType<typeof api.owner.shares.get>>;
+
+/** What the page where links are made says when it leads here. */
+type News = { isNew: boolean; isCopied: boolean; isChanged: boolean };
 
 /** One link: passing it on, what it shows, replacing it and turning it off. */
 export function LinkPage() {
@@ -44,10 +48,11 @@ export function LinkPage() {
 
 function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
   const [status, setStatus] = useState("");
-  const { isNew, isChanged } = useNews<{ isNew: boolean; isChanged: boolean }>();
+  const { isNew, isCopied, isChanged } = useNews<News>();
   const [saved, setSaved] = useState("");
   // After the page appeared, because screen readers only notice changes to a region they know.
   useEffect(() => setSaved(isChanged ? m.saved() : ""), [isChanged]);
+  useEffect(() => void (isCopied && setStatus(m.copied())), [isCopied]);
   const { expiresAt, selection, cap, suspended } = share;
   const shown = selectedWishes(list.wishes, selection, cap);
   const held = heldBack(selectedWishes(list.wishes, selection, null), shown);
@@ -87,7 +92,14 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
           </div>
         ) : (
           <div className="rounded-md bg-surface p-5 shadow-sheet">
-            {isNew && <p className="mb-4 text-xl font-extrabold text-balance">{m.link_ready()}</p>}
+            {isNew && (
+              <p className="mb-4 flex items-center gap-2 text-xl font-extrabold text-balance">
+                <span className="rounded-full bg-accent p-1.5 text-on-accent motion-safe:animate-pop">
+                  <Icon name="check" className="size-5 stroke-3" />
+                </span>
+                {m.link_ready()}
+              </p>
+            )}
             {/* A new version is a new link, so everything about the old one is forgotten. */}
             <Address
               key={share.version}
@@ -126,7 +138,6 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
               {m.change_link()}
             </Link>
           </div>
-          {isOpen && <p className="mt-2 text-muted">{m.change_link_hint()}</p>}
           {share.greeting && (
             <p className="mt-4 rounded-md bg-tint px-4 py-3 text-lg leading-snug wrap-anywhere whitespace-pre-line">
               {share.greeting}
@@ -135,6 +146,12 @@ function ActiveLink({ list, share }: { list: OwnList; share: OwnShare }) {
           {shown.length === 0 && <p className="mt-4 text-muted">{m.link_shows_nothing()}</p>}
           {cap && <p className="mt-4">{m.link_cap_is({ amount: amountOf(cap) })}</p>}
           <Contents ideas={contentsOf(shown)} />
+          {isOpen && (
+            <p className="mt-3 flex items-center gap-2 text-muted">
+              <Icon name={share.follows ? "plus" : "hidden"} className="size-4 text-accent" />
+              {share.follows ? m.follows_on() : m.follows_off()}
+            </p>
+          )}
           {cap && held.length > 0 && (
             <div className="mt-5">
               <h3 className="text-lg font-extrabold">{m.held_title()}</h3>

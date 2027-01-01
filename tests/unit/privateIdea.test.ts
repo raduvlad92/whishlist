@@ -59,6 +59,7 @@ test("a copy has room for nothing but what guests may know", () => {
   const { wish } = readFields(fieldsFrom(copyable(all), "EUR"));
   expect(wish).toEqual({
     kind: "exact",
+    copies: 1,
     title: "Ring",
     note: null,
     mostWanted: false,

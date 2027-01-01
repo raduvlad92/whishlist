@@ -11,6 +11,16 @@ export const isHeld = (state: CommitmentState) => HELD.some((held) => held === s
 /** For one contribution. Everything that shows or checks it reads all of them at once. */
 export const MAX_PLEDGES = 200;
 
+/** How many people can get an idea, each one of their own. "any" is for as many as want to. */
+export type Copies = number | "any";
+
+/** How many more people can get one. */
+export function copiesLeft(copies: Copies, taken: number): Copies {
+  // As with pledges, everything that shows or checks them reads all of them at once.
+  if (copies === "any") return taken < MAX_PLEDGES ? "any" : 0;
+  return Math.max(0, copies - taken);
+}
+
 /** A guest may leave a name for the organiser. A first name, a nickname or "Leo's aunt" is enough. */
 export const GUEST_NAME_LENGTH = 40;
 

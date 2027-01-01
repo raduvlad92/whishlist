@@ -9,9 +9,13 @@ import {
   openAddress,
   openIdea,
   openLeosList,
+  quickAdd,
   returnToTab,
-  saveForLinks,
-  saveLink,
+  save,
+  showIdeas,
+  shownTo,
+  startSharing,
+  unfold,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -26,19 +30,19 @@ test("a new idea reaches a link with one press, and leaves it the same way", asy
   const guest = await openAddress(browser, addressOf(links.class));
   await expect(heading(guest, "One space puzzle")).toBeVisible();
 
-  await page.getByLabel("New idea").fill("A telescope");
+  await quickAdd(page).fill("A telescope");
   await button(page, "Add").click();
-  // Nobody sees it until the organiser says so.
-  const news = page.getByText("1 new idea is not in any link yet: A telescope");
+  // These links don't follow the list, so nobody sees it until the organiser says so.
+  const news = page.getByText("Only you can see this so far: A telescope");
   await expect(news).toBeVisible();
   await returnToTab(guest);
   await expect(heading(guest, "One space puzzle")).toBeVisible();
   await expect(heading(guest, "A telescope")).toHaveCount(0);
 
-  await button(page, "Show in Class parents").press("Enter");
-  await expect(page.getByText("Shown in Class parents")).toBeVisible();
-  await expect(button(page, "Hide in Class parents")).toBeFocused();
-  await expect(button(page, "Show in Family")).toBeVisible();
+  await button(page, "Show to Class parents").press("Enter");
+  await expect(page.getByText("Class parents can see it")).toBeVisible();
+  await expect(button(page, "Hide from Class parents")).toBeFocused();
+  await expect(button(page, "Show to Family")).toBeVisible();
   await expect(news).toHaveCount(0);
   await expect(ideaRow(page, "A telescope")).not.toContainText("Only you see this");
   await expectAccessible(page);
@@ -48,95 +52,73 @@ test("a new idea reaches a link with one press, and leaves it the same way", asy
   await expect(heading(grandma, "One space puzzle")).toBeVisible();
   await expect(heading(grandma, "A telescope")).toHaveCount(0);
 
-  await button(page, "Hide in Class parents").click();
-  await expect(button(page, "Show in Class parents")).toBeVisible();
+  await button(page, "Hide from Class parents").click();
+  await expect(button(page, "Show to Class parents")).toBeVisible();
   await returnToTab(guest);
   await expect(heading(guest, "A telescope")).toHaveCount(0);
 });
 
 test("new ideas wait together until somebody decides about them", async ({ page, browser }) => {
   const { links } = await openLeosList(page);
-  await page.getByLabel("New idea").fill("A telescope");
+  await quickAdd(page).fill("A telescope\nA kite");
   await button(page, "Add").click();
-  await expect(ideaRow(page, "A telescope")).toBeVisible();
-
-  // What was typed goes along to the page with everything else, and so does the first idea.
-  await page.getByLabel("New idea").fill("A kite\nA ball");
-  await page.getByRole("link", { name: "Add with details" }).click();
-  await expect(page.getByLabel("What is it?")).toHaveValue("A kite");
-  await button(page, "Save").click();
-  await expect(
-    page.getByText("2 new ideas are not in any link yet: A telescope, A kite"),
-  ).toBeVisible();
-  await expect(page.getByLabel("New idea")).toHaveValue("A ball");
+  await expect(page.getByText("Only you can see this so far: A telescope, A kite")).toBeVisible();
   await expectAccessible(page);
-  await button(page, "Show these 2 in Family").click();
-  await expect(page.getByText("Shown in Family")).toBeVisible();
+  await button(page, "Show these 2 to Family").click();
+  await expect(page.getByText("Family can see it")).toBeVisible();
   const grandma = await openAddress(browser, addressOf(links.family));
   await expect(heading(grandma, "A telescope")).toBeVisible();
   await expect(heading(grandma, "A kite")).toBeVisible();
 
-  // The next one starts over, because the others have found their link.
-  await button(page, "Add").click();
-  await expect(page.getByText("1 new idea is not in any link yet: A ball")).toBeVisible();
-  await button(page, "Show in Family").click();
-  await expect(page.getByText("Shown in Family")).toBeVisible();
+  // What was typed goes along to the page with everything else. The rest of it waits.
+  await quickAdd(page).fill("A drum\nA ball");
+  await page.getByRole("link", { name: "Add with details" }).click();
+  await expect(page.getByLabel("What is it?")).toHaveValue("A drum");
+  await shownTo(page, "Family").check();
+  await save(page);
+  await expect(ideaRow(page, "A drum")).toContainText("Saved");
+  await expect(quickAdd(page)).toHaveValue("A ball");
+  // That page asked already who can see it.
+  await expect(page.getByText(/^Only you can see this so far/)).toHaveCount(0);
+  await returnToTab(grandma);
+  await expect(heading(grandma, "A drum")).toBeVisible();
 
-  // Links never show new shops by themselves, so without a tick the idea is only half there.
-  await page.getByRole("link", { name: "Add its price or shop" }).click();
-  await button(page, "Add a shop link").click();
-  await page.getByLabel("Shop link 1").fill("https://shop.example.com/ball");
-  await saveForLinks(page);
-  await expect(page.getByText("Only part of “A ball” is shown so far.")).toBeVisible();
-  await expect(ideaRow(page, "A ball")).toContainText("Only part of it is shown");
-  await expectAccessible(page);
-  await button(page, "Show in Family").click();
-  await expect(ideaRow(page, "A ball")).not.toContainText("Only part of it is shown");
-
-  // Creating or changing a link is a decision about everything on the list.
-  await page.getByLabel("New idea").fill("A drum");
+  // Changing a link is a decision about everything on the list.
   await button(page, "Add").click();
-  await expect(page.getByText("1 new idea is not in any link yet: A drum")).toBeVisible();
+  await expect(page.getByText("Only you can see this so far: A ball")).toBeVisible();
   await page.getByRole("link", { name: "Family", exact: true }).click();
-  await page.getByRole("link", { name: "Change what it shows" }).click();
-  await saveLink(page);
+  await page.getByRole("link", { name: "Change", exact: true }).click();
+  await save(page);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await backToLeosList(page);
-  await expect(ideaRow(page, "A drum")).toContainText("Only you see this");
-  await expect(page.getByText("1 new idea is not in any link yet: A drum")).toHaveCount(0);
+  await expect(ideaRow(page, "A ball")).toContainText("Only you see this");
+  await expect(page.getByText(/^Only you can see this so far/)).toHaveCount(0);
 });
 
-test("the page of an idea says which links show it, and changes that at once", async ({
-  page,
-  browser,
-}) => {
+test("the form of an idea decides who can see it", async ({ page, browser }) => {
   const { links } = await openLeosList(page);
   await openIdea(page, "One space puzzle");
-  const shownIn = page.getByRole("region", { name: "Where it is shown" });
-  const inLink = (name: string) => shownIn.getByRole("listitem").filter({ hasText: name });
-  await expect(inLink("Class parents")).toContainText("Only part of it is shown");
-  await expect(inLink("Family")).toContainText("Shown");
+  await expect(shownTo(page, "Class parents")).toBeChecked();
+  await expect(page.getByText("Only part of it is shown")).toBeVisible();
+  await shownTo(page, "Family").uncheck();
+  // Off and on again means all of it.
+  await shownTo(page, "Class parents").uncheck();
+  await shownTo(page, "Class parents").check();
+  await expect(page.getByText("Only part of it is shown")).toHaveCount(0);
   await expectAccessible(page);
 
-  await button(page, "Hide Family").click();
-  await expect(inLink("Family")).toContainText("Not shown");
+  const guest = await openAddress(browser, addressOf(links.class));
+  await expect(heading(guest, "One space puzzle")).toBeVisible();
+  await expect(guest.getByText("Galaxy")).toHaveCount(0);
+  await save(page);
+  await expect(ideaRow(page, "One space puzzle")).toContainText("Saved");
+  await returnToTab(guest);
+  await expect(guest.getByText("Galaxy")).toBeVisible();
   const grandma = await openAddress(browser, addressOf(links.family));
   await expect(grandma.getByText("No ideas available right now.")).toBeVisible();
   await expectAccessible(grandma);
-
-  await button(page, "Show all of it Class parents").click();
-  await expect(button(page, "Hide Class parents")).toBeVisible();
-  const guest = await openAddress(browser, addressOf(links.class));
-  await expect(guest.getByText("Galaxy")).toBeVisible();
-
-  // It has nothing to do with the form next to it, which is still unsaved.
-  await page.getByLabel("What is it?").fill("A puzzle");
-  await button(page, "Show Family").click();
-  await expect(button(page, "Hide Family")).toBeVisible();
-  await expect(page.getByLabel("What is it?")).toHaveValue("A puzzle");
-  await saveForLinks(page);
-  await expect(ideaRow(page, "A puzzle")).toContainText("Saved");
-  await returnToTab(grandma);
-  await expect(heading(grandma, "A puzzle")).toBeVisible();
+  await openIdea(page, "One space puzzle");
+  await expect(shownTo(page, "Family")).not.toBeChecked();
 });
 
 test("what was typed is still there after a look at another page", async ({ page }) => {
@@ -161,13 +143,17 @@ test("what was typed is still there after a look at another page", async ({ page
 
   // The choices for a link are kept as well.
   await backToLeosList(page);
-  await page.getByRole("link", { name: "Create a link" }).click();
-  await page.getByRole("checkbox", { name: "Ball" }).check();
-  await page.getByLabel("Greeting (optional)").fill("Thank you!");
+  await startSharing(page);
+  await showIdeas(page);
+  await page.getByRole("checkbox", { name: "Ball" }).uncheck();
+  await unfold(page, "Add a greeting");
+  await page.getByLabel("Greeting", { exact: true }).fill("Thank you!");
   await backToLeosList(page);
-  await page.getByRole("link", { name: "Create a link" }).click();
-  await expect(page.getByRole("checkbox", { name: "Ball" })).toBeChecked();
-  await expect(page.getByLabel("Greeting (optional)")).toHaveValue("Thank you!");
+  await startSharing(page);
+  await showIdeas(page);
+  await expect(page.getByRole("checkbox", { name: "Ball" })).not.toBeChecked();
+  await unfold(page, /^Greeting/);
+  await expect(page.getByLabel("Greeting", { exact: true })).toHaveValue("Thank you!");
 });
 
 test("an address that leads nowhere says so", async ({ page }) => {

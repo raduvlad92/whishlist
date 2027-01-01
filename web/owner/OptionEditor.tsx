@@ -8,13 +8,12 @@ import { AmountField } from "../ui/AmountField.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
-import { amountOf, seenText } from "../ui/words.ts";
+import { seenText } from "../ui/words.ts";
 import { type RowPage, ShopPage, type useShopPages } from "./useShopPages.tsx";
 import {
   emptyOffer,
   emptyOption,
   hasNoShops,
-  isLabelled,
   type OfferRow,
   type OptionErrors,
   type OptionRow,
@@ -28,39 +27,39 @@ type Props = {
   fields: WishFields;
   errors: WishErrors | null;
   shops: Shops;
+  /** Keys of rows whose price was just filled in. */
+  filled: string[];
+  /** Nobody has done this yet, so it says what a link is good for. */
+  isNew: boolean;
+  /** Whether a shop's page could still say something. */
+  isLacking: boolean;
   onChange: (changed: Pick<WishFields, "options">) => void;
 };
 type Shops = Pick<ReturnType<typeof useShopPages>, "rowFor">;
 
-/** What exactly the idea is, or everything that would do. */
-export function OptionEditor({ fields, errors, shops, onChange }: Props) {
+/** Where to get the idea and for how much, or the same about everything that would do. */
+export function OptionEditor({ fields, errors, onChange, ...rest }: Props) {
   const rows = rowsOf(fields);
   const list = useRows(rows, (options) => onChange({ options }));
-  // With several options, each one is a box of its own already.
-  const isBoxed = isLabelled(fields.kind) && fields.kind !== "exact";
-  const editor = (row: OptionRow, label: string | null, hint?: string, remove?: ReactNode) => (
+  /** Those that came later unfold. The others were there from the start. */
+  const [atFirst] = useState(rows.length);
+  const editor = (row: OptionRow) => (
     <OptionFields
+      {...rest}
       kind={fields.kind}
       row={row}
-      label={label}
-      hint={hint}
       currency={fields.currency}
       errors={errors?.options[row.key]}
-      pages={shops}
-      isBoxed={isBoxed}
       onChange={(changed) =>
         // All rows, not only the visible ones: the rest stays in case they switch back.
         onChange({ options: withChange(fields.options, row.key, changed) })
       }
-    >
-      {remove}
-    </OptionFields>
+    />
   );
 
-  if (fields.kind === "exact") return editor(rows[0]!, m.details(), m.details_hint());
-  if (!isLabelled(fields.kind)) return editor(rows[0]!, null, m.price_hint());
+  if (fields.kind !== "any_one") return editor(rows[0]!);
   return (
-    <>
+    <div className="grid gap-4">
       {rows.map((row, index) => {
         const name = m.option_number({ number: index + 1 });
         return (
@@ -68,18 +67,33 @@ export function OptionEditor({ fields, errors, shops, onChange }: Props) {
             key={row.key}
             role="group"
             aria-label={name}
-            className="rounded-md bg-surface p-4 shadow-sheet"
+            className={`grid gap-3 rounded-md bg-tint p-3 ${index < atFirst ? "" : "motion-safe:animate-unfold"}`}
           >
-            {editor(
-              row,
-              name,
-              undefined,
-              rows.length > 2 && (
-                <Button look="plain" onClick={() => list.remove(row.key)}>
-                  <Icon name="remove" />
-                  {m.remove_option({ number: index + 1 })}
-                </Button>
-              ),
+            <Field label={name} error={errors?.options[row.key]?.label}>
+              {(control) => (
+                <input
+                  {...control}
+                  value={row.label}
+                  maxLength={120}
+                  autoComplete="off"
+                  onChange={(event) =>
+                    onChange({
+                      options: withChange(fields.options, row.key, { label: event.target.value }),
+                    })
+                  }
+                />
+              )}
+            </Field>
+            {editor(row)}
+            {rows.length > 2 && (
+              <Button
+                look="plain"
+                className="-my-1.5 -ml-2 justify-self-start"
+                onClick={() => list.remove(row.key)}
+              >
+                <Icon name="remove" />
+                {m.remove_option({ number: index + 1 })}
+              </Button>
             )}
           </div>
         );
@@ -87,15 +101,15 @@ export function OptionEditor({ fields, errors, shops, onChange }: Props) {
       {rows.length < LIMITS.optionsPerWish && (
         <Button
           ref={list.adder}
-          look="secondary"
-          className="justify-self-start"
+          look="quiet"
+          className="-ml-2 justify-self-start"
           onClick={() => onChange({ options: [...rows, emptyOption()] })}
         >
           <Icon name="plus" />
           {m.add_option()}
         </Button>
       )}
-    </>
+    </div>
   );
 }
 
@@ -114,77 +128,69 @@ function useRows<Row extends { key: string }>(rows: Row[], onChange: (rows: Row[
   };
 }
 
-type OptionFieldsProps = {
+type OptionFieldsProps = Pick<Props, "shops" | "filled" | "isNew" | "isLacking"> & {
   kind: Kind;
   row: OptionRow;
-  /** Null if this type has nothing to say about an option. */
-  label: string | null;
-  hint?: string | undefined;
   currency: Currency;
   errors: OptionErrors | undefined;
-  pages: Shops;
-  isBoxed: boolean;
   onChange: (changed: Partial<OptionRow>) => void;
-  /** For taking the option away. */
-  children: ReactNode;
 };
 
-function OptionFields(props: OptionFieldsProps) {
-  const { kind, row, label, hint, currency, errors, onChange } = props;
+function OptionFields({ kind, row, currency, errors, onChange, ...props }: OptionFieldsProps) {
   const shops = useRows(row.offers, (offers) => onChange({ offers }));
+  /** The one that was just asked for. */
+  const [added, setAdded] = useState<string | null>(null);
+  const price = (
+    <AmountField
+      label={amountLabel(kind, currency)}
+      icon="tag"
+      error={errors?.amount}
+      isFilled={props.filled.includes(row.key)}
+      value={row.amount}
+      onChange={(amount) => onChange({ amount })}
+    />
+  );
+  if (hasNoShops(kind)) return price;
+  const isWebsite = kind === "experience";
+  const canAdd = row.offers.length < LIMITS.offersPerOption && row.offers.every(({ url }) => url.trim());
+  const adder = canAdd && (
+    <Button
+      ref={shops.adder}
+      look="quiet"
+      className="-mr-2 ml-auto"
+      onClick={() => {
+        const offer = emptyOffer();
+        setAdded(offer.key);
+        onChange({ offers: [...row.offers, offer] });
+      }}
+    >
+      <Icon name="plus" className="size-4" />
+      {isWebsite ? m.add_website() : m.add_shop()}
+    </Button>
+  );
   return (
-    <div>
-      <div className={columns}>
-        {label !== null && (
-          <Field label={label} hint={hint} error={errors?.label}>
-            {(control) => (
-              <input
-                {...control}
-                value={row.label}
-                maxLength={120}
-                autoComplete="off"
-                onChange={(event) => onChange({ label: event.target.value })}
-              />
-            )}
-          </Field>
-        )}
-        <AmountField
-          label={amountLabel(kind, currency)}
-          // A hint beside a hint, so that both inputs start at the same height.
-          hint={hint && (kind === "contribution" ? m.target_hint() : m.price_hint())}
-          error={errors?.amount}
-          value={row.amount}
-          onChange={(amount) => onChange({ amount })}
-        />
-      </div>
+    <div className="grid gap-4">
       {row.offers.map((offer, index) => (
         <OfferFields
           key={offer.key}
           kind={kind}
           row={offer}
           number={index + 1}
-          currency={currency}
-          usualAmount={row.amount}
+          isOnly={row.offers.length === 1}
+          isAdded={offer.key === added}
+          // The price of the idea is beside its first shop, and any other shop can have its own.
+          price={index === 0 && price}
+          seenAt={seenAt(offer, row.amount, currency)}
           errors={errors?.offers[offer.key]}
-          page={props.pages.rowFor(offer.key)}
-          isInBox={props.isBoxed}
+          page={props.shops.rowFor(offer.key)}
+          hint={props.isNew && !offer.url && !isWebsite ? m.shop_link_magic() : undefined}
+          isLacking={props.isLacking}
           onChange={(changed) => onChange({ offers: withChange(row.offers, offer.key, changed) })}
           onRemove={() => shops.remove(offer.key)}
-        />
+        >
+          {index === row.offers.length - 1 && adder}
+        </OfferFields>
       ))}
-      <div className="-mx-2 mt-2 -mb-1 flex flex-wrap justify-between empty:hidden">
-        {!hasNoShops(kind) && row.offers.length < LIMITS.offersPerOption && (
-          <Button
-            ref={shops.adder}
-            look="quiet"
-            onClick={() => onChange({ offers: [...row.offers, emptyOffer()] })}
-          >
-            <Icon name="plus" className="size-4" />
-            {kind === "experience" ? m.add_website() : m.add_shop()}
-          </Button>
-        )}
-        {props.children}
-      </div>
     </div>
   );
 }
@@ -194,50 +200,54 @@ function amountLabel(kind: Kind, currency: Currency): string {
   return kind === "surprise" ? m.budget_in({ currency }) : m.price_in({ currency });
 }
 
-const columns = "grid gap-4 sm:grid-cols-[1fr_12rem]";
-
 type OfferFieldsProps = {
   kind: Kind;
   row: OfferRow;
   number: number;
-  currency: Currency;
-  usualAmount: string;
+  isOnly: boolean;
+  isAdded: boolean;
+  price: ReactNode;
+  /** When the shop had this price, if it did. */
+  seenAt: number | undefined;
+  hint: string | undefined;
   errors: OptionErrors["offers"][string] | undefined;
   page: RowPage;
-  /** A line is enough there to set it apart. */
-  isInBox: boolean;
+  isLacking: boolean;
   onChange: (changed: Partial<OfferRow>) => void;
   onRemove: () => void;
+  /** For adding another one. */
+  children: ReactNode;
 };
 
 function OfferFields(props: OfferFieldsProps) {
-  const { kind, row, number, currency, errors, page, onChange, onRemove } = props;
+  const { kind, row, number, isOnly, price, errors, page, onChange } = props;
   /** What it was when the form opened. Only a new link is looked at without being asked. */
   const [saved] = useState(row.url);
   const isWebsite = kind === "experience";
-  // Whoever has saved one already knows how it works.
-  const isNew = row.id === null;
-  const at = seenAt(row, props.usualAmount, currency);
-  const seen = at && row.seen?.price && `${amountOf(row.seen.price)} · ${seenText(at)}`;
+  const first = isWebsite ? m.website_first() : m.shop_link_first();
+  const other = isWebsite ? m.website_link({ number }) : m.shop_link({ number });
+  // The price of the only shop is that of the idea, unless they were different once.
+  const hasOwnPrice = !isOnly || row.amount !== "";
+  const remove = (
+    <Button look="plain" className="-ml-2" onClick={props.onRemove}>
+      <Icon name="remove" />
+      {isWebsite ? m.remove_website({ number }) : m.remove_shop({ number })}
+    </Button>
+  );
   return (
-    <div
-      className={
-        props.isInBox
-          ? "mt-5 border-t border-line pt-4"
-          : "mt-4 rounded-md bg-surface px-4 pt-3.5 pb-1.5 shadow-sheet"
-      }
-    >
-      <div className={columns}>
+    <div>
+      <div className={price || hasOwnPrice ? "grid items-start gap-4 sm:grid-cols-[1fr_12rem]" : ""}>
         <Field
-          label={isWebsite ? m.website_link({ number }) : m.shop_link({ number })}
-          hint={isNew ? (isWebsite ? m.website_link_hint() : m.shop_link_hint()) : undefined}
+          label={number === 1 ? first : other}
+          icon="link"
+          isBusy={page.isLooking(row.url)}
+          hint={props.hint}
           error={errors?.url}
         >
           {(control) => (
             <input
               {...control}
-              // Only a row that was just added is still empty when it appears.
-              autoFocus={!row.url}
+              autoFocus={props.isAdded}
               type="url"
               value={row.url}
               autoComplete="off"
@@ -249,21 +259,25 @@ function OfferFields(props: OfferFieldsProps) {
             />
           )}
         </Field>
-        <AmountField
-          label={m.shop_price({ currency })}
-          hint={isNew ? m.shop_price_hint() : undefined}
-          error={errors?.amount}
-          placeholder={props.usualAmount && m.as_above()}
-          value={row.amount}
-          onChange={(amount) => onChange({ amount })}
-        />
+        {price}
+        {hasOwnPrice && (
+          <AmountField
+            label={m.shop_price()}
+            error={errors?.amount}
+            className={price ? "sm:col-start-2" : ""}
+            value={row.amount}
+            onChange={(amount) => onChange({ amount })}
+          />
+        )}
       </div>
-      {seen && <p className="mt-2 text-muted">{seen}</p>}
-      <ShopPage url={row.url} row={page}>
-        <Button look="plain" onClick={onRemove}>
-          <Icon name="remove" />
-          {isWebsite ? m.remove_website({ number }) : m.remove_shop({ number })}
-        </Button>
+      <ShopPage
+        url={row.url}
+        row={page}
+        otherwise={props.seenAt !== undefined && seenText(props.seenAt)}
+        isLacking={props.isLacking}
+      >
+        {!isOnly && remove}
+        {props.children}
       </ShopPage>
     </div>
   );

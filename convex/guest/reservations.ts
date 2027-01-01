@@ -1,8 +1,9 @@
 import { v } from "convex/values";
 import { internalMutation } from "../_generated/server";
-import { announceAvailability, onLink } from "../lib/shares.ts";
-import { getSlot } from "../lib/slots.ts";
-import { openReceipt } from "./access.ts";
+import { copiesLeft } from "../../shared/commitments.ts";
+import { onLink } from "../lib/shares.ts";
+import { fillSlot, getSlot, holdersOf } from "../lib/slots.ts";
+import { ownGift } from "./access.ts";
 import {
   beginTaking,
   commit,
@@ -18,7 +19,8 @@ import {
  *
  * All competing attempts read and write the same `wishSlots` row, whatever link or option they
  * came through. Convex runs conflicting mutations one after the other, so every attempt after
- * the first finds the slot taken. Attempts that lose write nothing, and an attempt that wins
+ * the first finds the slot taken. If several people can get it, all of them are in that row, and
+ * every attempt after the last one finds it full. Attempts that lose write nothing, and an attempt that wins
  * writes only to rows that belong to it or to this wish's links.
  */
 export const reserve = internalMutation({
@@ -36,15 +38,12 @@ export const reserve = internalMutation({
     if (!option) return unavailable;
 
     const slot = await getSlot(ctx, wish._id);
-    if (slot.commitmentId) {
-      const own = await openReceipt(ctx, session, slot.commitmentId, now);
-      return conflict(own ? "already_yours" : "already_reserved");
-    }
-    // Somebody may have it, even though the slot is empty.
-    if (slot.fault) return conflict("already_reserved");
+    if (await ownGift(ctx, session, slot, now)) return conflict("already_yours");
+    const isLeft = copiesLeft(wish.copies ?? 1, holdersOf(slot).length) !== 0;
+    // With a fault, somebody may have it even though the slot is empty.
+    if (!isLeft || slot.fault) return conflict("already_reserved");
     const commitmentId = await commit(ctx, begun.attempt, option);
-    await ctx.db.patch("wishSlots", slot._id, { commitmentId });
-    await announceAvailability(ctx, wish._id);
+    await fillSlot(ctx, slot, commitmentId);
     return taken(ctx, begun.attempt, commitmentId);
   },
 });

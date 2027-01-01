@@ -72,7 +72,6 @@ function Review({ list, batch }: { list: OwnList; batch: Batch }) {
   return (
     <Screen
       title={m.review_title()}
-      intro={m.review_intro()}
       back={{ to: `/lists/${list.id}`, label: list.title }}
     >
       <div className="mt-6">

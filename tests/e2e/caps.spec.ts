@@ -12,9 +12,14 @@ import {
   openAddress,
   openIdea,
   openPreview,
+  publishLink,
+  quickAdd,
   returnToTab,
+  showIdeas,
+  shownTo,
+  showOptions,
   signIn,
-  submitChoices,
+  startSharing,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -22,7 +27,7 @@ test.afterEach(async ({ browser }) => {
 });
 
 const box = (page: Page, name: string | RegExp) => page.getByRole("checkbox", { name });
-const highest = (page: Page) => page.getByLabel("Highest price in EUR (optional)");
+const highest = (page: Page) => page.getByLabel("Highest price in EUR");
 
 /** Leo's list with a telescope fund, opened by its organiser. The class link stops at 15 euros. */
 async function openCappedList(page: Page) {
@@ -35,19 +40,20 @@ async function openCappedList(page: Page) {
 
 test("a link leaves out what costs more than its highest price", async ({ page, browser }) => {
   await openCappedList(page);
-  await page.getByRole("link", { name: "Create a link" }).click();
+  await startSharing(page);
+  await showOptions(page);
   await page.getByLabel("Name of the link").fill("Neighbours");
-  await button(page, "Select all").click();
+  await showIdeas(page);
   await expect(box(page, "A telescope fund")).toBeChecked();
 
   await highest(page).fill("a lot");
-  await submitChoices(page);
+  await publishLink(page);
   await expect(highest(page)).toBeFocused();
   await expect(highest(page)).toHaveAttribute("aria-invalid", "true");
   await highest(page).fill("5");
   // Nobody should feel asked for a big contribution, so that needs a tick of its own.
   await expect(box(page, "A telescope fund")).not.toBeChecked();
-  await submitChoices(page);
+  await publishLink(page);
   await expect(page.getByText("Nothing you selected is within the highest price.")).toBeVisible();
   await expect(box(page, "Moon")).toBeDisabled();
   await expectAccessible(page);
@@ -67,7 +73,7 @@ test("a link leaves out what costs more than its highest price", async ({ page, 
   await openPreview(page);
   await expect(page.getByRole("article", { name: "One space puzzle" })).toContainText("€11");
   await expect(page.getByRole("article", { name: "A telescope fund" })).toHaveCount(0);
-  await button(page, "Create a link").click();
+  await publishLink(page);
   await expect(page.getByText("Shows nothing that costs more than €11.50.")).toBeVisible();
   const guest = await openAddress(browser, await addressOn(page));
   await expect(heading(guest, "One space puzzle")).toBeVisible();
@@ -77,17 +83,20 @@ test("a link leaves out what costs more than its highest price", async ({ page, 
   }
 
   await backToLeosList(page);
-  await expect(page.getByText("For gift givers · shows 1 of 2 · up to €11.50")).toBeVisible();
+  await expect(page.getByText("For gift givers · 1 of 2 ideas · up to €11.50")).toBeVisible();
+  // The organiser set that price, so nothing else has to remind them of it.
+  await expect(ideaRow(page, "One space puzzle")).not.toContainText("for now");
   await expectAccessible(page);
 });
 
 test("a link for the person themselves has no highest price", async ({ page }) => {
   await openCappedList(page);
-  await page.getByRole("link", { name: "Create a link" }).click();
+  await startSharing(page);
+  await showOptions(page);
   await highest(page).fill("5");
   await page.getByRole("radio", { name: /^Leo/ }).check();
   await expect(highest(page)).toHaveCount(0);
-  await button(page, "Select all").click();
+  await showIdeas(page);
   await expect(box(page, "Galaxy")).toBeChecked();
 });
 
@@ -104,11 +113,11 @@ test("something that gets too expensive is left out until its price fits again",
     .getByLabel("Price in EUR", { exact: true });
 
   await openIdea(page, "One space puzzle");
-  await expect(page.getByText("Shown up to €15")).toBeVisible();
+  await expect(shownTo(page, "Class parents")).toBeChecked();
   await priceOfMars.fill("16");
   await button(page, "Save").click();
   await expect(ideaRow(page, "One space puzzle")).toContainText(
-    "Only partly in Class parents for now",
+    "Only partly shown to Class parents for now",
   );
   await expectAccessible(page);
   await returnToTab(guest);
@@ -132,19 +141,22 @@ test("something that gets too expensive is left out until its price fits again",
 
 test("an idea without a price can't join a link with a highest price", async ({ page }) => {
   await openCappedList(page);
-  await page.getByLabel("New idea").fill("A football");
+  await quickAdd(page).fill("A football");
   await button(page, "Add").click();
-  await expect(button(page, "Show in Family")).toBeVisible();
-  await expect(page.getByText("Class parents only shows ideas with a price")).toBeVisible();
-  await expect(button(page, "Show in Class parents")).toHaveCount(0);
+  await expect(button(page, "Show to Family")).toBeVisible();
+  await expect(page.getByText("Hidden from Class parents: the price is missing")).toBeVisible();
+  await expect(button(page, "Show to Class parents")).toHaveCount(0);
   await expectAccessible(page);
 
   await openIdea(page, "A football");
-  await expect(page.getByText("Needs a price first, because this link stops at €15")).toBeVisible();
+  await expect(page.getByText("Class parents can’t see this")).toBeVisible();
+  await expect(shownTo(page, "Class parents")).toHaveCount(0);
   await expectAccessible(page);
   await page.getByLabel("Price in EUR").fill("9");
+  await shownTo(page, "Class parents").check();
   await button(page, "Save").click();
+  await expect(ideaRow(page, "A football")).toContainText("Saved");
   await openIdea(page, "A football");
-  await page.getByRole("button", { name: "Show Class parents" }).click();
-  await expect(page.getByRole("button", { name: "Hide Class parents" })).toBeVisible();
+  await expect(shownTo(page, "Class parents")).toBeChecked();
+  await expect(shownTo(page, "Family")).not.toBeChecked();
 });

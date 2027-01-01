@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { seedLeo } from "../backend.ts";
 import { withTelescope } from "../fixtures/leo.ts";
-import { addressOf, addressOn, button, heading, isWide, openAddress, someone } from "./page.ts";
+import { addressOf, addressOn, button, heading, openAddress, someone } from "./page.ts";
 
 test.skip(({ browserName }) => browserName === "webkit", "Safari leaves out links by default");
 
@@ -15,13 +15,18 @@ const focusOn = (page: Page) =>
     const element = document.activeElement as HTMLInputElement | null;
     if (!element || element === document.body) return null;
     const label = /^(checkbox|radio|file)$/.test(element.type) ? element.labels?.[0] : undefined;
-    const rings = [element, ...(label ? [label] : [])].map((e) => getComputedStyle(e).outlineStyle);
+    // Some have it around their label or the box they are in.
+    const rings = [element, label, element.closest(".field")].flatMap((around) =>
+      around ? [getComputedStyle(around).outlineStyle] : [],
+    );
     const { left, top, width, height } = (label ?? element).getBoundingClientRect();
     const inFront = document.elementFromPoint(left + width / 2, top + height / 2);
+    // The label of an empty field lies on it, and takes a moment to make room.
+    const isOwnLabel = [...(element.labels ?? [])].some((one) => one.contains(inFront));
     return {
       name: element.ariaLabel ?? (label ?? element).textContent,
       hasRing: rings.some((style) => style !== "none"),
-      isSeen: !!inFront && ((label ?? element).contains(inFront) || inFront.contains(element)),
+      isSeen: !!inFront && (isOwnLabel || element.contains(inFront) || inFront.contains(element)),
     };
   });
 
@@ -104,14 +109,12 @@ test("an organiser needs nothing but a keyboard", async ({ page }) => {
   await press(button(page, "Save"));
   await expect(heading(page, "A football")).toBeVisible();
 
-  await press(page.getByRole("link", { name: "Create a link" }));
-  await press(page.getByRole("checkbox", { name: "A football" }), "Space");
+  await press(page.getByRole("link", { name: "Share this list" }));
+  await press(page.getByRole("button", { name: /^1 idea/ }));
+  await press(page.getByRole("switch", { name: "Also show new ideas" }), "Space");
+  await expect(page.getByRole("button", { name: /^1 idea/ })).toContainText("stay private");
   await expect(page.getByRole("checkbox", { name: "A football" })).toBeChecked();
-  if (!isWide(page)) {
-    await press(button(page, "Preview"));
-    await expect(heading(page, "This is what they will see")).toBeFocused();
-  }
-  await press(button(page, "Create a link"));
+  await press(button(page, "Copy link"));
   await addressOn(page);
   await tabTo(button(page, "Copy link"));
 
@@ -143,7 +146,7 @@ test("a gift is wrapped without any movement for those who asked for less", asyn
       await button(page, "Pledge").click();
       await expect(page.getByText("You pledged €30", { exact: true })).toBeVisible();
       await page.waitForTimeout(1200);
-      expect(moved.filter((name) => name !== "settle")).toEqual([]);
+      expect(moved).toEqual([]);
     }
   }
 });

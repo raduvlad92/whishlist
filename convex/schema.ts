@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import {
   auditAction,
   comebackSums,
+  copies,
   currency,
   fault,
   happening,
@@ -113,8 +114,10 @@ export default defineSchema({
     terms,
     /** Only for the organiser. No link may ever show them. */
     tags: v.array(v.string()),
+    /** How many people can get it, each one of their own. Missing on ideas from before: only one. */
+    copies: v.optional(copies),
     /**
-     * It has been on a link, so its type can no longer change, not even while no link shows it.
+     * It has been on a link, so guests may have acted on it, not even while no link shows it.
      * Missing on ideas from before we kept this.
      */
     wasShared: v.optional(v.boolean()),
@@ -271,6 +274,11 @@ export default defineSchema({
     language: v.optional(v.union(language, v.null())),
     /** Chosen by the form that created the link, so submitting it twice still makes one link. */
     draftKey: v.string(),
+    /**
+     * Shows whatever is new on the list by itself, and changes without asking. Missing if the
+     * organiser decides about each of them. Nothing that they left out ever comes back this way.
+     */
+    follows: v.optional(v.boolean()),
     /** An operator stopped it after a report. Its organiser can't undo that. */
     suspended: v.optional(v.literal(true)),
   })
@@ -426,6 +434,11 @@ export default defineSchema({
     wishId: v.id("wishes"),
     /** Whoever has it. Always null for a contribution, which many can have a part in. */
     commitmentId: v.union(v.id("commitments"), v.null()),
+    /**
+     * Everybody else who has one, if several people can. Kept in this row, so that two people who
+     * want the last one also compete for it here.
+     */
+    others: v.optional(v.array(v.id("commitments"))),
     /** All active pledges for a contribution together. Missing until the first one. */
     pledged: v.optional(v.number()),
     /** We contradict ourselves about this wish. Nobody can choose it until that is sorted out. */

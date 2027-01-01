@@ -1,12 +1,12 @@
 import { useMutation } from "convex/react";
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../../convex/_generated/api.js";
-import { readPaste } from "../../shared/paste.ts";
+import { readPaste, titleFromLink } from "../../shared/paste.ts";
 import { firstWishes, pastedText } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
-import { inputStyle } from "../ui/Field.tsx";
+import { Field } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { amountOf } from "../ui/words.ts";
 import { hasEnded, lacksPrice, type OwnLink, shownPart, useShowing } from "./Links.tsx";
@@ -29,6 +29,15 @@ const linesOf = (text: string) =>
     .map((line) => line.trim())
     .filter(Boolean);
 
+/** What is known about the first idea, for the page with everything else about it. */
+function startOf(text: string): { title?: string; url?: string } {
+  const [first] = readPaste(text);
+  if (!first?.url) return { title: linesOf(text)[0]?.slice(0, 120) ?? "" };
+  // The shop knows its name better than its address does.
+  const isOwn = first.title !== titleFromLink(first.url);
+  return { url: first.url, title: isOwn ? first.title : "" };
+}
+
 const justNamed = (title: string) => ({
   kind: "exact" as const,
   title,
@@ -48,7 +57,6 @@ export function QuickAdd({ list, links, onAdded }: Props) {
   const add = useMutation(api.owner.wishes.add);
   const start = useMutation(api.owner.imports.start);
   const field = useRef<HTMLTextAreaElement>(null);
-  const id = useId();
   const { value: text, change, restart } = useKept(`quick ${list.id}`, () => "");
   const setText = (typed: string) => (typed ? change(typed) : restart());
   const [saving, setSaving] = useState(false);
@@ -69,7 +77,12 @@ export function QuickAdd({ list, links, onAdded }: Props) {
     if (saving) return;
     setProblem(null);
     if (titles.length === 0) return void field.current?.focus();
-    const hasLinks = readPaste(text).some(({ url }) => url);
+    const pasted = readPaste(text);
+    const hasLinks = pasted.some(({ url }) => url);
+    if (hasLinks && pasted.length === 1 && !room) {
+      restart();
+      return void navigate("wishes/new", { state: startOf(text) });
+    }
     if (hasLinks ? !pastedText.safeParse(text).success : !firstWishes.safeParse(titles).success) {
       return setProblem(hasLinks ? m.paste_too_long() : m.ideas_too_long());
     }
@@ -97,7 +110,7 @@ export function QuickAdd({ list, links, onAdded }: Props) {
   }
 
   return (
-    <div className="mt-3 rounded-md bg-tint p-4">
+    <div className="mt-3">
       <form
         noValidate
         onSubmit={(event) => {
@@ -105,37 +118,38 @@ export function QuickAdd({ list, links, onAdded }: Props) {
           void save();
         }}
       >
-        <label htmlFor={id} className="font-bold">
-          {m.quick_add()}
-        </label>
-        <p id={`${id}-hint`} className="text-muted">
-          {room ?? m.quick_add_hint()}
-        </p>
-        <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2">
-          <textarea
-            ref={field}
-            id={id}
-            aria-describedby={`${id}-hint`}
-            rows={Math.min(6, text.split("\n").length)}
-            value={text}
-            autoComplete="off"
-            className={`${inputStyle} field-sizing-content max-h-44 min-w-0 flex-1 basis-44 resize-none`}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event: KeyboardEvent) => {
-              // Shift and Enter starts another line. Some languages use Enter to finish a character.
-              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              if (!event.repeat) void save();
-            }}
-          />
-          <Button type="submit" disabled={saving}>
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+          <Field label={m.quick_add()} hint={room ?? undefined} className="flex-1 basis-44">
+            {(control) => (
+              <textarea
+                {...control}
+                ref={field}
+                rows={Math.min(6, text.split("\n").length)}
+                value={text}
+                autoComplete="off"
+                className="max-h-44 resize-none"
+                onChange={(event) => setText(event.target.value)}
+                onKeyDown={(event: KeyboardEvent) => {
+                  // Shift and Enter starts another line. Some languages use Enter to finish a
+                  // character.
+                  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
+                    return;
+                  }
+                  event.preventDefault();
+                  if (!event.repeat) void save();
+                }}
+              />
+            )}
+          </Field>
+          <Button type="submit" className="min-h-14" disabled={saving}>
+            <Icon name="plus" />
             {m.add()}
           </Button>
         </div>
         <Link
           to="wishes/new"
-          state={{ title: titles[0]?.slice(0, 120) }}
-          className={buttonStyle("quiet", "mt-1 -mb-1 -ml-2")}
+          state={startOf(text)}
+          className={buttonStyle("quiet", "mt-1 -ml-2")}
           // What was typed goes along. Whatever comes after the first line waits here.
           onClick={() => setText(titles.slice(1).join("\n"))}
         >
@@ -179,7 +193,7 @@ type NewProps = {
   links: OwnLink[];
 };
 
-/** Links never show new ideas by themselves, so this offers to put them there together. */
+/** Not every link shows new ideas by itself, so this offers to put them there together. */
 function NewIdeas({ wishes, links }: NewProps) {
   const { problem, change } = useShowing();
   const [showsAll, setShowsAll] = useState(false);
@@ -191,6 +205,9 @@ function NewIdeas({ wishes, links }: NewProps) {
         shownPart(link, wish) !== "unfit" &&
         !(link.cap && wish.kind === "contribution" && wishes.length > 1),
     );
+  /** Where the ideas are by themselves, nobody has to decide about the others right now. */
+  const following = working.filter((link) => link.follows && fitting(link).length > 0);
+  const few = (following.length > 0 ? following : working).slice(0, FEW);
   return (
     <>
       {/* Always there, because screen readers only notice changes to a region they already know. */}
@@ -199,7 +216,7 @@ function NewIdeas({ wishes, links }: NewProps) {
       </p>
       {wishes.length > 0 && working.length > 0 && (
         <ul className="mt-2 flex flex-wrap items-center gap-2">
-          {working.slice(0, showsAll ? working.length : FEW).map((link) => {
+          {(showsAll ? working : few).map((link) => {
             const name = { link: link.label };
             const possible = fitting(link);
             if (possible.length === 0) {
@@ -235,7 +252,7 @@ function NewIdeas({ wishes, links }: NewProps) {
               </li>
             );
           })}
-          {working.length > FEW && !showsAll && (
+          {working.length > few.length && !showsAll && (
             <li>
               <Button look="quiet" onClick={() => setShowsAll(true)}>
                 {m.all_links({ count: working.length })}
@@ -255,7 +272,7 @@ function newsAbout(wishes: OwnWish[], links: OwnLink[]): string {
   const hidden = wishes.filter((wish) => !isInAny(wish, ["part", "all"]));
   if (hidden.length > 0) {
     const titles = hidden.map(({ title }) => title).join(", ");
-    return m.new_ideas_hidden({ count: hidden.length, titles });
+    return m.new_ideas_hidden({ titles });
   }
   const partly = wishes.find((wish) => !isInAny(wish, ["all"]));
   return partly ? m.new_idea_partly({ title: partly.title }) : "";

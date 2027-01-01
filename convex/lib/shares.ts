@@ -31,13 +31,16 @@ export async function announceAvailability(ctx: MutationCtx, wishId: Id<"wishes"
   }
 }
 
-/** Tells everyone with a link, including the recipient, that the list itself was edited. */
-export async function announceEdit(ctx: MutationCtx, listId: Id<"lists">): Promise<void> {
-  const shares = await ctx.db
+/** The links of a list that were not turned off, whether or not they work at the moment. */
+export const sharesOf = (ctx: MutationCtx, listId: Id<"lists">): Promise<Doc<"shares">[]> =>
+  ctx.db
     .query("shares")
     .withIndex("by_list_and_state", (q) => q.eq("listId", listId).eq("state", "active"))
     .collect();
-  for (const share of shares) await changeMarker(ctx, share._id);
+
+/** Tells everyone with a link, including the recipient, that the list itself was edited. */
+export async function announceEdit(ctx: MutationCtx, listId: Id<"lists">): Promise<void> {
+  for (const share of await sharesOf(ctx, listId)) await changeMarker(ctx, share._id);
 }
 
 /** Whether its organiser wants people to open it. */
@@ -144,8 +147,76 @@ export async function selectWish(
   if (await place(ctx, shareId, old, wish)) await changeMarker(ctx, shareId);
 }
 
-const nothing: Selected = { optionIds: [], offerIds: [] };
+export const nothing: Selected = { optionIds: [], offerIds: [] };
 const shows = ({ optionIds }: Selected) => optionIds.length > 0;
+/** Left out of the row if there is nothing in it. */
+const ifAny = (held: Selected) =>
+  held.optionIds.length + held.offerIds.length > 0 ? held : undefined;
+
+/** An idea with everything that belongs to it. */
+export const allOf = (options: Doc<"options">[]): Selected => ({
+  optionIds: options.map(({ _id }) => _id),
+  offerIds: options.flatMap(({ offers }) => offers.map(({ id }) => id)),
+});
+
+/**
+ * Nobody should feel asked for more than the highest price of their link. So what everyone can chip
+ * in for only goes on a link like that if the organiser puts it there.
+ */
+export const isUsual = ({ cap = null }: Pick<Doc<"shares">, "cap">, kind: Kind) =>
+  cap === null || kind !== "contribution";
+
+/**
+ * Puts a new idea on links. What costs too much for one of them waits, and joins once it doesn't.
+ * That is how an idea without a price gets there, too.
+ */
+export async function joinLinks(
+  ctx: MutationCtx,
+  shares: Doc<"shares">[],
+  { wishId, kind }: { wishId: Id<"wishes">; kind: Kind },
+  options: Doc<"options">[],
+): Promise<void> {
+  for (const share of shares) {
+    const { shown, held } = divide(share, kind, options, allOf(options));
+    const view = newOpaqueValue();
+    const row = { shareId: share._id, wishId, ...shown, held: ifAny(held), view };
+    await ctx.db.insert("shareSelections", row);
+    await ctx.db.patch("wishes", wishId, { wasShared: true });
+    if (shows(shown)) await changeMarker(ctx, share._id);
+  }
+}
+
+/**
+ * A link that follows the list shows everything that was not left out. What is not on it now only
+ * because of its highest price counts as new, so it joins once its price is low enough.
+ */
+export async function holdRest(
+  ctx: MutationCtx,
+  share: Doc<"shares">,
+  kind: Kind,
+  wishId: Id<"wishes">,
+  options: Doc<"options">[],
+): Promise<void> {
+  const { shown, held } = divide(share, kind, options, allOf(options));
+  const waiting = ifAny(held);
+  if (!waiting) return;
+  const row = await ctx.db
+    .query("shareSelections")
+    .withIndex("by_share_and_wish", (q) => q.eq("shareId", share._id).eq("wishId", wishId))
+    .unique();
+  if (row) await ctx.db.patch("shareSelections", row._id, { held: waiting });
+  // Otherwise the organiser took it off.
+  else if (!shows(shown)) {
+    const view = newOpaqueValue();
+    await ctx.db.insert("shareSelections", {
+      shareId: share._id,
+      wishId,
+      ...nothing,
+      held: waiting,
+      view,
+    });
+  }
+}
 const isSame = (a: Selected, b: Selected) =>
   haveSameItems(a.optionIds, b.optionIds) && haveSameItems(a.offerIds, b.offerIds);
 const haveSameItems = (a: string[], b: string[]) =>
@@ -178,7 +249,8 @@ async function place(
 /**
  * Works out again what a link shows of a wish that was edited. It invalidates what guests have
  * loaded, unless the link showed nothing of it before and still doesn't. Something new only joins
- * if it is within the cap. Otherwise it would come later, when nobody expects it any more.
+ * if it is within the cap. Otherwise it would come later, when nobody expects it any more, unless
+ * the link follows the list.
  */
 export async function refreshSelection(
   ctx: MutationCtx,
@@ -193,13 +265,15 @@ export async function refreshSelection(
     optionIds: [...old.optionIds, ...added.optionIds],
     offerIds: [...old.offerIds, ...added.offerIds],
   });
-  const stillHeld: Selected = {
-    optionIds: held.optionIds.filter((id) => old.optionIds.includes(id)),
-    offerIds: held.offerIds.filter((id) => old.offerIds.includes(id)),
-  };
+  const stillHeld: Selected = share.follows
+    ? held
+    : {
+        optionIds: held.optionIds.filter((id) => old.optionIds.includes(id)),
+        offerIds: held.offerIds.filter((id) => old.offerIds.includes(id)),
+      };
   await ctx.db.patch("shareSelections", selection._id, {
     ...shown,
-    held: shows(stillHeld) || stillHeld.offerIds.length > 0 ? stillHeld : undefined,
+    held: ifAny(stillHeld),
     view: newOpaqueValue(),
   });
   if (shows(selection) || shows(shown)) await changeMarker(ctx, share._id);

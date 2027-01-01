@@ -64,12 +64,32 @@
     }
   }
 
-  /* For a moment, nothing can be pressed. See ActionBar. */
-  --animate-settle: settle 400ms;
-  @keyframes settle {
-    from,
+  /* Small answers to a press: something opens, is turned on, or was filled in by itself. */
+  --animate-unfold: unfold 180ms ease-out;
+  --animate-pop: pop 350ms cubic-bezier(0.3, 1.8, 0.5, 1);
+  --animate-filled: filled 1400ms ease-out;
+  --animate-spin: spin 900ms linear infinite;
+  @keyframes unfold {
+    from {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
+  }
+  @keyframes pop {
+    from {
+      scale: 0.6;
+      rotate: -20deg;
+    }
+  }
+  @keyframes filled {
+    from {
+      background-color: var(--color-tint);
+      border-color: var(--color-accent);
+    }
+  }
+  @keyframes spin {
     to {
-      pointer-events: none;
+      rotate: 360deg;
     }
   }
 }
@@ -231,8 +251,144 @@
   }
 }
 
-/* Where the ribbons of a wrapped gift cross. */
 @layer components {
+  /*
+   * A field with its label inside, see ui/Field.tsx. The label lies on the control, which fills the
+   * whole box, so that a press anywhere in it works. Only text with several lines is below its
+   * label, because it would show through once it scrolls.
+   */
+  .field {
+    display: flex;
+    border: 2px solid var(--color-edge);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+
+    &:hover,
+    &:focus-within {
+      border-color: var(--color-accent);
+    }
+    &:has(:focus-visible) {
+      outline: 3px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+    &:has([aria-invalid]) {
+      border-color: var(--color-danger);
+    }
+
+    label {
+      position: relative;
+      z-index: 1;
+      display: block;
+      max-width: 87.5%;
+      padding: 0.375rem 0.75rem 0;
+      font-size: 0.875rem;
+      font-weight: 600;
+      line-height: 1.25rem;
+      color: var(--color-muted);
+      transform-origin: 0.75rem 0;
+      pointer-events: none;
+      @media (prefers-reduced-motion: no-preference) {
+        transition: 120ms ease-out;
+        transition-property: translate, scale;
+      }
+    }
+    label:has(+ textarea) {
+      pointer-events: auto;
+      cursor: text;
+    }
+    label:has(+ :placeholder-shown:not(:focus)) {
+      translate: 0 0.625rem;
+      scale: 1.14;
+    }
+
+    :is(input, select, textarea) {
+      display: block;
+      width: 100%;
+      min-height: 3.5rem;
+      margin-top: -1.625rem;
+      padding: 1.625rem 0.75rem 0.375rem;
+      border-radius: inherit;
+      background-color: transparent;
+      outline: none;
+    }
+    select {
+      padding-right: 2.5rem;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    option {
+      background: var(--color-surface);
+    }
+    textarea {
+      field-sizing: content;
+      min-height: 1.875rem;
+      max-height: 16rem;
+      margin-top: 0;
+      padding-top: 0;
+      padding-bottom: 0.375rem;
+      resize: vertical;
+      /* It grows by itself. */
+      @supports (field-sizing: content) {
+        resize: none;
+      }
+    }
+    ::placeholder {
+      color: var(--color-muted);
+      opacity: 0;
+    }
+    :focus::placeholder {
+      opacity: 1;
+    }
+  }
+
+  .switch {
+    flex-shrink: 0;
+    width: 3rem;
+    height: 1.75rem;
+    border: 2px solid var(--color-edge);
+    border-radius: 1rem;
+    background: var(--color-surface);
+    outline: none;
+    appearance: none;
+    cursor: inherit;
+
+    &::before {
+      content: "";
+      display: block;
+      width: 1.125rem;
+      height: 1.125rem;
+      margin: 0.1875rem;
+      border-radius: 50%;
+      background: var(--color-edge);
+    }
+    &:checked {
+      border-color: var(--color-accent);
+      background: var(--color-accent);
+    }
+    &:checked::before {
+      translate: 1.25rem;
+      background: var(--color-on-accent);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color 150ms;
+      &::before {
+        transition: translate 150ms ease-out;
+      }
+    }
+    @media (forced-colors: active) {
+      &::before {
+        background: CanvasText;
+      }
+      &:checked {
+        background: Highlight;
+      }
+      &:checked::before {
+        background: HighlightText;
+      }
+    }
+  }
+
+  /* Where the ribbons of a wrapped gift cross. */
   .cover {
     --x: 3.75rem;
     --y: 2.75rem;

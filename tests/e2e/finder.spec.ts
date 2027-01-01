@@ -9,6 +9,7 @@ import {
   ideaRows,
   openAddress,
   openIdea,
+  quickAdd,
   returnToTab,
   signIn,
 } from "./page.ts";
@@ -102,7 +103,7 @@ test("organisers find ideas by what they remember about them", async ({ page }) 
   await page.getByLabel("Most wanted").check();
   await button(page, "Save").click();
   await expect(rows(page)).toHaveText(["Tent", "Ball"]);
-  await page.getByLabel("New idea").fill("Skates");
+  await quickAdd(page).fill("Skates");
   await button(page, "Add").click();
   await expect(rows(page)).toHaveCount(10);
   await expect(rows(page).last()).toHaveText("Skates");

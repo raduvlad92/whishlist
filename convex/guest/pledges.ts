@@ -3,7 +3,7 @@ import { MAX_PLEDGES } from "../../shared/commitments.ts";
 import { internalMutation } from "../_generated/server";
 import { heldFor } from "../lib/held.ts";
 import { changeTotal, getGoal } from "../lib/pledges.ts";
-import { findPledge } from "./access.ts";
+import { findHeld } from "./access.ts";
 import {
   amend,
   amended,
@@ -32,7 +32,7 @@ export const make = internalMutation({
     if ("answer" in begun) return begun.answer;
     const { session, wish, now } = begun.attempt;
     if (wish.kind !== "contribution") return unavailable;
-    if (await findPledge(ctx, session, wish._id, now)) return conflict("already_yours");
+    if (await findHeld(ctx, session, wish._id, now)) return conflict("already_yours");
     const goal = await getGoal(ctx, wish._id);
     const isTooMuch = goal.pledged + amountMinor > goal.target.amountMinor;
     if (isTooMuch || goal.slot.fault) return conflict("too_much");

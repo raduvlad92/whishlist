@@ -1,5 +1,5 @@
 import { type Excess, offerExcess, optionExcess } from "./caps.ts";
-import type { Kind, Term } from "./kinds.ts";
+import { type Kind, publicKind, type Term } from "./kinds.ts";
 import type { Price } from "./money.ts";
 import type { Selection } from "./selection.ts";
 
@@ -27,6 +27,7 @@ export type EditedIdea = Idea<string | null>;
 export function isMaterial(saved: SavedIdea, edited: EditedIdea, selection: Selection): boolean {
   const shown = saved.options.filter(({ id }) => selection.includes(id));
   if (shown.length === 0) return false;
+  if (publicKind(saved.kind) !== publicKind(edited.kind)) return true;
   if (saved.title !== edited.title || asText(saved.terms) !== asText(edited.terms)) return true;
   return shown.some((option) => {
     // Something that is gone takes nothing else to agree to.

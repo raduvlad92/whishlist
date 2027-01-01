@@ -13,17 +13,12 @@ type Props = {
 
 /** Something that matters about an idea of this type, in the organiser's own words. */
 export function TermField({ name, value, error, onChange }: Props) {
-  const label = termText(name);
   return (
-    <Field
-      label={name === "must" ? label : m.optional({ label })}
-      hint={hintFor(name)}
-      error={error}
-    >
+    <Field label={termText(name)} example={exampleOf(name)} error={error}>
       {(control) => (
         <textarea
           {...control}
-          rows={2}
+          rows={1}
           maxLength={LIMITS.termLength}
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -33,7 +28,7 @@ export function TermField({ name, value, error, onChange }: Props) {
   );
 }
 
-function hintFor(name: TermName): string {
+function exampleOf(name: TermName): string {
   switch (name) {
     case "must":
       return m.term_must_hint();

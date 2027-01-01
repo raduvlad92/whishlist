@@ -1,47 +1,50 @@
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
-import { type Kind, TERMS } from "../../shared/kinds.ts";
+import { TERMS } from "../../shared/kinds.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
-import { Choice } from "../ui/Choice.tsx";
 import { Field } from "../ui/Field.tsx";
+import { Fold } from "../ui/Fold.tsx";
 import { Icon } from "../ui/Icon.tsx";
-import { More } from "../ui/More.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
-import { amountOf, kindIcon, priceSummary } from "../ui/words.ts";
-import { answersFrom, ChangedLinks, changedLinks, noChoices } from "./ChangedLinks.tsx";
+import { Switch } from "../ui/Switch.tsx";
+import { priceSummary } from "../ui/words.ts";
+import { Audience, answersFor, effectOf, explicit } from "./Audience.tsx";
+import { CopiesField } from "./CopiesField.tsx";
 import { CurrencyField, FormFooter } from "./FormParts.tsx";
+import { KindField } from "./KindField.tsx";
 import { useKept } from "./kept.ts";
-import { IdeaPreview, NoPreview } from "./LinkPreview.tsx";
-import { hasEnded, isLimited, lacksPrice, type OwnLink, shownPart, useShowing } from "./Links.tsx";
+import { hasEnded, type OwnLink } from "./Links.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
-import { startWith } from "./newIdeas.ts";
+import { decideAbout, startWith } from "./newIdeas.ts";
 import { OptionEditor } from "./OptionEditor.tsx";
-import { PictureField } from "./PictureField.tsx";
+import { Panel } from "./Panel.tsx";
+import { PictureTile } from "./PictureField.tsx";
 import type { Copied } from "./privateIdea.ts";
 import { explain, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen, Unsaved } from "./Screen.tsx";
 import { TagsField } from "./TagsField.tsx";
 import { TermField } from "./TermField.tsx";
 import { useForm } from "./useForm.ts";
-import { useIsWide } from "./useIsWide.ts";
 import { usePicture } from "./usePicture.ts";
 import { useShopPages } from "./useShopPages.tsx";
-import { useStep } from "./useStep.ts";
 import { forgetView } from "./views.ts";
 import {
+  canRepeat,
   type Draft,
   draftOf,
   fieldsFrom,
   fieldsOf,
-  previewOf,
+  linkIn,
   readFields,
   type WishFields,
   withKind,
+  withLink,
   withProduct,
+  withTitleFrom,
 } from "./wishForm.ts";
 
 /** Adds an idea, or shows the one that the address names, with everything that can be done to it. */
@@ -50,16 +53,16 @@ export function WishPage() {
   const list = useQuery(api.owner.lists.get, { listId: listId! });
   const links = useQuery(api.owner.shares.forList, { listId: listId! });
   const showing = useQuery(api.owner.shares.forWish, wishId ? { wishId } : "skip");
-  const [isRemoving, setIsRemoving] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
   if (list === undefined || links === undefined) return <Loading />;
   if (list === null) return <Missing />;
   if (!wishId) return <WishEditor list={list} links={links} showing={[]} wish={null} />;
   if (showing === undefined) return <Loading />;
   const wish = list.wishes.find(({ id }) => id === wishId);
   // It is gone from the list a moment before the page changes.
-  if (!wish) return isRemoving ? <Loading /> : <Missing />;
+  if (!wish) return isLeaving ? <Loading /> : <Missing />;
   const all = { list, links, showing, wish };
-  return <WishEditor {...all} onRemoving={setIsRemoving} />;
+  return <WishEditor {...all} onLeaving={setIsLeaving} />;
 }
 
 type EditorProps = {
@@ -68,42 +71,74 @@ type EditorProps = {
   /** What was approved for each link that shows this idea. */
   showing: FunctionReturnType<typeof api.owner.shares.forWish>;
   wish: OwnWish | null;
-  onRemoving?: (isRemoving: boolean) => void;
+  /** Called before the idea can be gone, and again if it stays. */
+  onLeaving?: (isLeaving: boolean) => void;
 };
 
-function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: EditorProps) {
+/** What was taken along: from a private idea, or from the field on the page of the list. */
+type State = { copied?: Copied; title?: string; url?: string } | null;
+
+/**
+ * An idea, arranged as everyone else sees it: its picture, and beside it the name, the shop and the
+ * price. What most people leave alone follows below, as one line each.
+ */
+function WishEditor({ list, links, showing, wish, onLeaving = () => {} }: EditorProps) {
   const navigate = useNavigate();
   const add = useMutation(api.owner.wishes.add);
   const update = useMutation(api.owner.wishes.update);
-  /** What CopyPage took from a private idea, or what was already typed on the page of the list. */
-  const { state } = useLocation() as { state: { copied?: Copied; title?: string } | null };
+  const { state } = useLocation() as { state: State };
   const copied = (!wish && state?.copied) || null;
-  const title = (!wish && state?.title) || "";
+  const { title = "", url = "" } = (!wish && state) || {};
   // Whatever was taken along starts a form of its own, and never continues an earlier one.
-  const form = wish ? draftOf(wish) : copied ? `copy ${list.id}` : `new idea ${list.id} ${title}`;
-  const kept = useKept<Draft>(form, () => ({
-    fields: copied
-      ? fieldsFrom(copied, list.currency)
-      : { ...fieldsOf(wish, list.currency), ...(title && { title }) },
-    revision: wish?.revision ?? 0,
-    ...(copied && { picture: copied.picture }),
-  }));
-  const { fields, revision } = kept.value;
-  const setFields = (changed: WishFields) => kept.change({ ...kept.value, fields: changed });
+  const form = wish
+    ? draftOf(wish)
+    : copied
+      ? `copy ${list.id}`
+      : `new idea ${list.id} ${title} ${url}`;
+  const kept = useKept<Draft>(form, () => {
+    const fields = copied ? fieldsFrom(copied, list.currency) : fieldsOf(wish, list.currency);
+    return {
+      fields: withLink({ ...fields, ...(title && { title }) }, url),
+      revision: wish?.revision ?? 0,
+      ...(copied && { picture: copied.picture }),
+    };
+  });
+  const { fields, revision, links: choices = {} } = kept.value;
+  /** What a shop has just filled in: names of fields, and keys of rows with a price. */
+  const [filled, setFilled] = useState<string[]>([]);
+  const setFields = (changed: WishFields) => {
+    setFilled([]);
+    kept.change({ ...kept.value, fields: changed });
+  };
   const change = (changed: Partial<WishFields>) => setFields({ ...fields, ...changed });
   const picture = usePicture(kept, wish?.picture ?? null);
-  const shops = useShopPages(picture, (key, link, product) =>
-    kept.amend((draft) => ({
-      ...draft,
-      fields: withProduct(draft.fields, key, link, product, Date.now()),
-    })),
+  const amend = (how: (fields: WishFields) => WishFields) =>
+    kept.amend((draft) => {
+      const changed = how(draft.fields);
+      if (changed === draft.fields) return draft;
+      setFilled(newIn(draft.fields, changed));
+      return { ...draft, fields: changed };
+    });
+  const shops = useShopPages(
+    picture,
+    (key, link, product) =>
+      amend((latest) => withProduct(latest, key, link, product, Date.now())),
+    (key, link) => amend((latest) => withTitleFrom(latest, key, link)),
   );
+  const firstOffer = fields.options[0]!.offers[0]!;
+  const openFirst = useRef(() => shops.rowFor(firstOffer.key).open(url));
+  useEffect(() => {
+    if (url && !kept.wasKept) openFirst.current();
+    // Only when the page appears.
+  }, []);
 
-  const locked = wish?.kindLocked ?? false;
   const { wish: read, errors } = readFields(fields);
   // People may have pledged for this target, so it has a page of its own.
-  const hasFixedTarget = locked && wish?.kind === "contribution";
+  const hasFixedTarget =
+    wish?.wasShared && wish.kind === "contribution" && fields.kind === "contribution";
   const input = read && (hasFixedTarget ? { ...read, options: wish.options } : read);
+  const working = links.filter((link) => !hasEnded(link));
+  const about = { wish, edited: input, links: working, showing, choices };
   const {
     form: element,
     submit,
@@ -112,190 +147,218 @@ function WishEditor({ list, links, showing, wish, onRemoving = () => {} }: Edito
     ...status
   } = useForm(input !== null, async () => {
     if (!input) return;
-    let saved: string;
+    let saved: OwnWish["id"];
     if (wish) {
       // Saving again after being told about a conflict means "use mine".
       const base = status.conflict ? wish.revision : revision;
-      // If it was changed somewhere else, the server says so before anything is asked.
-      if (changed.current.length > 0 && !question.isOpen && base === wish.revision) {
-        kept.change({ ...kept.value, revision: base });
-        dismissConflict();
-        setChoices(noChoices);
-        question.open();
-        return false;
+      const edit = { wishId: wish.id, revision: base, wish: input, links: answersFor(about) };
+      onLeaving(true);
+      try {
+        saved = await picture.saveWith((pictureId) => update({ ...edit, pictureId }));
+      } catch (error) {
+        onLeaving(false);
+        throw error;
       }
-      const links = answersFrom(changed.current, choices);
-      const edit = { wishId: wish.id, revision: base, wish: input, links };
-      await picture.saveWith((pictureId) => update({ ...edit, pictureId }));
-      saved = wish.id;
     } else {
       startWith(list);
-      const added = { listId: list.id, wish: input };
+      const added = { listId: list.id, wish: input, links: explicit(about) };
       saved = await picture.saveWith((pictureId) => add({ ...added, pictureId }));
+      // Who can see it was on this page already, so the next one doesn't ask.
+      if (working.length > 0) decideAbout(list, [{ id: saved }]);
       forgetView(list.id);
     }
     kept.forget();
-    void navigate(`/lists/${list.id}`, { state: { saved }, replace: question.isOpen });
+    void navigate(`/lists/${list.id}`, { state: { saved } });
   });
   const reload = () => {
     picture.stop();
     kept.restart();
     dismissConflict();
   };
-  const changedNow = wish && input ? changedLinks(showing, wish, input) : [];
-  // Once the change is saved, it is news to no link any more. The question stays for that moment.
-  const changed = useRef(changedNow);
-  if (!status.saving) changed.current = changedNow;
-  const [choices, setChoices] = useState(noChoices);
-  const question = useStep("links", changed.current.length > 0);
 
-  const isWide = useIsWide();
-  const working = links.filter((link) => !hasEnded(link));
-  const shownIn = wish && working.length > 0 && <Showing wish={wish} links={working} />;
-  // On a phone it comes after a long form, except for an idea that nobody else can see yet.
-  const [isPrivate] = useState(
-    () =>
-      wish !== null && working.every((link) => ["none", "unfit"].includes(shownPart(link, wish))),
-  );
-  const isFirst = isPrivate && !isWide;
-  if (question.isOpen && input) {
-    return (
-      <ChangedLinks
-        {...status}
-        list={list}
-        edited={input}
-        links={changed.current}
-        choices={choices}
-        onChange={setChoices}
-        form={element}
-        onSubmit={submit}
-        onReload={reload}
-      />
-    );
-  }
+  const effect = wish?.wasShared && input && effectOf(about);
+  const isLacking = !fields.title || !fields.options[0]!.amount || !picture.shown;
   return (
     <Screen
-      title={copied ? m.copy_review_title() : wish ? m.edit_idea_title() : m.add_idea()}
-      intro={copied && m.copy_review_intro({ list: list.title })}
+      title={
+        copied
+          ? m.copy_review_title()
+          : wish
+            ? m.edit_idea_title()
+            : m.add_idea_title({ name: list.profileName })
+      }
       back={{ to: `/lists/${list.id}`, label: list.title }}
       isWide
     >
       {kept.wasKept && <Unsaved onDiscard={reload} />}
-      <div className="mt-5 grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        {isFirst && shownIn}
-        <form ref={element} onSubmit={submit} noValidate className="grid gap-6">
-          <Field label={m.idea_title()} error={showErrors ? errors.title : undefined}>
-            {(control) => (
-              <input
-                {...control}
-                value={fields.title}
-                maxLength={120}
-                autoComplete="off"
-                onChange={(event) => change({ title: event.target.value })}
-              />
-            )}
-          </Field>
-          <KindField
-            value={fields.kind}
-            locked={locked}
-            onChange={(kind) => setFields(withKind(fields, kind))}
-          />
-          {TERMS[fields.kind].map((name) => (
-            <TermField
-              key={name}
-              name={name}
-              value={fields.terms[name]}
-              error={name === "must" && showErrors ? errors.must : undefined}
-              onChange={(text) => change({ terms: { ...fields.terms, [name]: text } })}
-            />
-          ))}
-          {hasFixedTarget ? (
-            <FixedTarget wish={wish} />
-          ) : (
-            <OptionEditor
-              fields={fields}
-              errors={showErrors ? errors : null}
-              shops={shops}
-              onChange={change}
-            />
-          )}
-          <Field label={m.note()} hint={m.note_hint()}>
-            {(control) => (
-              <textarea
-                {...control}
-                rows={3}
-                maxLength={1000}
-                value={fields.note}
-                onChange={(event) => change({ note: event.target.value })}
-              />
-            )}
-          </Field>
-          <PictureField
+      <form ref={element} onSubmit={submit} noValidate className="mt-4 grid gap-5">
+        <div className="grid overflow-hidden rounded-md bg-surface shadow-sheet lg:grid-cols-[20rem_minmax(0,1fr)]">
+          <PictureTile
             choice={picture}
-            hint={m.picture_hint()}
             onAnother={shops.another}
             title={fields.title.trim() || "…"}
-            isSmall={isWide}
+            isLooking={fields.options.some(({ offers }) =>
+              offers.some(({ key, url }) => shops.rowFor(key).isLooking(url)),
+            )}
           />
-          <Choice
-            type="checkbox"
-            title={m.most_wanted()}
-            hint={m.most_wanted_hint()}
-            checked={fields.mostWanted}
-            onChange={() => change({ mostWanted: !fields.mostWanted })}
-          />
-          <More
-            title={m.more_settings()}
-            startsOpen={fields.tags !== "" || fields.currency !== list.currency}
-            hasProblem={showErrors && errors.tags !== undefined}
-          >
-            <TagsField
-              value={fields.tags}
-              known={list.wishes.flatMap(({ tags }) => tags)}
-              error={showErrors ? errors.tags : undefined}
-              onChange={(tags) => change({ tags })}
-            />
-            {!hasFixedTarget && (
-              <CurrencyField
-                value={fields.currency}
-                onChange={(currency) => change({ currency })}
+          <div className="grid content-start gap-4 p-4 sm:p-6">
+            <Field
+              label={m.idea_title()}
+              example={m.sample_idea()}
+              error={showErrors ? errors.title : undefined}
+              isFilled={filled.includes("title")}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  className="text-lg font-bold"
+                  value={fields.title}
+                  maxLength={120}
+                  autoComplete="off"
+                  onChange={({ target }) => {
+                    const link = linkIn(fields, target.value);
+                    if (!link) return change({ title: target.value });
+                    // A link is no name, but it leads to one.
+                    setFields(withLink(fields, link));
+                    shops.rowFor(firstOffer.key).open(link);
+                  }}
+                />
+              )}
+            </Field>
+            <KindField value={fields.kind} onChange={(kind) => setFields(withKind(fields, kind))} />
+            {TERMS[fields.kind].map((name) => (
+              <TermField
+                key={name}
+                name={name}
+                value={fields.terms[name]}
+                error={name === "must" && showErrors ? errors.must : undefined}
+                onChange={(text) => change({ terms: { ...fields.terms, [name]: text } })}
+              />
+            ))}
+            {hasFixedTarget ? (
+              <FixedTarget wish={wish} />
+            ) : (
+              <OptionEditor
+                fields={fields}
+                errors={showErrors ? errors : null}
+                shops={shops}
+                filled={filled}
+                isNew={!wish && fields.options.every((one) => one.offers.every(({ url }) => !url))}
+                isLacking={isLacking}
+                onChange={change}
               />
             )}
-          </More>
-          {/* The same words whether or not somebody did choose it. */}
-          {locked && <p className="text-muted">{m.edit_keeps_choice()}</p>}
-          <FormFooter
-            {...status}
-            onReload={reload}
-            back={copied ? "/private" : `/lists/${list.id}`}
-            onCancel={kept.forget}
-          />
-        </form>
-        <div className="grid gap-6 lg:sticky lg:top-6">
-          {isWide && (
-            <section aria-labelledby="preview">
-              <h2 id="preview" className="leading-[1.45] font-bold">
-                {m.preview_idea()}
-              </h2>
-              {shownIn && <p className="text-muted">{m.preview_idea_hint()}</p>}
-              <div className="mt-2">
-                {fields.title.trim() || picture.shown ? (
-                  <IdeaPreview
-                    idea={{ ...previewOf(fields), picture: picture.shown }}
-                    role="guest"
-                  />
-                ) : (
-                  <NoPreview>{m.preview_idea_empty()}</NoPreview>
-                )}
-              </div>
-            </section>
-          )}
-          {!isFirst && shownIn}
-          {wish && <Remove wish={wish} onRemoving={onRemoving} onRemoved={kept.forget} />}
+            <Field
+              label={m.note()}
+              example={m.note_hint()}
+              icon="note"
+              isFilled={filled.includes("note")}
+            >
+              {(control) => (
+                <textarea
+                  {...control}
+                  rows={2}
+                  maxLength={1000}
+                  value={fields.note}
+                  onChange={(event) => change({ note: event.target.value })}
+                />
+              )}
+            </Field>
+          </div>
         </div>
-      </div>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <Panel>
+            {canRepeat(fields.kind) && (
+              <CopiesField value={fields.copies} onChange={(copies) => change({ copies })} />
+            )}
+            <Switch
+              icon={fields.mostWanted ? "star" : "star_empty"}
+              title={m.most_wanted()}
+              checked={fields.mostWanted}
+              onChange={() => change({ mostWanted: !fields.mostWanted })}
+            />
+            <Fold
+              icon="sliders"
+              title={m.more_settings()}
+              hint={[
+                fields.kind === "exact" && fields.options[0]!.label,
+                fields.tags,
+                fields.currency !== list.currency && fields.currency,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              hasProblem={showErrors && errors.tags !== undefined}
+            >
+              {fields.kind === "exact" && (
+                <Field label={m.details()} example={m.details_hint()}>
+                  {(control) => (
+                    <input
+                      {...control}
+                      value={fields.options[0]!.label}
+                      maxLength={120}
+                      autoComplete="off"
+                      onChange={({ target: { value: label } }) => {
+                        const [first, ...others] = fields.options;
+                        change({ options: [{ ...first!, label }, ...others] });
+                      }}
+                    />
+                  )}
+                </Field>
+              )}
+              <TagsField
+                value={fields.tags}
+                known={list.wishes.flatMap(({ tags }) => tags)}
+                error={showErrors ? errors.tags : undefined}
+                onChange={(tags) => change({ tags })}
+              />
+              {!hasFixedTarget && (
+                <CurrencyField
+                  value={fields.currency}
+                  onChange={(currency) => change({ currency })}
+                />
+              )}
+            </Fold>
+          </Panel>
+          <div className="grid gap-3">
+            <Audience
+              {...about}
+              fields={fields}
+              onChange={(links) => kept.change({ ...kept.value, links })}
+            />
+            {wish && <Remove wish={wish} onRemoving={onLeaving} onRemoved={kept.forget} />}
+          </div>
+        </div>
+        {/* The same words whether or not somebody did choose it. */}
+        <p role="status" className="flex gap-2 font-medium empty:hidden">
+          {effect && (
+            <>
+              <Icon name="people" className="size-5 text-accent" />
+              <span>{effect === "new" ? m.edit_replaces() : m.edit_tells()}</span>
+            </>
+          )}
+        </p>
+        <FormFooter
+          {...status}
+          onReload={reload}
+          back={copied ? "/private" : `/lists/${list.id}`}
+          onCancel={kept.forget}
+        />
+      </form>
     </Screen>
   );
+}
+
+/** What is there now and was not before. */
+function newIn(before: WishFields, now: WishFields): string[] {
+  const rows = now.options.filter(({ key, amount }) => {
+    const old = before.options.find((row) => row.key === key);
+    return amount && amount !== old?.amount;
+  });
+  return [
+    ...(now.title !== before.title ? ["title"] : []),
+    ...(now.note !== before.note ? ["note"] : []),
+    ...rows.map(({ key }) => key),
+  ];
 }
 
 function FixedTarget({ wish }: { wish: OwnWish }) {
@@ -306,58 +369,6 @@ function FixedTarget({ wish }: { wish: OwnWish }) {
         {m.change_target()}
       </Link>
     </div>
-  );
-}
-
-/** Which links show the idea. Takes effect at once, unlike everything in the form. */
-function Showing({ wish, links }: { wish: OwnWish; links: OwnLink[] }) {
-  const { problem, change } = useShowing();
-  const states = { none: m.shown_none(), part: m.shown_part(), all: m.shown_all() };
-  const stateIn = (link: OwnLink, part: ReturnType<typeof shownPart>) => {
-    const amount = link.cap ? amountOf(link.cap) : "";
-    if (part === "unfit") {
-      return lacksPrice(link, wish) ? m.shown_unpriced({ amount }) : m.shown_unfit({ amount });
-    }
-    return part === "all" && isLimited(link, wish) ? m.shown_up_to({ amount }) : states[part];
-  };
-  const actions = { none: m.show(), part: m.show_whole(), all: m.hide() };
-  return (
-    <section
-      aria-labelledby="shown-in"
-      className="rounded-md bg-surface px-4 pt-3 pb-1 shadow-sheet"
-    >
-      <h2 id="shown-in" className="text-lg font-extrabold">
-        {m.shown_in_title()}
-      </h2>
-      <ul className="mt-1 divide-y divide-line">
-        {links.map((link) => {
-          const part = shownPart(link, wish);
-          return (
-            <li key={link.id} className="flex flex-wrap items-center gap-x-3 py-1.5">
-              <div className="min-w-0 flex-1 basis-36">
-                <h3 id={`${link.id}-name`} className="leading-snug font-bold wrap-anywhere">
-                  {link.label}
-                </h3>
-                <p aria-live="polite" className="text-muted">
-                  {stateIn(link, part)}
-                </p>
-              </div>
-              {part !== "unfit" && (
-                <Button
-                  id={`${link.id}-do`}
-                  look={part === "all" ? "plain" : "choice"}
-                  aria-labelledby={`${link.id}-do ${link.id}-name`}
-                  onClick={() => change(link, [wish], part !== "all")}
-                >
-                  {actions[part]}
-                </Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {problem && <Notice>{problem}</Notice>}
-    </section>
   );
 }
 
@@ -409,50 +420,5 @@ function Remove({ wish, onRemoving, onRemoved }: RemoveProps) {
       )}
       {problem && <Notice>{problem}</Notice>}
     </div>
-  );
-}
-
-function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind) => void }) {
-  const kinds = [
-    { kind: "exact", name: m.exact(), hint: m.exact_hint() },
-    { kind: "any_one", name: m.any_one(), hint: m.any_one_hint() },
-    { kind: "similar", name: m.similar(), hint: m.similar_hint() },
-    { kind: "surprise", name: m.surprise(), hint: m.surprise_hint() },
-    { kind: "experience", name: m.experience(), hint: m.experience_hint() },
-    { kind: "contribution", name: m.contribution(), hint: m.contribution_hint() },
-  ] as const;
-  const hintId = useId();
-  return (
-    <fieldset disabled={props.locked} aria-describedby={hintId}>
-      <legend className="font-bold">{m.kind_question()}</legend>
-      <div className="mt-1.5 flex flex-wrap gap-2">
-        {kinds.map(({ kind, name }) => (
-          <label
-            key={kind}
-            className="relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border-2 border-edge bg-surface px-3.5 font-bold hover:border-accent has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-not-allowed has-[:disabled:not(:checked)]:hidden"
-          >
-            <input
-              type="radio"
-              name="kind"
-              // As large as its label, so that screen readers on phones can find and outline it.
-              className="absolute inset-0 cursor-[inherit] opacity-0"
-              checked={props.value === kind}
-              onChange={() => props.onChange(kind)}
-            />
-            {/* In the same place, so that choosing one doesn't push the others aside. */}
-            <Icon
-              name={props.value === kind ? "check" : kindIcon[kind]}
-              // On a narrow phone only the chosen one has one, in its corner and not beside its name.
-              className={`size-4.5 max-[22.5rem]:absolute max-[22.5rem]:-top-2 max-[22.5rem]:-right-2 max-[22.5rem]:size-5 max-[22.5rem]:rounded-full max-[22.5rem]:bg-accent max-[22.5rem]:p-0.5 max-[22.5rem]:ring-2 max-[22.5rem]:ring-canvas min-[22.5rem]:-ml-0.5 ${props.value === kind ? "" : "max-[22.5rem]:hidden"}`}
-            />
-            {name}
-          </label>
-        ))}
-      </div>
-      {/* Only about the chosen one. All five at once were more to read than the rest of the form. */}
-      <p id={hintId} aria-live="polite" className="mt-2 text-muted">
-        {props.locked ? m.kind_locked() : kinds.find(({ kind }) => kind === props.value)!.hint}
-      </p>
-    </fieldset>
   );
 }

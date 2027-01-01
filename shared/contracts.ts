@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { COMMITMENT_ACTIONS, type CommitmentState, GUEST_NAME_LENGTH } from "./commitments.ts";
+import {
+  COMMITMENT_ACTIONS,
+  type CommitmentState,
+  type Copies,
+  GUEST_NAME_LENGTH,
+} from "./commitments.ts";
 import type { PublicKind, Term } from "./kinds.ts";
 import { LANGUAGES, type Language } from "./languages.ts";
 import { REFERENCE } from "./mail.ts";
@@ -316,6 +321,8 @@ export type GuestWish = WishView & {
   view: string;
   /** Only for contributions. */
   progress: Progress | null;
+  /** How many more people can get one. Null for the usual idea, which is for one person. */
+  left: Copies | null;
 } & ({ status: "available" | "covered" } | { status: "mine"; receipt: Receipt });
 
 export type GuestView = {

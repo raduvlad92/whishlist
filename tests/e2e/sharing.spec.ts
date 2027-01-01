@@ -13,9 +13,12 @@ import {
   openAddress,
   openLeosList,
   openPreview,
+  publishLink,
   returnToTab,
-  saveLink,
-  submitChoices,
+  save,
+  showOptions,
+  startSharing,
+  unfold,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -54,24 +57,24 @@ async function scan(page: Page, png: Buffer) {
 
 test("a link can have a greeting and a last day", async ({ page, browser }) => {
   await openLeosList(page);
-  await link(page, "Create a link").click();
+  await startSharing(page);
+  await unfold(page, "Add a greeting");
+  await page.getByLabel("Greeting", { exact: true }).fill("Thank you all!\nLeo loves space.");
+  await showOptions(page);
   await page.getByLabel("Name of the link").fill("Neighbours");
-  await page.getByLabel("Greeting (optional)").fill("Thank you all!\nLeo loves space.");
-  await button(page, "Last day and language").click();
-  await page.getByLabel("Last day (optional)").fill("2020-01-01");
-  await page.getByRole("checkbox", { name: "Moon" }).check();
-  await submitChoices(page);
-  await expect(page.getByLabel("Last day (optional)")).toBeFocused();
+  await page.getByLabel("Last day").fill("2020-01-01");
+  await publishLink(page);
+  await expect(page.getByLabel("Last day")).toBeFocused();
   await expect(page.getByText("Choose today or a later day.")).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByLabel("Last day (optional)").fill("2099-03-14");
+  await page.getByLabel("Last day").fill("2099-03-14");
   await openPreview(page);
   // Beside the preview, the same words are still in the form.
   await expect(page.getByText("Leo loves space.").last()).toBeVisible();
   await expect(page.getByText("Works until the end of March 14, 2099.")).toBeVisible();
   await expectAccessible(page);
-  await button(page, "Create a link").click();
+  await publishLink(page);
   await expect(heading(page, "Neighbours")).toBeVisible();
   await expect(page.getByText("Works until the end of March 14, 2099.")).toBeVisible();
   await expectAccessible(page);
@@ -81,10 +84,12 @@ test("a link can have a greeting and a last day", async ({ page, browser }) => {
   await expect(guest.getByText("2099")).toHaveCount(0);
   await expectAccessible(guest);
 
-  await link(page, "Change what it shows").click();
-  await expect(page.getByLabel("Last day (optional)")).toHaveValue("2099-03-14");
-  await page.getByLabel("Greeting (optional)").fill("See you on Sunday.");
-  await saveLink(page);
+  await link(page, "Change").click();
+  await showOptions(page);
+  await expect(page.getByLabel("Last day")).toHaveValue("2099-03-14");
+  await unfold(page, /^Greeting/);
+  await page.getByLabel("Greeting", { exact: true }).fill("See you on Sunday.");
+  await save(page);
   await expect(heading(page, "Neighbours")).toBeVisible();
   await expect(page.getByText("See you on Sunday.")).toBeVisible();
   await returnToTab(guest);
@@ -114,10 +119,10 @@ test("a link that has ended can be opened again with a later day", async ({ page
   await link(page, "Neighbours").click();
 
   await link(page, "Open it again").click();
-  await submitChoices(page, "Save");
+  await save(page);
   await expect(page.getByText("Choose today or a later day.")).toBeVisible();
-  await page.getByLabel("Last day (optional)").fill("");
-  await saveLink(page);
+  await page.getByLabel("Last day").fill("");
+  await save(page);
   expect(await addressOn(page)).toBe(address);
   await guest.reload();
   await expect(heading(guest, "One space puzzle")).toBeVisible();
@@ -162,16 +167,17 @@ test("phones offer their own menu for sharing", async ({ page }) => {
     Object.assign(globalThis, { shared });
   });
   await openLeosList(page);
+  // The button that creates the link opens the menu as well.
   const url = await createLink(page, "Neighbours", ["Moon"]);
-  const share = button(page, "Share");
-  const status = page.getByRole("status").last();
-  await share.click();
   // Not even the name of the list, because the message shows it to people without the link.
   const shared = () => page.evaluate(() => (globalThis as unknown as { shared: object[] }).shared);
   expect(await shared()).toEqual([{ title: "A list of gift ideas", url }]);
+  await expect(page.getByText("Ready to send!")).toBeVisible();
   await expectAccessible(page);
 
   // Closing the menu again is not a mistake.
+  const share = button(page, "Share");
+  const status = page.getByRole("status").last();
   await share.click();
   await expect.poll(async () => (await shared()).length).toBe(2);
   await expect(status).toHaveText("");

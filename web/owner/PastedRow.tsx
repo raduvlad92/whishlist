@@ -288,7 +288,7 @@ function EditForm({ row, list, onDone }: FormProps) {
           />
         )}
       </Field>
-      <Field label={m.note()} hint={m.note_hint()}>
+      <Field label={m.note()} example={m.note_hint()}>
         {(control) => (
           <textarea
             {...control}

@@ -1,19 +1,19 @@
 import { v } from "convex/values";
-import { isHeld } from "../../shared/commitments.ts";
+import { copiesLeft, isHeld } from "../../shared/commitments.ts";
 import type { GuestWish, ListView, RecipientWish } from "../../shared/contracts.ts";
 import { publicKind } from "../../shared/kinds.ts";
 import { DEFAULT_THEME } from "../../shared/themes.ts";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
 import { getGoal, progressOf } from "../lib/pledges.ts";
-import { getSlot } from "../lib/slots.ts";
+import { getSlot, holdersOf } from "../lib/slots.ts";
 import {
-  findPledge,
+  findHeld,
   findSession,
   heldGifts,
   type HeldGift,
-  openReceipt,
   openShare,
+  ownGift,
   wouldSpoil,
 } from "./access.ts";
 import { allShown, type ShownWish } from "./shown.ts";
@@ -53,18 +53,20 @@ async function forGuest(
   if (wish.kind === "contribution") {
     const goal = await getGoal(ctx, wish._id);
     const progress = progressOf(goal);
-    const base = { ...published(shown), view, progress };
-    const receipt = await findPledge(ctx, session, wish._id, now);
+    const base = { ...published(shown), view, progress, left: null };
+    const receipt = await findHeld(ctx, session, wish._id, now);
     if (receipt) return { ...base, status: "mine", receipt };
     const isOpen = progress.missing.amountMinor > 0 && !goal.slot.fault;
     return { ...base, status: isOpen ? "available" : "covered" };
   }
-  const base = { ...published(shown), view, progress: null };
   const slot = await getSlot(ctx, wish._id);
+  const { copies = 1 } = wish;
+  const left = copiesLeft(copies, holdersOf(slot).length);
+  const base = { ...published(shown), view, progress: null, left: copies === 1 ? null : left };
+  const receipt = await ownGift(ctx, session, slot, now);
+  if (receipt) return { ...base, status: "mine", receipt };
   // If we contradict ourselves, somebody may have it even though the slot is empty.
-  if (!slot.commitmentId) return { ...base, status: slot.fault ? "covered" : "available" };
-  const receipt = await openReceipt(ctx, session, slot.commitmentId, now);
-  return receipt ? { ...base, status: "mine", receipt } : { ...base, status: "covered" };
+  return { ...base, status: left === 0 || slot.fault ? "covered" : "available" };
 }
 
 /**

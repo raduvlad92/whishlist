@@ -168,3 +168,16 @@ export async function issueLinks<Name extends string>(shares: Record<Name, Share
   }
   return { links, rows };
 }
+
+/** Something that several people can get, on all of Leo's links. */
+export const withSocks = (copies: number | "any") => {
+  const all = { optionLabels: [""] };
+  return {
+    wishes: [{ ...simpleWish("Warm socks"), copies }],
+    shares: {
+      class: { ...leo.shares.class, ...all },
+      family: { ...leo.shares.family, ...all },
+      leo: { ...leo.shares.leo, ...all },
+    },
+  };
+};
