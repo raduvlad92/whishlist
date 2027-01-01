@@ -100,7 +100,7 @@ function Welcome() {
 function Step(props: { title: string; text: string; children: ReactNode }) {
   return (
     // Shares its rows with the others, so that pictures, headings and texts each start together.
-    <li className="grid content-start max-sm:grid-cols-[9rem_minmax(0,1fr)] max-sm:grid-rows-[auto_1fr] max-sm:gap-x-4 sm:row-span-3 sm:grid-rows-subgrid">
+    <li className="grid content-start max-sm:grid-cols-[9rem_minmax(0,1fr)] max-[22.5rem]:grid-cols-[7rem_minmax(0,1fr)] max-sm:grid-rows-[auto_1fr] max-sm:gap-x-4 sm:row-span-3 sm:grid-rows-subgrid">
       {props.children}
       <h3 className="text-xl font-extrabold max-sm:text-lg sm:mt-4">{props.title}</h3>
       <p className="mt-1 text-muted">{props.text}</p>

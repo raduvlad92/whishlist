@@ -14,6 +14,7 @@ The organiser's screens never show a parcel around an idea, whatever happened. T
 
 - **An idea shows its picture beside its name,** and never cut off, because people should recognise the thing in a shop. It looks like a photo that lies on the card. Nothing is behind it, since most shops photograph on white.
 - **On a phone it lies on the right,** no larger than it has to be, so that a guest sees a whole gift at a time and not just its picture. With more room, pictures have a column of their own on the left. An idea without one shows the sign of its type there, so that all names stay in line.
+- **A press enlarges it in its place,** and a second one makes it small again. Small pictures are enough to recognise something, but not to read what is printed on a box. It needs no dialog.
 - **A card keeps its shape when it gets wrapped.** The picture stays where it was, and only the paper comes on top. What others have is a parcel without a picture.
 - **Two cards side by side leave no holes.** An idea with three or more options is as high as two others, and takes the place of two.
 - **In the organiser's lists it is a small square in front of the name,** also where ideas are ticked for a link and on the page of that link. As soon as one idea has a picture, the others get the sign of their type, so that the names line up.
@@ -52,10 +53,9 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 4. Nothing jumps. Where an idea belongs is decided when the page opens. A gift that is taken later stays where it is and says so.
 5. Your own gifts come first when you return.
 6. A gift belongs to one browser, so its card says what to do before leaving that browser, and offers a private link. It never insists.
-7. Tools appear when they help. Searching starts at nine ideas, and a price limit has to leave at least three. They must not push the first gift off the screen, so on a phone with prices the search is a button beside the heading until it is pressed. There is nothing to hide what is taken, because that is at the end of the page anyway.
+7. Tools appear when they help. Searching starts at nine ideas, and a price limit has to leave at least three. They must not push the first gift off the screen, so on a phone with prices the search is a button beside the heading until it is pressed. Sorting says so in a word wherever the prices leave room for one. There is nothing to hide what is taken, because that is at the end of the page anyway.
 8. Leaving a name for the organiser is a quiet offer on a gift that is already chosen, never a question on the way there. It says who will see it before anything is typed.
 9. If the organiser cancels something, it stays where it was and says so until the guest has pressed **Got it**.
-
 10. Reporting a problem is the last thing on the page and opens in place. It says that nobody keeps who sent it.
 
 **For organisers**
@@ -88,7 +88,8 @@ There are six, in [web/ui/Button.tsx](../web/ui/Button.tsx).
 - A button that goes away must not let another one slide into its place. A second press would hit the wrong one.
 - If the next screen has a button in the same place, that one waits for a moment (`isSecondStep` of `ActionBar`). Otherwise a double tap on **Save** would also answer the question behind it.
 - A press on a button that replaces itself keeps the focus on the page. The new button is the same element, or the focus moves to the heading that says what happened.
-- A button that says something else while it works keeps its width (`Words`), or the one beside it would move.
+- A button that says something else while it works keeps its width (`Words`), or the one beside it would move. So those words must not be longer than the usual ones, in any language.
+- If an option comes from several shops, these stand below the button. Beside it, it would seem to belong to one of them.
 - A button that waits for an answer and stays afterwards is `busy`, not `disabled`. A disabled button drops the focus, and people with a keyboard would start again at the top of the page.
 - Anything that cannot be undone asks first, in place, with [Question](../web/ui/Question.tsx). There are no dialogs.
 
@@ -116,5 +117,7 @@ WCAG 2.2 AA is the minimum. Browser tests check every screen on five devices wit
 ## How this was tested
 
 Each round of the redesign was photographed on phones and a desktop, with long words, in German at 320 pixels, and in all three themes. An independent review then looked for whatever confuses people. What it found led to the last round: ideas that stayed hidden without anyone noticing, a gift that looked like somebody else's in a second browser, and a preview that promised too much.
+
+Once all features were there, every screen was reviewed again, and twenty rounds of changes each had to hold up against the same pictures and measurements. Then somebody who knew nothing about them compared the old and the new pictures of 22 screens. The first verdict was sobering: for guests, little had improved, because each gift still filled a whole screen of a phone. That is why pictures now stand beside the names. In the second comparison the new version was better on 15 screens, equal on 7 and worse on none. The flaws it still found are fixed: pictures too small to make out, a warning that had become too short, and a way of sorting that nobody would find.
 
 Nobody outside the project has used it yet. The unassisted sessions in M4 of the [plan](implementation-plan.md) are the real test.

@@ -9,6 +9,7 @@ import { Icon } from "../ui/Icon.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
+import { Thumb } from "./Thumb.tsx";
 import { useDrag } from "./useDrag.ts";
 
 /** Puts the ideas on a list in order. Every move is saved right away. */
@@ -35,6 +36,7 @@ function Order({ list }: { list: OwnList }) {
     },
   );
 
+  const hasPictures = list.wishes.some(({ picture }) => picture !== null);
   const saved = list.wishes.map(({ id }): string => id);
   async function place(wishId: string, before: string | null) {
     const position = moveBefore(saved, wishId, before).indexOf(wishId) + 1;
@@ -110,6 +112,7 @@ function Order({ list }: { list: OwnList }) {
                 )}
               </svg>
             </span>
+            {hasPictures && <Thumb idea={wish} className="my-1.5 mr-3 size-10" />}
             <span className="min-w-0 flex-1 py-2 font-bold wrap-anywhere">{wish.title}</span>
             {arrow(wish, index, -1)}
             {arrow(wish, index, 1)}

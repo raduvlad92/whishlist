@@ -186,7 +186,7 @@ export function Progress({ receipt }: { receipt: Receipt }) {
     : m.reserved_title();
   return (
     <p className="mb-1.5 flex items-center gap-2 font-extrabold text-accent">
-      <span className="grid size-6 place-items-center rounded-full bg-accent text-on-accent">
+      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-on-accent">
         <Icon name="check" className="size-4" />
       </span>
       {state === "bought" ? wordsFor(kind).done : reserved}

@@ -53,7 +53,7 @@ export function WishChoice({ wish, selection, cap, hasPictures, invalid, onSelec
           isFlat
           title={isAlone ? wish.title : label}
           hint={hint || undefined}
-          picture={isAlone && hasPictures && <Thumb idea={wish} className="size-10 sm:size-12" />}
+          picture={isAlone && hasPictures && <Thumb idea={wish} className="size-10 self-center sm:size-12" />}
           aside={amount}
           checked={isSelected}
           disabled={excess !== null}

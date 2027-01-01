@@ -9,7 +9,7 @@ const SQUARE = "size-16 rounded-sm bg-tint object-cover sm:size-20";
  * card, and any other looks like a photo that lies on it.
  */
 const photo = ({ width, height }: Picture) =>
-  `rounded-sm ${width > height ? "h-auto w-24 min-[24rem]:w-28 sm:w-40 xl:w-32" : "h-24 w-auto min-[24rem]:h-28 sm:h-40 xl:h-32"}`;
+  `rounded-sm ${width > height ? "h-auto w-24 min-[24rem]:w-30 sm:w-40 xl:w-32" : "h-24 w-auto min-[24rem]:h-30 sm:h-40 xl:h-32"}`;
 
 /**
  * What `Cover` does with a large one. Phones take pictures of this shape. If one is taller, most of

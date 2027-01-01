@@ -27,12 +27,13 @@ export const pictureOf = (
   { picture, title }: { picture: Picture | null; title: string },
 ) =>
   picture
-    ? (size: PictureSize) => (
+    ? (size: PictureSize, className?: string) => (
         <PictureView
           picture={picture}
           size={size}
           src={addressOf(publicId, picture, size)}
           alt={m.picture_of({ title })}
+          className={className}
         />
       )
     : undefined;

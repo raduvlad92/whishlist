@@ -41,27 +41,20 @@ export function Tools({ view, arranged, isGiver, search, isFieldHidden, ...props
     picker.current?.focus();
   };
   const sorts = (isGiver ? forGivers : forRecipient).filter((sort) => sort !== "price" || currency);
+  const hasPrices = isGiver && budgets.length > 0;
   const isChosen = (budget: Price) => budget.amountMinor === upTo?.amountMinor;
   return (
     <div role="search" className="mt-3 sm:mt-4">
-      <div className="flex flex-wrap items-center gap-1.5 sm:gap-x-2 sm:gap-y-3">
-        <div className={`flex basis-full gap-2 ${isFieldHidden ? "max-sm:contents" : ""}`}>
-          <SearchField
-            ref={search}
-            value={view.text}
-            className={isFieldHidden ? "max-sm:hidden" : ""}
-            onChange={(text) => change({ text })}
-          />
-          <SortPicker
-            ref={picker}
-            sorts={sorts}
-            value={view.sort}
-            onChange={(sort) => change({ sort })}
-          />
-        </div>
-        {isGiver && budgets.length > 0 && (
+      <div className="flex flex-wrap items-center gap-1 min-[24rem]:gap-1.5 sm:gap-x-2 sm:gap-y-3">
+        <SearchField
+          ref={search}
+          value={view.text}
+          className={hasPrices ? `basis-full ${isFieldHidden ? "max-sm:hidden" : ""}` : ""}
+          onChange={(text) => change({ text })}
+        />
+        {hasPrices && (
           <>
-            <p aria-hidden className="font-bold max-sm:ml-1">
+            <p aria-hidden className="font-bold">
               {m.up_to_label()}
             </p>
             {budgets.map((budget) => (
@@ -78,6 +71,17 @@ export function Tools({ view, arranged, isGiver, search, isFieldHidden, ...props
             ))}
           </>
         )}
+        {/* Measures the room that the prices leave, which depends on the language and currency. */}
+        <div
+          className={`ml-auto flex justify-end ${hasPrices ? "max-sm:@container max-sm:grow max-sm:basis-12" : ""}`}
+        >
+          <SortPicker
+            ref={picker}
+            sorts={sorts}
+            value={view.sort}
+            onChange={(sort) => change({ sort })}
+          />
+        </div>
       </div>
       {/* Always there, because screen readers only notice changes to a region they already know. */}
       <div aria-live="polite" className="mt-2 flex flex-wrap items-center gap-x-1 empty:mt-0 sm:mt-3">
@@ -131,20 +135,23 @@ type SortProps = {
   onChange: (sort: Sort) => void;
 };
 
-/** On a phone only a symbol, because the choices open over the whole screen there anyway. */
+/**
+ * On a phone it doesn't say what is chosen, because the choices open over the whole screen there.
+ * It says what it does if there is room for the word.
+ */
 function SortPicker({ ref, sorts, value, onChange }: SortProps) {
   return (
-    <div className="relative shrink-0 rounded-md border-2 border-edge bg-surface text-accent hover:border-accent">
-      <Icon
-        name="sort"
-        className="pointer-events-none absolute top-1/2 left-2.5 size-6 -translate-y-1/2"
-      />
+    <div className="relative flex h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-md border-2 border-edge bg-surface px-2.5 font-bold text-accent hover:border-accent max-sm:has-focus-visible:outline-3 max-sm:has-focus-visible:outline-offset-2 max-sm:has-focus-visible:outline-accent sm:px-0">
+      <Icon name="sort" className="pointer-events-none size-6 sm:absolute sm:left-2.5" />
+      <span aria-hidden className="max-[24rem]:hidden sm:hidden @max-[8.5rem]:hidden">
+        {m.sort()}
+      </span>
       <select
         ref={ref}
         aria-label={m.sort_by()}
         value={value}
         onChange={(event) => onChange(event.target.value as Sort)}
-        className="h-full min-h-11 w-11 cursor-pointer appearance-none rounded-md bg-transparent font-bold text-transparent sm:w-auto sm:pr-3 sm:pl-10 sm:text-accent"
+        className="h-full cursor-pointer appearance-none rounded-md bg-transparent max-sm:absolute max-sm:inset-0 max-sm:w-full max-sm:opacity-0 sm:pr-3 sm:pl-10"
       >
         {sorts.map((sort) => (
           <option key={sort} value={sort} className="bg-surface text-ink">

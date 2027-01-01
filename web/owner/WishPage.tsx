@@ -442,7 +442,8 @@ function KindField(props: { value: Kind; locked: boolean; onChange: (kind: Kind)
             {/* In the same place, so that choosing one doesn't push the others aside. */}
             <Icon
               name={props.value === kind ? "check" : kindIcon[kind]}
-              className="-ml-0.5 size-4.5"
+              // On a narrow phone only the chosen one has one, in its corner and not beside its name.
+              className={`size-4.5 max-[22.5rem]:absolute max-[22.5rem]:-top-2 max-[22.5rem]:-right-2 max-[22.5rem]:size-5 max-[22.5rem]:rounded-full max-[22.5rem]:bg-accent max-[22.5rem]:p-0.5 max-[22.5rem]:ring-2 max-[22.5rem]:ring-canvas min-[22.5rem]:-ml-0.5 ${props.value === kind ? "" : "max-[22.5rem]:hidden"}`}
             />
             {name}
           </label>

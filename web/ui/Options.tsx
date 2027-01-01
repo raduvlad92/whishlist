@@ -54,6 +54,17 @@ export function Options({ kind, options, action, onVisit }: Props) {
         {options.map((option) => {
           const price = priceSummary(kind, [option]);
           const seen = whenSeen(option);
+          // Several of them have a line of their own, or the button would seem to belong to one.
+          const hasShops = option.offers.length > 1;
+          const shops = (
+            <Shops
+              kind={kind}
+              offers={option.offers}
+              price={option.price}
+              onVisit={onVisit}
+              className={hasShops ? "-mt-2 -mb-2 basis-full" : "-mt-0.5 -mb-2"}
+            />
+          );
           return (
             <li key={option.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
               <div className="min-w-0 flex-1 basis-[min-content]">
@@ -62,15 +73,10 @@ export function Options({ kind, options, action, onVisit }: Props) {
                   {price && <span className="font-medium">{price}</span>}
                   {seen && <span className="text-sm text-muted">{seen}</span>}
                 </p>
-                <Shops
-                  kind={kind}
-                  offers={option.offers}
-                  price={option.price}
-                  onVisit={onVisit}
-                  className="-mt-0.5 -mb-2"
-                />
+                {!hasShops && shops}
               </div>
               {action && <div className="ml-auto">{action(option, "choice")}</div>}
+              {hasShops && shops}
             </li>
           );
         })}

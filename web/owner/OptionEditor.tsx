@@ -253,7 +253,7 @@ function OfferFields(props: OfferFieldsProps) {
           label={m.shop_price({ currency })}
           hint={isNew ? m.shop_price_hint() : undefined}
           error={errors?.amount}
-          placeholder={props.usualAmount}
+          placeholder={props.usualAmount && m.as_above()}
           value={row.amount}
           onChange={(amount) => onChange({ amount })}
         />
