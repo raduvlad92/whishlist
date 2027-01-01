@@ -99,7 +99,7 @@ Nobody needs a copy of these. The secrets exist only where they are used. The on
 | `mail_failing` | Within a day, an email did not get through four times, three addresses were refused, or there were as many as we send in a day | The table `outbox` says which by its `problem`. See [Emails to guests](#emails-to-guests) |
 | `shops_failing` | Within a day, at least five pages of shops could not be read, and not a single one could | See [shops.md](shops.md#when-a-page-cant-be-read). Nobody is stuck, because organisers can type what is missing |
 
-The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --prod jobs/retention:start`, `jobs/deletion:resume`, `jobs/consistency:start`, `jobs/figures:start` or `jobs/lookups:dispatch`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
+The support page shows the same, together with the last run of each job, and can start a job again. From a terminal: `npx convex run --deployment terrific-guanaco-333 jobs/retention:start`, `jobs/deletion:resume`, `jobs/consistency:start`, `jobs/figures:start` or `jobs/lookups:dispatch`. All of them are safe to repeat. `consistency` also opens an idea again once it is in order.
 
 The job `pictures` deletes files that nothing shows any more. The Worker starts it every four hours, at 37 minutes past, and nobody can start it by hand. If it fails, the next run goes on with whatever is left. The job `backup` starts at the same times, but does nothing if the last one that finished is less than 22 hours old.
 
@@ -132,11 +132,11 @@ Never set a limit of the type `disable`. It would stop the whole app, with every
 ## Switching things off
 
 ```sh
-npx convex env set --prod PAUSED "links accounts"   # replaces what was switched off before
-npx convex env remove --prod PAUSED                  # everything works again
+npx convex env set --deployment terrific-guanaco-333 PAUSED "links accounts"   # replaces what was switched off before
+npx convex env remove --deployment terrific-guanaco-333 PAUSED                  # everything works again
 ```
 
-It works at once and needs no deployment. The support page shows what is switched off. A word that is not in this table has no effect.
+It works at once and needs no deployment. **Always name the deployment, and not `--prod`.** On a machine that is set up for development, that means the backend on that machine, and nothing online would change. The support page shows what is switched off. A word that is not in this table has no effect.
 
 | Word | What stops | When |
 | --- | --- | --- |
@@ -161,9 +161,9 @@ Guests can have the private link to their gift sent to them, see [the plan](impl
 4. Tell Convex. The app offers emails from that moment on, without a deployment:
 
 ```sh
-npx convex env set --prod MAIL_FROM 'Wishlist <gifts@wishlist.deletecookies.dev>'
-npx convex env set --prod APP_URL https://wishlist.deletecookies.dev
-npx convex env set --prod RESEND_KEY     # asks for the key, so that it is not in the history of the terminal
+npx convex env set --deployment terrific-guanaco-333 MAIL_FROM 'Wishlist <gifts@wishlist.deletecookies.dev>'
+npx convex env set --deployment terrific-guanaco-333 APP_URL https://wishlist.deletecookies.dev
+npx convex env set --deployment terrific-guanaco-333 RESEND_KEY     # asks for the key, so that it is not in the history of the terminal
 ```
 
 If `/healthz` says `mail_failing`, the column `problem` in the table `outbox` has the reason that Resend gave:
@@ -182,7 +182,7 @@ On your own machine, `npm run dev` delivers nothing. It prints the link of each 
 <https://wishlist.deletecookies.dev/support> lists the links that guests reported. Only operators can open it. To make somebody an operator, they sign in to the app once, and then:
 
 ```sh
-npx convex env set --prod SUPPORT_OPERATORS '["user_…"]'
+npx convex env set --deployment terrific-guanaco-333 SUPPORT_OPERATORS '["user_…"]'
 ```
 
 The ID is on their page in the Clerk dashboard. The list replaces the one before, so name everyone who should stay. What happens on their own lists is not counted from then on, so that the figures on that page can't spoil a surprise. Days before that are not corrected, so do this before they share a list.
@@ -194,7 +194,7 @@ For each reported link, decide between **Stop this link** and **Nothing is wrong
 When organisers delete their account, their own browser deletes the sign-in at Clerk at the end. If that failed and they never came back, their email address is still at Clerk. The table `deletionLedger` shows these: `receipt` is not null, and `requestedAt` was a while ago. PRD section 10.2 allows 30 days.
 
 1. The part of `tokenIdentifier` after `|` is the user at Clerk. Delete that user in the Clerk dashboard.
-2. Say that it is done, with **I removed the sign-in** on the support page or `npx convex run --prod owner/removal:signInDeleted '{"receipt": "…"}'`.
+2. Say that it is done, with **I removed the sign-in** on the support page or `npx convex run --deployment terrific-guanaco-333 owner/removal:signInDeleted '{"receipt": "…"}'`.
 
 ## Restoring a backup
 
@@ -211,7 +211,7 @@ Neither of them changes anything. The bucket's page in the Cloudflare dashboard 
 
 To put a backup in the place of what is online:
 
-1. Keep everyone out: `npx convex env set --prod PAUSED everything`. The support page still works.
+1. Keep everyone out: `npx convex env set --deployment terrific-guanaco-333 PAUSED everything`. The support page still works.
 2. Find out since when the data is damaged, and choose the newest backup from before that. Whatever people did since then will be gone. That includes gifts that somebody has bought, so tell the families.
 3. Decide how much of what is online now can still be believed:
 
@@ -223,9 +223,9 @@ To put a backup in the place of what is online:
 
 4. `npm run restore -- 2027-03-14T01-37 --believe links`. It first saves what is online now as `.local/before-….zip`, then replaces all of it, and deletes the accounts again that were deleted since.
 5. After `deletions` or `nothing`, links that were stopped since the backup work again, and closed lists are open again. The `auditEvents` and `shares` in `before-….zip` name them. Stop those links on the support page.
-6. After `nothing`, accounts that were deleted since are back as well. They have a `tokenIdentifier` in the table `accounts` whose user no longer exists at Clerk. Delete each of those before anyone gets in, with `npx convex run --prod jobs/deletion:begin '{"tokenIdentifier": "…"}'`.
+6. After `nothing`, accounts that were deleted since are back as well. They have a `tokenIdentifier` in the table `accounts` whose user no longer exists at Clerk. Delete each of those before anyone gets in, with `npx convex run --deployment terrific-guanaco-333 jobs/deletion:begin '{"tokenIdentifier": "…"}'`.
 7. Look at `/healthz` a minute later. It says `paused`. If it says `allocation` too, somebody chose a gift while the backup was made, see [above](#when-something-needs-attention).
-8. Let everyone in again: `npx convex env remove --prod PAUSED`.
+8. Let everyone in again: `npx convex env remove --deployment terrific-guanaco-333 PAUSED`.
 9. Delete `.local/before-….zip`. It is not encrypted.
 
 Guests who left an email address have to do so again, because the backup has none. Pictures are not in the backup either: an idea whose picture was deleted since then shows none. Pictures that came later are deleted by the next clean-up.
