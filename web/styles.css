@@ -238,9 +238,12 @@
     clip-path: inset(0.3125rem);
   }
 
-  /* Whatever has focus must not end up behind the buttons at the bottom of the screen. */
+  /* Whatever has focus must not end up behind what is at the bottom of the screen. */
   html:has([data-action-bar]) {
     scroll-padding-bottom: 8rem;
+  }
+  html:has([data-at-bottom]) {
+    scroll-padding-bottom: 4.5rem;
   }
 
   /* Headings receive focus only so that screen readers continue from there. */

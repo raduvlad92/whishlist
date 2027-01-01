@@ -57,14 +57,19 @@ export async function deleteAccount(subject: string): Promise<boolean> {
   return client.action(api.owner.removal.remove, { token: await ownerToken(subject) });
 }
 
-/** A new copy of Leo's list with its own links, so tests never affect each other. */
+/**
+ * A new copy of Leo's list with its own links, so tests never affect each other. Unless it says
+ * otherwise, nothing is missing in English. A page that waits for a translation asks for the list
+ * once more, at a moment that no test can know.
+ */
 export async function seedLeo(
   overrides: {
     wishes?: FunctionArgs<typeof internal.testing.seedList>["wishes"];
     shares?: typeof leo.shares;
+    isEnglish?: boolean;
   } = {},
 ) {
-  const { shares, ...list } = { ...leo, ...overrides };
+  const { shares, ...list } = { isEnglish: true, ...leo, ...overrides };
   const owner = `owner-${randomSecret().slice(0, 8)}`;
   const { links, rows } = await issueLinks(shares);
   const seeded = await runMutation(internal.testing.seedList, {

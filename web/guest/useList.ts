@@ -108,11 +108,17 @@ export function useList(publicId: string) {
     return () => removeEventListener("hashchange", onHashChange);
   }, [open]);
 
+  /** Brings only other words for what is there, so it is no reason to lock anything if it fails. */
+  const showTranslation = useCallback(async () => {
+    const result = await getList(publicId, getLocale());
+    if (result.ok) show(result.data);
+    return result.ok;
+  }, [publicId, show]);
   const translation = state.status === "ready" ? state.list.translation : null;
   const isTranslating = useTranslating(
     translation,
     useCallback((language: Language) => translate(publicId, language), [publicId]),
-    refresh,
+    showTranslation,
   );
   // They chose another language, or the one of the link is different now.
   const wanted = getLocale();

@@ -5,6 +5,7 @@ import { env, internalMutation, internalQuery } from "./_generated/server";
 import { divide, insertShare, newOpaqueValue, selectWish } from "./lib/shares.ts";
 import { offer } from "./lib/validators.ts";
 import { holdersOf } from "./lib/slots.ts";
+import { sourceOf } from "./lib/translations.ts";
 import { insertWish, optionsOf } from "./lib/wishes.ts";
 import schema from "./schema.ts";
 
@@ -24,6 +25,8 @@ export const seedList = internalMutation({
     ownerToken: v.string(),
     profileName: v.string(),
     title: v.string(),
+    /** As if somebody had read all of it in English before, and it was English already. */
+    isEnglish: v.optional(v.boolean()),
     wishes: v.array(
       v.object({
         kind: wishFields.kind,
@@ -56,7 +59,7 @@ export const seedList = internalMutation({
       }),
     ),
   },
-  handler: async (ctx, { ownerToken, profileName, title, wishes, shares }) => {
+  handler: async (ctx, { ownerToken, profileName, title, isEnglish, wishes, shares }) => {
     assertNotProduction();
     const existing = await ctx.db
       .query("accounts")
@@ -84,7 +87,18 @@ export const seedList = internalMutation({
         offers: offers.map((offer) => ({ id: null, ...offer })),
       }));
       const id = await insertWish(ctx, listId, wishInput.parse({ ...fields, options: input }));
-      seeded.push({ id, rows: await optionsOf(ctx, id) });
+      const rows = await optionsOf(ctx, id);
+      seeded.push({ id, rows });
+      if (!isEnglish) continue;
+      const wish = (await ctx.db.get("wishes", id))!;
+      await ctx.db.insert("translations", {
+        accountId,
+        of: id,
+        language: "en",
+        texts: sourceOf(wish, rows).texts.map((from) => ({ from, to: null })),
+        ticket: null,
+        restsUntil: 0,
+      });
     }
     for (const { optionLabels, ...share } of shares) {
       const selected = seeded.map(({ id: wishId, rows }) => {

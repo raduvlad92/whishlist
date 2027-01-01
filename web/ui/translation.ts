@@ -38,8 +38,8 @@ export function useTranslating(
   translation: Missing | null | undefined,
   /** Null if that did not work. */
   ask: (language: Language) => Promise<Next | null>,
-  /** There may be something new to show. */
-  onNews?: () => Promise<void>,
+  /** There may be something new to show. Returns whether it is shown now. */
+  onNews?: () => Promise<boolean>,
 ): boolean {
   const [isAsking, setIsAsking] = useState(false);
   const language = translation && translation.missing > 0 ? translation.language : null;
@@ -51,13 +51,15 @@ export function useTranslating(
       setIsAsking(true);
       for (let round = 0; round < ROUNDS; round++) {
         const next = await ask(language);
-        if (hasLeft) return;
-        if (next) await onNews?.();
-        if (!next || next === "nothing") break;
-        if (next === "wait") await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
-        if (hasLeft) return;
+        if (hasLeft || !next) break;
+        const isShown = onNews ? await onNews() : true;
+        if (hasLeft || (isShown && next === "nothing")) break;
+        if (!isShown || next === "wait") {
+          await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+        }
+        if (hasLeft) break;
       }
-      setIsAsking(false);
+      if (!hasLeft) setIsAsking(false);
     })();
     return () => {
       hasLeft = true;

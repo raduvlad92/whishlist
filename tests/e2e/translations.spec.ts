@@ -24,7 +24,10 @@ async function visitor(browser: Browser, locale: string) {
   return (await browser.newContext({ locale })).newPage();
 }
 const withTitles = (...titles: string[]) =>
-  seedLeo({ wishes: titles.map((title) => ({ ...leo.wishes[0]!, title })) });
+  seedLeo({
+    isEnglish: false,
+    wishes: titles.map((title) => ({ ...leo.wishes[0]!, title })),
+  });
 /** By its options, because its name is in the language of the page. */
 const picker = (page: Page) => page.locator("select", { hasText: "Română" }).last();
 
@@ -65,6 +68,45 @@ test("another language is there at once if somebody has read it before", async (
   const second = await visitor(browser, "nl-NL");
   await second.goto(addressOf(links.family));
   await expect(heading(second, "Slow puzzle (nl)")).toBeVisible({ timeout: 3_000 });
+});
+
+test("a translation that does not get through locks nothing, and comes later", async ({
+  browser,
+}) => {
+  const { links } = await withTitles("Slow puzzle (de)");
+  const guest = await visitor(browser, "nl-NL");
+  await guest.goto(addressOf(links.family));
+  await expect(heading(guest, "Slow puzzle (de)")).toBeVisible();
+  const list = /\/api\/guest\/lists\/[^/]+$/;
+  await guest.route(list, (route) => route.abort());
+  await guest.waitForRequest(list);
+  await expect(guest.getByText("Wordt vertaald…")).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Dit geef ik: Mars" })).toBeEnabled();
+  await expect(button(guest, "Opnieuw controleren")).toHaveCount(0);
+
+  await guest.unroute(list);
+  await expect(heading(guest, "Slow puzzle (nl)")).toBeVisible({ timeout: 10_000 });
+});
+
+test("the one it is for sees the same before and after, translated as well", async ({
+  browser,
+}) => {
+  const { links } = await withTitles("Puzzle mit Sternen (de)");
+  const leosPage = await visitor(browser, "nl-NL");
+  await leosPage.goto(addressOf(links.leo));
+  await expect(heading(leosPage, "Puzzle mit Sternen (nl)")).toBeVisible();
+  await expect(leosPage.getByText("Wordt vertaald…")).toHaveCount(0);
+  const before = await leosPage.locator("main").innerHTML();
+
+  // Another guest has it translated into one more language, and chooses something.
+  const guest = await visitor(browser, "ro-RO");
+  await guest.goto(addressOf(links.class));
+  await guest.getByRole("button", { name: "Îl dăruiesc eu: Mars (ro)" }).click();
+  await expect(guest.getByText("Rezervat pentru tine", { exact: true })).toBeVisible();
+
+  await leosPage.reload();
+  await expect(heading(leosPage, "Puzzle mit Sternen (nl)")).toBeVisible();
+  expect(await leosPage.locator("main").innerHTML()).toBe(before);
 });
 
 test("a page follows when somebody picks another language", async ({ browser }) => {

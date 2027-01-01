@@ -22,10 +22,16 @@ export function TranslatedNotice({ texts = [], className = "" }: Props) {
   );
 }
 
-/** Above the page, so that nothing moves for it. Only there once it takes long enough to wonder. */
+/**
+ * Above the page, so that nothing moves for it, but never in the way of a finger or of what has the
+ * focus, see styles.css. Only there once it takes long enough to wonder.
+ */
 export function TranslatingHint() {
   return (
-    <p className="animate-late fixed bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-md bg-surface px-4 py-2.5 font-medium whitespace-nowrap shadow-sheet">
+    <p
+      data-at-bottom
+      className="animate-late pointer-events-none fixed bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-md bg-surface px-4 py-2.5 font-medium whitespace-nowrap shadow-sheet"
+    >
       <Icon name="globe" className="size-5 text-accent" />
       {m.translating()}
     </p>
