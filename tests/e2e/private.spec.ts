@@ -9,8 +9,9 @@ import {
   heading,
   ideaRow,
   openLeosList,
-  saveLink,
   shop,
+  showIdeas,
+  showOptions,
   signIn,
   someone,
 } from "./page.ts";
@@ -72,7 +73,7 @@ test("an idea for someone without an account can be saved, bought and deleted", 
   await link(page, "Save an idea").click();
   await page.getByLabel("Who is it for?").selectOption("Anna");
   await page
-    .getByLabel("Shop link")
+    .getByLabel("Link from a shop")
     .fill("https://jeweller.example.com/silver-ring?utm_source=chat");
   await button(page, "Save").click();
   await expect(names(page)).toHaveText(["Silver ring", "Likes the sea"]);
@@ -205,23 +206,24 @@ test("a copy on a list never carries anything private", async ({ page, browser }
 
   await expect(heading(page, "Check the copy")).toBeFocused();
   await expect(page.getByLabel("What is it?")).toHaveValue("Silver ring");
+  await expect(page.getByRole("button", { name: /^More options/ })).toContainText("Size 54");
+  await showOptions(page);
   await expect(page.getByLabel("Details")).toHaveValue("Size 54");
   await expect(page.getByLabel("Price in EUR")).toHaveValue("");
-  await expect(page.getByLabel("Note for guests")).toHaveValue("");
-  // This would be open if there were any tags.
-  await button(page, "Tags and currency").click();
-  await expect(page.getByLabel("Tags (optional)")).toHaveValue("");
-  await expect(page.getByLabel("Shop link 1")).toHaveCount(0);
+  await expect(page.getByLabel("Anything else to know?")).toHaveValue("");
+  await expect(page.getByLabel("Tags", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Link from a shop")).toHaveValue("");
   await expectAccessible(page);
-  await page.getByLabel("Note for guests").fill("Any silver ring is fine");
+  await page.getByLabel("Anything else to know?").fill("Any silver ring is fine");
   await button(page, "Save").click();
   await expect(ideaRow(page, "Silver ring")).toContainText("Only you see this");
 
-  // A link shows it only once the organiser selects it there.
+  // This link shows it only once the organiser selects it there.
   await link(page, "Family").click();
-  await link(page, "Change what it shows").click();
+  await link(page, "Change").click();
+  await showIdeas(page);
   await page.getByRole("checkbox", { name: "Silver ring" }).check();
-  await saveLink(page);
+  await button(page, "Save").click();
   await expect(heading(page, "Family")).toBeVisible();
 
   const guest = await (await browser.newContext()).newPage();
@@ -279,7 +281,7 @@ test("copying needs a list, and asks which one if there are several", async ({ p
   await which.selectOption("Christmas · For Mia");
   await button(page, "Check the copy").click();
   await expect(page.getByLabel("What is it?")).toHaveValue("");
-  await expect(page.getByText("only you see it on “Christmas”")).toBeVisible();
+  await expect(page.getByText("Only you can see this until you share the list.")).toBeVisible();
   await link(page, "Cancel").click();
   await expect(heading(page, "Private ideas")).toBeFocused();
 });

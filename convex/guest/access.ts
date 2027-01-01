@@ -151,10 +151,10 @@ export async function openOwn(
 }
 
 /**
- * What this session pledged for a contribution. Only someone who pledged in two browsers and then
- * brought both pledges together has more than one, and gets the one that came last.
+ * What this session has of an idea: its gift, or what it pledged. Only someone who chose it in two
+ * browsers and then brought both together has more than one, and gets the one that came last.
  */
-export async function findPledge(
+export async function findHeld(
   ctx: QueryCtx,
   session: Doc<"guestSessions">,
   wishId: Id<"wishes">,
@@ -169,6 +169,22 @@ export async function findPledge(
     if (held && isHeld(held.receipt.state)) return held.receipt;
   }
   return null;
+}
+
+/** What this session has of a gift, if it has one. */
+export async function ownGift(
+  ctx: QueryCtx,
+  session: Doc<"guestSessions">,
+  { wishId, commitmentId }: Doc<"wishSlots">,
+  now: number,
+): Promise<Receipt | null> {
+  if (!commitmentId) return null;
+  // Permissions from before there were pledges don't say which idea they are about. Back then, only
+  // one person could have it, and that one is still the first.
+  return (
+    (await openReceipt(ctx, session, commitmentId, now)) ??
+    (await findHeld(ctx, session, wishId, now))
+  );
 }
 
 export type HeldGift = { receipt: Receipt; wishId: Id<"wishes">; listId: Id<"lists"> | null };

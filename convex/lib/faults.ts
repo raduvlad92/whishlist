@@ -2,6 +2,7 @@ import type { Infer } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { heldFor } from "./held.ts";
+import { holdersOf } from "./slots.ts";
 import type { fault } from "./validators.ts";
 
 export type Fault = Infer<typeof fault>;
@@ -23,10 +24,18 @@ export async function findFault(ctx: QueryCtx, wishId: Id<"wishes">): Promise<Fa
   const held = await heldFor(ctx, wishId);
   const [slot] = slots;
   if (!slot || slots.length > 1) return "allocation";
+  const holders = holdersOf(slot);
   if (wish.kind === "contribution") {
     const total = held.reduce((sum, { pledged = 0 }) => sum + pledged, 0);
-    if (slot.commitmentId || total !== (slot.pledged ?? 0)) return "allocation";
-  } else if (held.length > 1 || slot.commitmentId !== (held[0]?._id ?? null)) return "allocation";
+    if (holders.length > 0 || total !== (slot.pledged ?? 0)) return "allocation";
+  } else if (
+    // More people than can get it is no fault, because the organiser may have lowered that since.
+    new Set(holders).size !== held.length ||
+    holders.length !== held.length ||
+    !held.every(({ _id }) => holders.includes(_id))
+  ) {
+    return "allocation";
+  }
 
   const selections = await ctx.db
     .query("shareSelections")

@@ -51,22 +51,21 @@ export function Selected({ count, total, most = total, error, onChange }: Select
   );
 }
 
-type ActionBarProps = { notice?: ReactNode; isSecondStep?: boolean; children: ReactNode };
+type ActionBarProps = { notice?: ReactNode; children: ReactNode };
 
 /**
  * The buttons that end a form, always in reach. Whatever goes wrong is said right above them,
  * because the end of a long form may be far away from what someone is looking at.
  */
-export function ActionBar({ notice, isSecondStep = false, children }: ActionBarProps) {
+export function ActionBar({ notice, children }: ActionBarProps) {
   return (
     <div
       data-action-bar
-      // The button that opened a second step was in the same place. Pressing it twice by accident
-      // must not also answer what the second step asks.
-      className={`sticky bottom-0 z-10 -mx-4 border-t-2 border-line bg-canvas px-4 py-3 sm:mx-0 sm:px-0 ${isSecondStep ? "animate-settle" : ""}`}
+      className="sticky bottom-0 z-10 -mx-4 border-t-2 border-line bg-canvas px-4 py-3 sm:-mx-1 sm:px-1"
     >
       {notice && <div className="mb-3">{notice}</div>}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{children}</div>
+      {/* Narrower on the narrowest phones, where two rows of buttons would hide the form. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-[22rem]:*:px-3">{children}</div>
     </div>
   );
 }

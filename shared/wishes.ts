@@ -23,6 +23,8 @@ export const LIMITS = {
   termLength: 500,
   tagsPerWish: 10,
   tagLength: 30,
+  /** How many people can get the same idea. With more than that, there is no need to count. */
+  copies: 20,
   /** Of all people together, including what was bought or dismissed. */
   privateIdeas: 500,
   /** Pasted at once. More than that waits for the next round. */
@@ -106,7 +108,13 @@ const tags = z
   .max(LIMITS.tagsPerWish)
   .refine((all) => uniqueTags(all).length === all.length);
 
+/** How many people can get it, each one of their own. */
+const copies = z.union([z.int().min(1).max(LIMITS.copies), z.literal("any")]).default(1);
+/** One of several things is enough, and everybody chips in for the same one. */
+const onlyOne = { copies: z.literal(1).default(1) };
+
 const wishFields = {
+  copies,
   title: line(120),
   note,
   /** Everyone who sees the idea sees this too. */
@@ -157,6 +165,7 @@ export const wishInput = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("contribution"),
     ...wishFields,
+    ...onlyOne,
     terms: termsOf("contribution"),
     // The price is the target that everyone reaches together, so it cannot be left open.
     options: z.array(withoutShops.extend({ price: priceInput })).length(1),
@@ -164,6 +173,7 @@ export const wishInput = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("any_one"),
     ...wishFields,
+    ...onlyOne,
     terms: termsOf("any_one"),
     options: z
       .array(optionInput.extend({ label: line(120) }))
@@ -237,7 +247,6 @@ export type Refusal =
   | "not_found"
   | "invalid"
   | "conflict"
-  | "kind_locked"
   /** The target of a contribution that has been shared. It has its own page, see TargetPage. */
   | "target_locked"
   | "other_currency"

@@ -10,7 +10,7 @@ import {
   runQuery,
   seedLeo,
 } from "../backend.ts";
-import { leo } from "../fixtures/leo.ts";
+import { leo, withSocks } from "../fixtures/leo.ts";
 
 /** T05 and RSV-01, against a real backend. A mock cannot show how conflicting writes behave. */
 
@@ -45,6 +45,27 @@ test.each([1, 2, 3, 4, 5])(
     expect(tally(statuses)).toEqual({ mine: 1, covered: 49 });
   },
 );
+
+test.each([1, 2, 3])("50 guests race for the 3 that can be had, round %i", async () => {
+  const { links, wish } = await seedLeo(withSocks(3));
+  const guests = await Promise.all(
+    Array.from({ length: 50 }, (_, i) => openLink(i % 2 ? links.class : links.family)),
+  );
+  const attempts = await Promise.all(
+    guests.map((guest) => {
+      const { id, view, options } = guestWishes(guest.list)[0]!;
+      return guest.reserve(id, options[0]!.id, view);
+    }),
+  );
+  const outcomes = attempts.map(({ status, body }) => `${status} ${body.error?.code ?? "reserved"}`);
+  expect(tally(outcomes)).toEqual({ "200 reserved": 3, "409 already_reserved": 47 });
+  const truth = await runQuery(internal.testing.inspectWish, { wishId: wish.id });
+  const winners = attempts.flatMap(({ body }) => body.receipt?.id ?? []);
+  expect([...truth.holders].sort()).toEqual([...winners].sort());
+  const views = await Promise.all(guests.map((guest) => guest.read()));
+  const statuses = views.map(({ body }) => guestWishes(body)[0]!.status);
+  expect(tally(statuses)).toEqual({ mine: 3, covered: 47 });
+});
 
 test("the same request sent ten times at once is one reservation", async () => {
   const { links, wish } = await seedLeo();

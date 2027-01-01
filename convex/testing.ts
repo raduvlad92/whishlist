@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery } from "./_generated/server";
 import { divide, insertShare, newOpaqueValue, selectWish } from "./lib/shares.ts";
 import { offer } from "./lib/validators.ts";
+import { holdersOf } from "./lib/slots.ts";
 import { insertWish, optionsOf } from "./lib/wishes.ts";
 import schema from "./schema.ts";
 
@@ -31,6 +32,7 @@ export const seedList = internalMutation({
         mostWanted: wishFields.mostWanted,
         terms: wishFields.terms,
         tags: wishFields.tags,
+        copies: wishFields.copies,
         options: v.array(
           v.object({
             label: optionFields.label,
@@ -46,6 +48,7 @@ export const seedList = internalMutation({
         label: shareFields.label,
         greeting: shareFields.greeting,
         cap: shareFields.cap,
+        follows: shareFields.follows,
         publicId: shareFields.publicId,
         secretDigest: shareFields.secretDigest,
         /** Options to show with all their shops, by label. Other wishes stay off this link. */
@@ -183,7 +186,7 @@ export const inspectWish = internalQuery({
       .withIndex("by_wish", (q) => q.eq("wishId", wishId))
       .collect();
     const [slot] = slots;
-    const holders = slots.map(({ commitmentId }) => commitmentId);
+    const holders = slots.flatMap((one) => (one.commitmentId ? holdersOf(one) : [null]));
     return { holders, pledged: slot?.pledged ?? 0, commitments };
   },
 });

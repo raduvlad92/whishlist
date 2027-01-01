@@ -197,7 +197,7 @@ export function DraftForm({ children }: { children?: ReactNode }) {
         </Field>
         <Field
           label={m.list_title()}
-          hint={m.list_title_hint()}
+          example={m.list_title_hint()}
           error={showErrors ? errors.title : undefined}
         >
           {(control) => (
@@ -212,7 +212,7 @@ export function DraftForm({ children }: { children?: ReactNode }) {
         </Field>
         <Field
           label={m.first_ideas()}
-          hint={m.first_ideas_hint()}
+          example={m.first_ideas_hint()}
           error={showErrors ? errors.ideas : undefined}
         >
           {(control) => (

@@ -176,7 +176,7 @@ test("a second shop and a different product are kept apart", async () => {
 });
 
 test("nothing pasted reaches guests before the organiser adds it to their link", async () => {
-  const { owner, links, openAs, paste, rowOf, addAll, puzzle } = await withImports();
+  const { t, listId, owner, links, openAs, paste, rowOf, addAll, puzzle } = await withImports();
   const parent = await openAs(links.class);
   const before = await parent.see();
   const batchId = await paste(
@@ -191,6 +191,17 @@ test("nothing pasted reaches guests before the organiser adds it to their link",
   expect((await puzzle()).options.map(({ offers }) => offers.length)).toEqual([3, 0, 1, 1]);
   // Not even a sign that something changed.
   expect(await parent.see()).toEqual(before);
+
+  // Whoever wants a link to follow the list wants to see it there.
+  const [link] = (await owner.query(api.owner.shares.forList, { listId })).filter(
+    ({ label }) => label === "Class parents",
+  );
+  await t.run((ctx) => ctx.db.patch("shares", link!.id, { follows: true }));
+  const next = await paste("Venus https://example.com/venus");
+  const { id: venus } = await rowOf(next, 1);
+  await owner.mutation(api.owner.imports.join, { rowId: venus, wishId, optionId: null });
+  const { options: seen } = (await parent.see()).wishes[0]!;
+  expect(seen.map(({ label }) => label)).toEqual(["Moon", "Mars", "Venus"]);
 });
 
 test("what an idea cannot take is refused and changes nothing", async () => {
@@ -225,10 +236,11 @@ test("what an idea cannot take is refused and changes nothing", async () => {
   await expect(inLei).rejects.toMatchObject(refused("other_currency"));
   expect(await list()).toEqual(before);
 
-  // Guests may already have acted on "exactly this", so it cannot turn into a choice.
+  // Whoever has "exactly this" keeps it, and has then chosen one of several.
   await approveFootball();
-  const asOption = join(mars.id, (await football()).id, null);
-  await expect(asOption).rejects.toMatchObject(refused("kind_locked"));
+  await owner.mutation(api.owner.imports.edit, { rowId: mars.id, row: { title, url, price: null } });
+  await join(mars.id, (await football()).id, null)();
+  expect(await football()).toMatchObject({ kind: "any_one", options: [{}, { label: title }] });
   await expect(paste("  \n ")).rejects.toMatchObject(refused("invalid"));
   await expect(paste("a".repeat(100_001))).rejects.toMatchObject(refused("invalid"));
   expect(await owner.query(api.owner.imports.unfinished, { listId })).toHaveLength(1);

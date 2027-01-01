@@ -1,4 +1,5 @@
 import { useAction, useMutation, useQuery } from "convex/react";
+import { useId } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { withinCap } from "../../shared/caps.ts";
@@ -7,24 +8,28 @@ import { amountText, parseAmount, type Price } from "../../shared/money.ts";
 import { selectedWishes, type Selection } from "../../shared/selection.ts";
 import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
+import { getLocale } from "../paraglide/runtime.js";
 import { AmountField } from "../ui/AmountField.tsx";
 import { Button, buttonStyle, Words } from "../ui/Button.tsx";
-import { Choice } from "../ui/Choice.tsx";
 import { Field } from "../ui/Field.tsx";
+import { Fold } from "../ui/Fold.tsx";
+import { Icon, type IconName, LiveIcon } from "../ui/Icon.tsx";
 import { languageNames, regionalLocale } from "../ui/language.ts";
-import { More } from "../ui/More.tsx";
+import { addressToShare, canShare, passOn } from "../ui/passOn.ts";
+import { Switch } from "../ui/Switch.tsx";
+import { amountOf } from "../ui/words.ts";
 import { endOf, lastDayBefore, today } from "./dates.ts";
 import { ActionBar, Selected } from "./FormParts.tsx";
 import { useKept } from "./kept.ts";
 import type { OwnShare } from "./LinkPage.tsx";
 import { LinkPreview } from "./LinkPreview.tsx";
-import { hasEnded, type OwnLink, type Role } from "./Links.tsx";
+import { hasEnded, lastDay, type OwnLink, type Role } from "./Links.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { decideAbout } from "./newIdeas.ts";
+import { Panel } from "./Panel.tsx";
 import { Loading, Notice, Screen, Unsaved } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 import { useIsWide } from "./useIsWide.ts";
-import { useStep } from "./useStep.ts";
 import { WishChoice, withShops } from "./WishChoice.tsx";
 import { amountProblem } from "./wishForm.ts";
 
@@ -52,17 +57,30 @@ type Fields = {
   language: Language | null;
   /** The highest price, as it was typed. */
   cap: string;
-  /** Everything that was ticked, also if the highest price leaves it out. */
-  selection: Selection;
+  /** Everything that was ticked, also if the highest price leaves it out. Null for everything. */
+  selection: Selection | null;
+  /** Whether new ideas appear by themselves. Null for what makes sense for the role. */
+  follows: boolean | null;
+};
+
+/** Everything is decided already, so that the next press can be the last one. */
+const usual: Fields = {
+  label: null,
+  role: "guest",
+  greeting: "",
+  expiresAt: null,
+  language: null,
+  cap: "",
+  selection: null,
+  follows: null,
 };
 
 function initialFields(share: OwnShare | null): Fields {
-  // Nothing is selected at first. Sharing is always a choice.
-  const none = { greeting: "", expiresAt: null, language: null, cap: "", selection: [] };
-  if (!share) return { ...none, label: null, role: "guest" };
-  const { label, role, expiresAt, language, selection } = share;
+  if (!share) return usual;
+  const { label, role, expiresAt, language, selection, follows } = share;
   const cap = share.cap ? amountText(share.cap, regionalLocale()) : "";
-  return { label, role, greeting: share.greeting ?? "", expiresAt, language, cap, selection };
+  const greeting = share.greeting ?? "";
+  return { label, role, greeting, expiresAt, language, cap, selection, follows };
 }
 
 /** A link for the person themselves never has one. They know what they wish for. */
@@ -72,35 +90,30 @@ function capOf({ role, cap }: Pick<Fields, "role" | "cap">, currency: Price["cur
 }
 
 /** Most lists have one link for each side, and thinking of names for those is a chore. */
-function suggestLabel(role: Role, list: OwnList, links: OwnLink[]): string {
+function suggestLabel(role: Role, list: OwnList, links: OwnLink[]) {
   const name = role === "guest" ? m.family_and_friends() : list.profileName.slice(0, 57);
   const taken = new Set(links.map(({ label }) => label));
   let label = name;
   for (let number = 2; taken.has(label); number++) label = `${name} ${number}`;
-  return label;
+  return { label, isTaken: label !== name };
 }
 
-type StepProps = {
-  list: OwnList;
-  share: OwnShare | null;
-  fields: Fields;
-  label: string;
-  cap: Price | null;
-  /** The currency of the highest price. */
-  currency: Price["currency"];
-  /** The selected ideas and options as they are right now. */
-  shown: OwnWish[];
-  save: () => Promise<void>;
-};
+/** Nobody should feel asked for more than the highest price, so that takes an extra tick. */
+const usuallyShown = ({ wishes }: OwnList, cap: Price | null) =>
+  cap ? wishes.filter(({ kind }) => kind !== "contribution") : wishes;
+const allOf = (wishes: OwnWish[]): Selection =>
+  wishes.flatMap(({ options }) => options.flatMap(withShops));
+
 type EditorProps = { list: OwnList; links: OwnLink[]; share: OwnShare | null };
 
 /**
- * With enough room, the preview is beside the choices. On a phone it is a second step, which has
- * its own address, so that Back returns to the choices instead of losing them.
+ * What a link shows, as a few sentences that are true already. Beside them is what people will see,
+ * or on a phone behind the last of them.
  */
 function Editor({ list, links, share }: EditorProps) {
   const navigate = useNavigate();
   const publish = useAction(api.owner.shares.publish);
+  const reveal = useAction(api.owner.shares.reveal);
   const update = useMutation(api.owner.shares.update);
   const isWide = useIsWide();
   const kept = useKept(share ? `link ${share.id}` : `new link ${list.id}`, () => ({
@@ -108,60 +121,18 @@ function Editor({ list, links, share }: EditorProps) {
     draftKey: crypto.randomUUID(),
   }));
   const { fields, draftKey } = kept.value;
-  const label = fields.label ?? suggestLabel(fields.role, list, links);
+  const change = (changed: Partial<Fields>) =>
+    kept.change({ fields: { ...fields, ...changed }, draftKey });
+  const suggested = suggestLabel(fields.role, list, links);
+  const label = fields.label ?? suggested.label;
   const currency = share?.cap?.currency ?? list.currency;
   const cap = capOf(fields, currency);
-  const shown = selectedWishes(list.wishes, fields.selection, cap);
+  const everything = usuallyShown(list, cap);
+  const selection = fields.selection ?? allOf(everything);
+  const shown = selectedWishes(list.wishes, selection, cap);
+  // The person themselves may not know about everything that is going to be on the list.
+  const follows = fields.follows ?? fields.role === "guest";
 
-  async function save() {
-    // Versions of what is on screen right now. If anything changed since, the server refuses.
-    const wishes = shown.map(({ id, revision, options }) => ({
-      wishId: id,
-      revision,
-      optionIds: options.map((option) => option.id),
-      offerIds: options.flatMap(({ offers }) => offers.map((offer) => offer.id)),
-    }));
-    const { greeting, expiresAt, language, role } = fields;
-    const details = { label, greeting, expiresAt, language, cap };
-    const approval = { ...details, listRevision: list.revision, wishes };
-    const shareId = share
-      ? (await update({ shareId: share.id, ...approval }), share.id)
-      : await publish({ listId: list.id, draftKey, role, ...approval });
-    kept.forget();
-    decideAbout(list, list.wishes);
-    const state = share ? { isChanged: true } : { isNew: true };
-    void navigate(`/lists/${list.id}/links/${shareId}`, { replace: true, state });
-  }
-
-  const step = { list, share, fields, label, cap, currency, shown, save };
-  const isComplete = label.trim() !== "" && shown.length > 0 && !hasEnded(fields);
-  const preview = useStep("preview", isComplete && !isWide);
-  return preview.isOpen ? (
-    <PreviewStep {...step} />
-  ) : (
-    <Choices
-      {...step}
-      isWide={isWide}
-      onPreview={preview.open}
-      onChange={(changed) => kept.change({ fields: { ...fields, ...changed }, draftKey })}
-      onCancel={kept.forget}
-      onDiscard={kept.wasKept ? kept.restart : null}
-    />
-  );
-}
-
-type ChoicesProps = StepProps & {
-  isWide: boolean;
-  onPreview: () => void;
-  onChange: (changed: Partial<Fields>) => void;
-  onCancel: () => void;
-  /** Only if the form opened with something in it that was never saved. */
-  onDiscard: (() => void) | null;
-};
-
-function Choices(props: ChoicesProps) {
-  const { list, share, fields, label, cap, currency, shown, save, isWide } = props;
-  const { onPreview, onChange, onCancel, onDiscard } = props;
   const errors = {
     label: label.trim() ? undefined : m.link_label_missing(),
     expiresAt: hasEnded(fields) ? m.link_expiry_past() : undefined,
@@ -169,178 +140,251 @@ function Choices(props: ChoicesProps) {
     selection:
       shown.length > 0
         ? undefined
-        : cap && fields.selection.length > 0
+        : cap && selection.length > 0
           ? m.selection_unfit()
           : m.selection_missing(),
   };
   const { form, submit, showErrors, saving, problem, conflict } = useForm(
     !Object.values(errors).some(Boolean),
-    isWide ? save : async () => onPreview(),
+    async () => {
+      // Versions of what is on screen right now. If anything changed since, the server refuses.
+      const wishes = shown.map(({ id, revision, options }) => ({
+        wishId: id,
+        revision,
+        optionIds: options.map((option) => option.id),
+        offerIds: options.flatMap(({ offers }) => offers.map((offer) => offer.id)),
+      }));
+      const { greeting, expiresAt, language, role } = fields;
+      const details = { label, greeting, expiresAt, language, cap, follows };
+      const approval = { ...details, listRevision: list.revision, wishes };
+      const finish = (shareId: string, state: object) => {
+        kept.forget();
+        decideAbout(list, list.wishes);
+        void navigate(`/lists/${list.id}/links/${shareId}`, { replace: true, state });
+      };
+      if (share) {
+        await update({ shareId: share.id, ...approval });
+        return finish(share.id, { isChanged: true });
+      }
+      const created = publish({ listId: list.id, draftKey, role, ...approval });
+      const address = created.then(async (shareId) => {
+        const { publicId, secret } = await reveal({ shareId });
+        return addressToShare(`/g/${publicId}`, secret!, language ?? getLocale());
+      });
+      // Not after the answers, because browsers only allow this right after a press.
+      const passedOn = passOn(address);
+      const shareId = await created;
+      finish(shareId, { isNew: true, isCopied: (await passedOn) === "copied" });
+    },
   );
-  const { selection } = fields;
   const select = (ids: string[], chosen: boolean) => {
     const others = selection.filter((id) => !ids.includes(id));
-    onChange({ selection: chosen ? [...others, ...ids] : others });
+    change({ selection: chosen ? [...others, ...ids] : others });
   };
-  /** Nobody should feel asked for more than the highest price, so that takes an extra tick. */
-  const contributions = list.wishes.filter(({ kind }) => kind === "contribution");
-  const usual = cap ? list.wishes.filter((wish) => !contributions.includes(wish)) : list.wishes;
-  const everything = usual.flatMap(({ options }) => options.flatMap(withShops));
   const setCap = (text: string) => {
     const isFirst = !cap && capOf({ role: "guest", cap: text }, currency) !== null;
-    const left: string[] = contributions.flatMap(({ options }) => options.map(({ id }) => id));
-    onChange({
-      cap: text,
-      ...(isFirst && { selection: selection.filter((id) => !left.includes(id)) }),
-    });
+    const left = allOf(list.wishes.filter(({ kind }) => kind === "contribution"));
+    const kept = fields.selection?.filter((id) => !left.includes(id));
+    change({ cap: text, ...(isFirst && kept && { selection: kept }) });
   };
-  const hasPictures = list.wishes.some(({ picture }) => picture !== null);
   const missing = showErrors ? errors.selection : undefined;
+  const total = list.wishes.length;
+  const roles = [
+    { role: "guest", icon: "people", name: m.family_and_friends(), hint: m.givers_hint() },
+    { role: "recipient", icon: "person", name: list.profileName, hint: m.recipient_hint() },
+  ] as const;
+  const nameField = (
+    <Field
+      label={m.link_label()}
+      hint={m.link_label_hint()}
+      error={showErrors ? errors.label : undefined}
+    >
+      {(control) => (
+        <input
+          {...control}
+          value={label}
+          maxLength={60}
+          autoComplete="off"
+          onChange={(event) => change({ label: event.target.value })}
+        />
+      )}
+    </Field>
+  );
+  // With two links for the same kind of people, only a name tells them apart.
+  const needsName = !share && suggested.isTaken;
 
   const page = `/lists/${list.id}`;
   const back = share
     ? { to: `${page}/links/${share.id}`, label: share.label }
     : { to: page, label: list.title };
+  const preview = <LinkPreview list={list} fields={fields} shown={shown} />;
   return (
-    <Screen title={share ? m.change_link() : m.create_link()} back={back} isWide>
-      {onDiscard && <Unsaved onDiscard={onDiscard} />}
-      <div className="mt-6 items-start gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_25rem]">
-        <form ref={form} onSubmit={submit} noValidate className="grid gap-7">
+    <Screen title={share ? m.edit_idea_title() : m.share_question()} back={back} isWide>
+      {kept.wasKept && <Unsaved onDiscard={kept.restart} />}
+      <div className="mt-5 items-start gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_25rem]">
+        <form ref={form} onSubmit={submit} noValidate className="grid gap-5">
           {!share && (
             <fieldset>
-              <legend className="font-bold">{m.audience_question()}</legend>
-              <div className="mt-1.5 grid gap-3 sm:grid-cols-2">
-                <Choice
-                  type="radio"
-                  name="role"
-                  title={m.givers()}
-                  hint={m.givers_hint()}
-                  checked={fields.role === "guest"}
-                  onChange={() => onChange({ role: "guest" })}
-                />
-                <Choice
-                  type="radio"
-                  name="role"
-                  title={list.profileName}
-                  hint={m.recipient_hint()}
-                  checked={fields.role === "recipient"}
-                  onChange={() => onChange({ role: "recipient" })}
-                />
+              <legend className="sr-only">{m.share_question()}</legend>
+              <div className="grid grid-cols-2 gap-3">
+                {roles.map(({ role, icon, name, hint }) => (
+                  <RoleTile
+                    key={role}
+                    icon={icon}
+                    name={name}
+                    hint={hint}
+                    checked={fields.role === role}
+                    onChange={() => change({ role })}
+                  />
+                ))}
               </div>
             </fieldset>
           )}
-          {fields.role === "guest" && (
-            <AmountField
-              label={m.link_cap({ currency })}
-              hint={m.link_cap_hint()}
-              error={showErrors ? errors.cap : undefined}
-              className="sm:max-w-48"
-              value={fields.cap}
-              onChange={setCap}
-            />
-          )}
-          <fieldset aria-describedby={missing && "selection-error"}>
-            <legend className="font-bold">{m.selection_question()}</legend>
-            <p className="text-muted">{m.selection_hint()}</p>
-            <div className="mt-2 divide-y divide-line overflow-hidden rounded-md bg-surface shadow-sheet">
-              <Selected
-                count={shown.length}
-                total={list.wishes.length}
-                most={usual.filter((wish) => fits(wish, cap)).length}
-                error={missing ? { id: "selection-error", text: missing } : undefined}
-                onChange={(all) => onChange({ selection: all ? everything : [] })}
-              />
-              {list.wishes.map((wish) => (
-                <WishChoice
-                  key={wish.id}
-                  wish={wish}
-                  selection={selection}
-                  cap={cap}
-                  hasPictures={hasPictures}
-                  invalid={missing !== undefined}
-                  onSelect={select}
-                />
-              ))}
-            </div>
-          </fieldset>
-          <Field label={m.greeting()} hint={m.greeting_hint()}>
-            {(control) => (
-              <textarea
-                {...control}
-                rows={2}
-                value={fields.greeting}
-                maxLength={LIMITS.greetingLength}
-                onChange={(event) => onChange({ greeting: event.target.value })}
-              />
-            )}
-          </Field>
-          <Field
-            label={m.link_label()}
-            hint={m.link_label_hint()}
-            error={showErrors ? errors.label : undefined}
-          >
-            {(control) => (
-              <input
-                {...control}
-                value={label}
-                maxLength={60}
-                autoComplete="off"
-                onChange={(event) => onChange({ label: event.target.value })}
-              />
-            )}
-          </Field>
-          <More
-            title={m.link_more()}
-            startsOpen={fields.expiresAt !== null || fields.language !== null}
-            hasProblem={showErrors && errors.expiresAt !== undefined}
-          >
-            <Field
-              label={m.link_expiry()}
-              hint={m.link_expiry_hint()}
-              error={showErrors ? errors.expiresAt : undefined}
+          {needsName && nameField}
+          <Panel>
+            <Fold
+              icon="idea"
+              title={
+                shown.length === total
+                  ? m.all_ideas_shown({ count: total })
+                  : m.ideas_shown({ count: shown.length, total })
+              }
+              hint={follows ? m.follows_on() : m.follows_off()}
+              hasProblem={missing !== undefined}
+              isFlush
             >
-              {(control) => (
-                <input
-                  {...control}
-                  type="date"
-                  min={today()}
-                  value={fields.expiresAt === null ? "" : lastDayBefore(fields.expiresAt)}
-                  onChange={({ target: { value } }) =>
-                    onChange({ expiresAt: value ? endOf(value) : null })
-                  }
+              <fieldset aria-describedby={missing && "selection-error"}>
+                <legend className="sr-only">{m.selection_question()}</legend>
+                <div className="divide-y divide-line">
+                  <Switch
+                    icon="plus"
+                    title={m.follow_list()}
+                    checked={follows}
+                    onChange={() => change({ follows: !follows })}
+                  />
+                  <Selected
+                    count={shown.length}
+                    total={total}
+                    most={everything.filter((wish) => fits(wish, cap)).length}
+                    error={missing ? { id: "selection-error", text: missing } : undefined}
+                    onChange={(all) => change({ selection: all ? allOf(everything) : [] })}
+                  />
+                  {list.wishes.map((wish) => (
+                    <WishChoice
+                      key={wish.id}
+                      wish={wish}
+                      selection={selection}
+                      cap={cap}
+                      hasPictures={list.wishes.some(({ picture }) => picture !== null)}
+                      invalid={missing !== undefined}
+                      onSelect={select}
+                    />
+                  ))}
+                </div>
+              </fieldset>
+            </Fold>
+            <Fold
+              icon="message"
+              title={fields.greeting.trim() ? m.greeting() : m.add_greeting()}
+              hint={fields.greeting.trim() || undefined}
+            >
+              <Field label={m.greeting()} example={m.greeting_example()}>
+                {(control) => (
+                  <textarea
+                    {...control}
+                    rows={2}
+                    value={fields.greeting}
+                    maxLength={LIMITS.greetingLength}
+                    onChange={(event) => change({ greeting: event.target.value })}
+                  />
+                )}
+              </Field>
+            </Fold>
+            <Fold
+              icon="sliders"
+              title={m.more_settings()}
+              hint={[
+                cap && m.shown_up_to({ amount: amountOf(cap) }),
+                fields.expiresAt !== null && lastDay(fields.expiresAt).date,
+                fields.language && languageNames[fields.language],
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              hasProblem={
+                showErrors &&
+                Boolean(errors.expiresAt || errors.cap || (errors.label && !needsName))
+              }
+            >
+              {fields.role === "guest" && (
+                <AmountField
+                  label={m.link_cap({ currency })}
+                  icon="tag"
+                  hint={m.link_cap_hint()}
+                  error={showErrors ? errors.cap : undefined}
+                  value={fields.cap}
+                  onChange={setCap}
                 />
               )}
-            </Field>
-            <Field label={m.link_language()} hint={m.link_language_hint()}>
-              {(control) => (
-                <select
-                  {...control}
-                  value={fields.language ?? ""}
-                  onChange={({ target: { value } }) =>
-                    onChange({ language: (value as Language) || null })
-                  }
-                >
-                  <option value="">{m.link_language_auto()}</option>
-                  {LANGUAGES.map((language) => (
-                    <option key={language} value={language} lang={language}>
-                      {languageNames[language]}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          </More>
-          <ActionBar notice={noticeFor(problem, conflict)}>
-            <Button type="submit" disabled={saving}>
-              {isWide ? (
-                <Words isBusy={saving} busy={m.saving()}>
-                  {share ? m.save() : m.create_link()}
-                </Words>
+              <Field
+                label={m.link_expiry()}
+                icon="calendar"
+                hint={m.link_expiry_hint()}
+                error={showErrors ? errors.expiresAt : undefined}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    type="date"
+                    min={today()}
+                    value={fields.expiresAt === null ? "" : lastDayBefore(fields.expiresAt)}
+                    onChange={({ target: { value } }) =>
+                      change({ expiresAt: value ? endOf(value) : null })
+                    }
+                  />
+                )}
+              </Field>
+              <Field label={m.link_language()} icon="globe">
+                {(control) => (
+                  <select
+                    {...control}
+                    value={fields.language ?? ""}
+                    onChange={({ target: { value } }) =>
+                      change({ language: (value as Language) || null })
+                    }
+                  >
+                    <option value="">{m.link_language_auto()}</option>
+                    {LANGUAGES.map((language) => (
+                      <option key={language} value={language} lang={language}>
+                        {languageNames[language]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              {!needsName && nameField}
+            </Fold>
+            {!isWide && (
+              <Fold icon="look" title={m.preview_title()} isFlush>
+                {preview}
+              </Fold>
+            )}
+          </Panel>
+          <ActionBar
+            notice={
+              problem ? (
+                <Notice>{problem}</Notice>
               ) : (
-                m.preview()
-              )}
+                conflict && <Notice>{m.preview_outdated()}</Notice>
+              )
+            }
+          >
+            <Button type="submit" disabled={saving}>
+              {!share && <Icon name={canShare ? "share" : "copy"} />}
+              <Words isBusy={saving} busy={m.saving()}>
+                {share ? m.save() : canShare ? m.share() : m.copy_link()}
+              </Words>
             </Button>
-            <Link to={back.to} onClick={onCancel} className={buttonStyle("secondary")}>
+            <Link to={back.to} onClick={kept.forget} className={buttonStyle("secondary")}>
               {m.cancel()}
             </Link>
           </ActionBar>
@@ -352,10 +396,11 @@ function Choices(props: ChoicesProps) {
             tabIndex={0}
             className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-md shadow-sheet ring-2 ring-line"
           >
-            <h2 id="preview" className="bg-tint px-4 py-2.5 font-bold">
+            <h2 id="preview" className="flex items-center gap-2 bg-tint px-4 py-2.5 font-bold">
+              <Icon name="look" className="size-5 text-accent" />
               {m.preview_title()}
             </h2>
-            <LinkPreview list={list} fields={fields} shown={shown} />
+            {preview}
           </section>
         )}
       </div>
@@ -366,33 +411,41 @@ function Choices(props: ChoicesProps) {
 const fits = ({ kind, options }: OwnWish, cap: Price | null) =>
   options.some((option) => withinCap(kind, option, cap));
 
-/** On a phone, the last look before the link exists. */
-function PreviewStep({ list, share, fields, shown, save }: StepProps) {
-  const navigate = useNavigate();
-  const { submit, saving, problem, conflict } = useForm(true, save);
-  return (
-    <Screen key="preview" title={m.preview_title()} intro={m.preview_intro()}>
-      <div className="mt-5 overflow-hidden rounded-md shadow-sheet ring-8 ring-line">
-        <LinkPreview list={list} fields={fields} shown={shown} />
-      </div>
-      <form onSubmit={submit} className="mt-6">
-        <ActionBar isSecondStep notice={noticeFor(problem, conflict)}>
-          {!share && <p className="w-full font-medium">{m.not_created_yet()}</p>}
-          <Button type="submit" disabled={saving}>
-            <Words isBusy={saving} busy={m.saving()}>
-              {share ? m.save() : m.create_link()}
-            </Words>
-          </Button>
-          <Button look="secondary" disabled={saving} onClick={() => void navigate(-1)}>
-            {m.back()}
-          </Button>
-        </ActionBar>
-      </form>
-    </Screen>
-  );
-}
+type RoleProps = {
+  icon: IconName;
+  name: string;
+  hint: string;
+  checked: boolean;
+  onChange: () => void;
+};
 
-function noticeFor(problem: string | null, conflict: boolean) {
-  if (problem) return <Notice>{problem}</Notice>;
-  return conflict && <Notice>{m.preview_outdated()}</Notice>;
+/** One kind of people to share with. */
+function RoleTile({ icon, name, hint, checked, onChange }: RoleProps) {
+  const id = useId();
+  return (
+    <label className="relative flex cursor-pointer flex-col items-center gap-1 rounded-md border-2 border-edge bg-surface px-3 py-4 text-center hover:border-accent has-checked:border-accent has-checked:bg-tint has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+      <input
+        type="radio"
+        name="role"
+        aria-labelledby={id}
+        aria-describedby={`${id}-hint`}
+        // As large as its label, so that screen readers on phones can find and outline it.
+        className="absolute inset-0 cursor-[inherit] opacity-0"
+        checked={checked}
+        onChange={onChange}
+      />
+      <LiveIcon state={String(checked)} name={icon} className="size-10 stroke-[1.5] text-accent" />
+      <span id={id} className="leading-tight font-bold long-words">
+        {name}
+      </span>
+      <span id={`${id}-hint`} className="text-sm leading-snug text-muted">
+        {hint}
+      </span>
+      {checked && (
+        <span className="absolute top-2 right-2 rounded-full bg-accent p-1 text-on-accent">
+          <Icon name="check" className="size-4 stroke-3" />
+        </span>
+      )}
+    </label>
+  );
 }

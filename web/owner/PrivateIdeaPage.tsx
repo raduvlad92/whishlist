@@ -94,7 +94,7 @@ function Editor({ idea, ideas, people }: Props) {
           error={shown.profileName}
           onChange={(profileName) => change({ profileName })}
         />
-        <Field label={m.idea_title()} hint={m.private_title_hint()} error={shown.title}>
+        <Field label={m.idea_title()} example={m.private_title_hint()} error={shown.title}>
           {(control) => (
             <input
               {...control}
@@ -121,7 +121,11 @@ function Editor({ idea, ideas, people }: Props) {
               />
             )}
           </Field>
-          <ShopPage url={fields.url} row={page} />
+          <ShopPage
+            url={fields.url}
+            row={page}
+            isLacking={!fields.title || !fields.amount || !picture.shown}
+          />
         </div>
         <Field label={m.private_note()} hint={m.private_note_hint()}>
           {(control) => (
@@ -140,7 +144,7 @@ function Editor({ idea, ideas, people }: Props) {
           onAnother={shops.another}
           title={fields.title.trim() || "…"}
         />
-        <Field label={m.details()} hint={m.details_hint()}>
+        <Field label={m.details()} example={m.details_hint()}>
           {(control) => (
             <input
               {...control}
@@ -151,7 +155,7 @@ function Editor({ idea, ideas, people }: Props) {
             />
           )}
         </Field>
-        <div className="grid items-end gap-4 sm:grid-cols-[1fr_9rem]">
+        <div className="grid items-start gap-4 sm:grid-cols-[1fr_9rem]">
           <AmountField
             label={m.private_price({ currency: fields.currency })}
             error={shown.amount}

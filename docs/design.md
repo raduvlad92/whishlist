@@ -60,17 +60,28 @@ All colours are names in [web/styles.css](../web/styles.css), and components onl
 
 **For organisers**
 
-1. New ideas are private until they are shown. The page says which ones nobody can see yet and offers to show them with one press. It asks once per visit and does not insist.
-2. A half-shown idea is named as such, because a link never shows new options or shops by itself.
-3. A link never shows a different gift by itself. If an edit changes what a gift is, the page asks after **Save** which links show it. For notes and prices, nobody is asked.
-4. The preview uses the same components as the real page. It always looks as if nobody had chosen anything, and says so.
-5. Save is always in reach at the bottom of the screen, and whatever went wrong is said right above it.
-6. What was typed survives leaving the page. Cancel means that it is no longer wanted.
-7. What is rarely needed stands below the links on a wide screen, and after the ideas on a phone. If the day has passed, closing the list and looking at what was chosen move up to the message that says so.
-8. Never hint at a reservation. Warnings use the same words whether or not a gift was chosen, and the way to **What was chosen** always looks the same.
-9. What belongs to no list, such as downloading all data or deleting the account, is on **Your account**. The way there is at the bottom of every page, beside the language.
-10. Cancelling what a guest took on says what to do first and what the guest will see. The app never does it by itself.
-11. If we stop a link after a report, its page says so in place of the address, and what that means for gifts and other links.
+1. **Every form works with nothing but its first field.** A new idea needs a name, and sharing needs one press. Everything else is decided already, and each decision is a closed row (`Fold`) that says in a few words what it is: "All 4 ideas", "New ones show up by themselves." Nobody has to open a row to find out what will happen.
+2. A new link for gift givers follows the list: new ideas show up on it by themselves. A link for the person the list is for doesn't, because an idea may be a surprise. Links from before this was possible don't either, until somebody switches it on. Where no link shows a new idea, the list says so and offers to show it with one press. It asks once per visit and does not insist.
+3. Who can see an idea is part of its form, with a switch for each link, so nothing is asked after **Save**. New options and shops appear wherever the idea does. What was left out of a link stays left out, and the switch says that only a part is shown.
+4. If a change makes it a different gift, the form says above **Save** what people who have it already are going to see. It depends on the links only, so it says the same whether or not there is anybody.
+5. The preview uses the same components as the real page. On a wide screen it is beside the form, and on a phone behind a row. It always looks as if nobody had chosen anything, and says so.
+6. Save is always in reach at the bottom of the screen, and whatever went wrong is said right above it.
+7. What was typed survives leaving the page. Cancel means that it is no longer wanted.
+8. What is rarely needed stands below the links on a wide screen, and after the ideas on a phone. If the day has passed, closing the list and looking at what was chosen move up to the message that says so.
+9. Never hint at a reservation. Warnings use the same words whether or not a gift was chosen, and the way to **What was chosen** always looks the same.
+10. What belongs to no list, such as downloading all data or deleting the account, is on **Your account**. The way there is at the bottom of every page, beside the language.
+11. Cancelling what a guest took on says what to do first and what the guest will see. The app never does it by itself.
+12. If we stop a link after a report, its page says so in place of the address, and what that means for gifts and other links.
+
+## Forms
+
+- **The name of a field stands inside it** ([Field](../web/ui/Field.tsx)) and moves to its top as soon as somebody wants to type. So a form is a few calm boxes, and the name never goes away.
+- **An example shows up where the text goes,** and only while the field has the focus. That is where help belongs, rather than in a line below. Below a field stands an error, or the rare thing that has to be known and can't be seen, such as who reads it.
+- Nothing says "optional". The few fields that are needed say so once they are missing.
+- **The title is the question** that the page asks: "What would Leo like?", "Who do you want to share with?". There is no paragraph below it.
+- Whatever is chosen from a few things has a picture and two or three words. An explanation stands below the one that is chosen, and not below all of them.
+- Something that is on or off is a [Switch](../web/ui/Switch.tsx), and its words stay the same: "Show to Family".
+- A link from a shop fills in the rest, wherever it is pasted: into the quick field on the list, as the name of an idea, or where the link belongs.
 
 ## Buttons
 
@@ -86,7 +97,7 @@ There are six, in [web/ui/Button.tsx](../web/ui/Button.tsx).
 | `row` | Things to do that are rarely needed, as one list in a [Panel](../web/owner/Panel.tsx) |
 
 - A button that goes away must not let another one slide into its place. A second press would hit the wrong one.
-- If the next screen has a button in the same place, that one waits for a moment (`isSecondStep` of `ActionBar`). Otherwise a double tap on **Save** would also answer the question behind it.
+- **The button says what happens now.** The one that makes a link says **Share** on a phone, because it opens the menu of the phone, and **Copy link** where there is no such menu. The next page says that it was copied, and has the address and the buttons once more.
 - A press on a button that replaces itself keeps the focus on the page. The new button is the same element, or the focus moves to the heading that says what happened.
 - A button that says something else while it works keeps its width (`Words`), or the one beside it would move. So those words must not be longer than the usual ones, in any language.
 - If an option comes from several shops, these stand below the button. Beside it, it would seem to belong to one of them.
@@ -109,7 +120,7 @@ WCAG 2.2 AA is the minimum. Browser tests check every screen on five devices wit
 - Colour is never the only sign. A chosen toggle also has a mark, and a parcel also has a text.
 - Long words get a second line. What people typed is never cut off, except for the line of details below an idea, which are all behind its link.
 - With the high contrast colours of Windows, shadows and backgrounds are gone. Cards get an outline there, buttons a border or a line below, and whatever is only a picture keeps its colours with `only-colour`. Never put that around words.
-- Only the wrapping of a gift moves, and not for people who asked their device for less movement. While a page loads, empty cards show its shape. They stand still, and appear only if it takes longer than a moment.
+- What moves says what happens: a gift gets wrapped, a switch slides, a row opens, and the name of a field makes room. Nothing moves to decorate, and nothing at all for people who asked their device for less movement. While a page loads, empty cards show its shape. They stand still, and appear only if it takes longer than a moment.
 - A region that announces something is on the page before its text changes.
 - A new page moves the focus to its heading.
 - Dragging always has buttons that do the same.
@@ -120,4 +131,6 @@ Each round of the redesign was photographed on phones and a desktop, with long w
 
 Once all features were there, every screen was reviewed again, and twenty rounds of changes each had to hold up against the same pictures and measurements. Then somebody who knew nothing about them compared the old and the new pictures of 22 screens. The first verdict was sobering: for guests, little had improved, because each gift still filled a whole screen of a phone. That is why pictures now stand beside the names. In the second comparison the new version was better on 15 screens, equal on 7 and worse on none. The flaws it still found are fixed: pictures too small to make out, a warning that had become too short, and a way of sorting that nobody would find.
 
-Nobody outside the project has used it yet. The unassisted sessions in M4 of the [plan](implementation-plan.md) are the real test.
+Later, somebody used the app and found that adding an idea and sharing a list had too much text. Both were taken apart: every sentence had to say why it was there, and most could not. What was asked in a second step is now decided in advance and can be changed, and help moved into the fields. The form of an idea went from 139 words to 54 and fits on one screen of a desktop, and sharing from a phone takes two presses instead of five.
+
+Nobody outside the project has tested it unassisted yet. The unassisted sessions in M4 of the [plan](implementation-plan.md) are the real test.

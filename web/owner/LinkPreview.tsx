@@ -1,3 +1,5 @@
+import type { Copies } from "../../shared/commitments.ts";
+import type { OptionView } from "../../shared/contracts.ts";
 import { publicKind } from "../../shared/kinds.ts";
 import type { Language } from "../../shared/languages.ts";
 import type { Picture } from "../../shared/pictures.ts";
@@ -7,11 +9,11 @@ import { Card } from "../ui/Card.tsx";
 import { Cover } from "../ui/Cover.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { Options, PriceSource } from "../ui/Options.tsx";
+import { StillWanted } from "../ui/StillWanted.tsx";
 import { chooseText } from "../ui/words.ts";
 import { languageOf, type Role, worksUntil } from "./Links.tsx";
 import type { OwnList } from "./ListPage.tsx";
 import { coverOf, pictureOf } from "./OwnPicture.tsx";
-import type { previewOf } from "./wishForm.ts";
 
 /** Where a preview is going to be, and what brings it there. */
 export function NoPreview({ children }: { children: string }) {
@@ -26,7 +28,7 @@ export function NoPreview({ children }: { children: string }) {
 type Look = "primary" | "choice";
 type IdeaPreviewProps = {
   idea: Parameters<typeof Card>[0]["idea"] &
-    Pick<ReturnType<typeof previewOf>, "options"> & { picture: Picture | null };
+    { options: OptionView[]; picture: Picture | null; copies: Copies };
   role: Role;
 };
 
@@ -41,6 +43,7 @@ export function IdeaPreview({ idea, role }: IdeaPreviewProps) {
   return (
     <div>
       <Card idea={idea} picture={pictureOf(idea)}>
+        {role === "guest" && idea.copies !== 1 && <StillWanted left={idea.copies} />}
         <Options
           kind={idea.kind}
           options={idea.options}

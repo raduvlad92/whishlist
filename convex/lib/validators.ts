@@ -45,6 +45,9 @@ export const happening = v.union(
 export const outcomeSums = v.object({ shared: v.number(), chosen: v.number() });
 export const comebackSums = v.object({ organisers: v.number(), returned: v.number() });
 
+/** How many people can get an idea. "any" is for as many as want to. */
+export const copies = v.union(v.number(), v.literal("any"));
+
 export const theme = v.union(v.literal("calm"), v.literal("warm"), v.literal("bright"));
 
 export const price = v.object({ amountMinor: v.number(), currency });

@@ -7,6 +7,7 @@ import { parseShopLink } from "../../shared/shopLink.ts";
 import { productPage } from "../../shared/shops.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { Explained } from "./refusals.ts";
 import type { PictureChoice } from "./usePicture.ts";
 
@@ -22,6 +23,8 @@ export function useShopPages(
   picture: PictureChoice,
   /** Puts what the page says where nothing is yet. */
   fill: (key: string, link: string, product: Found["product"]) => void,
+  /** For a shop that can't be asked. Its link may still say something. */
+  miss: (key: string, link: string) => void = () => {},
 ) {
   const look = useAction(api.owner.shopPages.look);
   const fetchPicture = useAction(api.owner.shopPages.picture);
@@ -38,12 +41,15 @@ export function useShopPages(
     latest.current[key] = link;
     const tell = (answer: Look | null) =>
       setPages((all) => ({ ...all, [key]: { link, answer } }));
-    if (!productPage(link)) return tell({ problem: "unknown" });
+    if (!productPage(link)) {
+      tell({ problem: "unknown" });
+      return miss(key, link);
+    }
     tell(null);
     const answer = await look({ link }).catch((): Look => ({ problem: "unreadable" }));
     if (latest.current[key] !== link) return;
     tell(answer);
-    if (answer.problem !== null) return;
+    if (answer.problem !== null) return miss(key, link);
     fill(key, link, answer.product);
     source.current = { link, place: 0, count: answer.more };
     if (answer.picture) picture.suggest(answer.picture);
@@ -53,6 +59,8 @@ export function useShopPages(
     /** For the part of the form that shows a row. */
     rowFor: (key: string) => ({
       page: pages[key],
+      isLooking: (url: string) =>
+        pages[key]?.answer === null && pages[key].link === parseShopLink(url),
       open: (text: string) => void open(key, text),
       /** Call this with every change. Whoever types a link is done when they leave the field. */
       typed: (text: string, before: string) => {
@@ -82,31 +90,47 @@ export function useShopPages(
 
 export type RowPage = ReturnType<ReturnType<typeof useShopPages>["rowFor"]>;
 
-/** Below the link: what came of looking at its page, and a way to do that. */
 type ShopPageProps = {
   url: string;
   row: RowPage;
+  /** What to say as long as there are no news. */
+  otherwise?: string | false;
+  /** Whether the page could still say something that nobody has written down. */
+  isLacking: boolean;
   /** What else can be done with the link. */
   children?: ReactNode;
 };
 
-export function ShopPage({ url, row: { page, open }, children }: ShopPageProps) {
+/** Below the link: what came of looking at its page, and a way to do that if it makes sense. */
+export function ShopPage({ url, row, otherwise, isLacking, children }: ShopPageProps) {
   const link = parseShopLink(url);
-  const current = link && page?.link === link ? page : null;
-  const isLooking = current?.answer === null;
+  const answer = link && row.page?.link === link ? row.page.answer : undefined;
+  const isLooking = answer === null;
+  /** The button must not go away below the finger, or while it has the focus. */
+  const [wasAsked, setWasAsked] = useState(false);
+  const isUseful = wasAsked || (isLacking && !isLooking && answer?.problem !== null);
   return (
-    <div className="mt-1">
-      <p role="status" className="text-muted not-empty:py-1">
-        {current && (current.answer ? newsOf(current.answer) : m.row_fetching())}
-      </p>
-      <div className="-mx-2 flex flex-wrap justify-between gap-x-4">
-        {link && productPage(link) && (
-          <Button look="quiet" busy={isLooking} onClick={() => open(url)}>
-            {m.fill_from_shop()}
-          </Button>
+    <div className="flex flex-wrap items-center gap-x-4 text-sm empty:hidden">
+      <p role="status" className="flex items-start gap-1.5 text-muted not-empty:py-2">
+        {answer?.problem === null && (
+          <Icon name="check" className="size-5 text-accent motion-safe:animate-pop" />
         )}
-        {children}
-      </div>
+        {isLooking ? m.row_fetching() : answer ? newsOf(answer) : otherwise}
+      </p>
+      {isUseful && link && productPage(link) && (
+        <Button
+          look="quiet"
+          className="-ml-2"
+          busy={isLooking}
+          onClick={() => {
+            setWasAsked(true);
+            row.open(url);
+          }}
+        >
+          {m.fill_from_shop()}
+        </Button>
+      )}
+      {children}
     </div>
   );
 }

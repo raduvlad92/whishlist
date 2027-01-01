@@ -31,7 +31,6 @@ type Props = {
   /** A closed list can still be read, but offers nothing to change. */
   list: OwnList;
   batches: FunctionReturnType<typeof api.owner.imports.unfinished>;
-  /** They never show new ideas by themselves. */
   links: OwnLink[];
 };
 
@@ -126,7 +125,8 @@ export function Ideas({ list, batches, links }: Props) {
 
 /** What people with a link don't see, unless it is what the organiser expects. */
 function hintAbout(wish: OwnWish, links: OwnLink[]): string | null {
-  const holding = links.find(({ held }) => held.includes(wish.id));
+  // On a link that follows the list, this is only its highest price at work.
+  const holding = links.find(({ held, follows }) => !follows && held.includes(wish.id));
   if (holding) {
     const link = holding.label;
     const isLeft = holding.ideas.some(({ wishId }) => wishId === wish.id);
@@ -158,11 +158,12 @@ function Row({ wish, hasPictures, isHidden, isSaved, hint }: RowProps) {
     link.current?.scrollIntoView({ block: "center" });
   }, [isSaved]);
 
-  const { kind, title, mostWanted, options, tags } = wish;
+  const { kind, title, mostWanted, copies, options, tags } = wish;
   const labels = options.map(({ label }) => label).filter(Boolean);
   const shops = options.flatMap(({ offers }) => offers.map(({ url }) => shopHost(url)));
   const details = [
     kindText(kind),
+    copies === "any" ? m.wanted_any() : copies > 1 && m.copies_for({ count: copies }),
     labels.join(", "),
     [...new Set(shops)].join(", "),
     tags.map((tag) => `#${tag}`).join(" "),

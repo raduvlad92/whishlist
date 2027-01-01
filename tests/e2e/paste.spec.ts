@@ -8,6 +8,7 @@ import {
   ideaRows,
   openIdea,
   openLeosList,
+  quickAdd,
   someone,
   signIn,
 } from "./page.ts";
@@ -17,7 +18,7 @@ test.afterEach(async ({ browser }) => {
 });
 
 async function paste(page: Page, text: string) {
-  await page.getByLabel("New idea").fill(text);
+  await quickAdd(page).fill(text);
   await button(page, "Add").click();
   await expect(heading(page, "Check what you pasted")).toBeFocused();
 }
@@ -78,9 +79,9 @@ test("a mixed paste keeps every row through a reload and adds each idea once", a
   await kite.getByLabel("What is it?").fill("A kite");
   await press(kite, "Save");
   await expect(kite.getByText("Paste the whole link. It starts with https://.")).toBeVisible();
-  await expect(kite.getByLabel("Shop link (optional)")).toBeFocused();
+  await expect(kite.getByLabel("Link from a shop")).toBeFocused();
   await expectAccessible(page);
-  await kite.getByLabel("Shop link (optional)").fill("https://example.com/kite");
+  await kite.getByLabel("Link from a shop").fill("https://example.com/kite");
   await kite.getByLabel("Price in EUR").fill("7,50");
   await press(kite, "Save");
   await expect(kite).toContainText("€7.50");
@@ -151,8 +152,8 @@ test("the shop's page gives what is missing, and what was typed first stays", as
 
   // The date goes with the price, and leaves with it.
   await openIdea(page, "A train");
-  await expect(page.getByLabel("Note for guests")).toHaveValue("It comes in a box with a ribbon.");
-  const seen = page.getByText(/^€19\.99 · Seen on \w+ \d+, \d{4}$/);
+  await expect(page.getByLabel("Anything else to know?")).toHaveValue("It comes in a box with a ribbon.");
+  const seen = page.getByText(/^Seen on \w+ \d+, \d{4}$/);
   await expect(seen).toBeVisible();
   await page.getByLabel("Price in EUR").fill("18");
   await expect(seen).toHaveCount(0);
@@ -202,7 +203,7 @@ test("a pasted link can become another shop or another option", async ({ page })
   await page.getByRole("link", { name: "Finish later" }).click();
   await openIdea(page, "One space puzzle");
   const option = (number: number) => page.getByRole("group", { name: `Option ${number}` });
-  await expect(option(2).getByLabel("Shop link 1")).toHaveValue("https://shop.example.com/mars");
+  await expect(option(2).getByLabel("Link from a shop")).toHaveValue("https://shop.example.com/mars");
   await expect(option(4).getByLabel("Option 4", { exact: true })).toHaveValue(
     "Space puzzle saturn",
   );
@@ -210,13 +211,13 @@ test("a pasted link can become another shop or another option", async ({ page })
 
 test("ideas can be typed one after the other, or several at once", async ({ page }) => {
   await openLeosList(page);
-  const field = page.getByLabel("New idea");
+  const field = quickAdd(page);
   const news = page.getByRole("region", { name: "Ideas" }).getByRole("status");
   await field.fill("A telescope");
   await field.press("Enter");
   await expect(news.filter({ hasText: "“A telescope” is on the list." })).toBeVisible();
   await expect(
-    news.filter({ hasText: "1 new idea is not in any link yet: A telescope" }),
+    news.filter({ hasText: "Only you can see this so far: A telescope" }),
   ).toBeVisible();
   await expect(ideaRow(page, "A telescope")).toContainText("Only you see this");
   // Ready for the next one.
@@ -232,7 +233,7 @@ test("ideas can be typed one after the other, or several at once", async ({ page
   await expect(news.filter({ hasText: "2 ideas are on the list." })).toBeVisible();
   // Nobody has decided about the first one yet, so it is still part of this.
   await expect(
-    news.filter({ hasText: "3 new ideas are not in any link yet: A telescope, A kite, A ball" }),
+    news.filter({ hasText: "Only you can see this so far: A telescope, A kite, A ball" }),
   ).toBeVisible();
   await expect(ideaRows(page).getByRole("link")).toHaveText([
     "One space puzzle",
@@ -255,7 +256,7 @@ test("a new list can start with names and links together", async ({ page }) => {
   await page.getByLabel("Who is it for?").fill("Mia");
   await page.getByLabel("Name of the list").fill("Mia turns one");
   await page
-    .getByLabel("First ideas (optional)")
+    .getByLabel("First ideas")
     .fill("A swing\nTeddy https://example.com/teddy\nhttps://example.com/p/3");
   await button(page, "Save list").click();
   // Names become ideas at once. Links say little about what they lead to, so they come first.

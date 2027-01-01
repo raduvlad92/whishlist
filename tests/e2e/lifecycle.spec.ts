@@ -125,13 +125,13 @@ test("a list whose day has passed is closed, archived and used again", async ({ 
 
   await link(page, "Copy this list").click();
   await expect(heading(page, "Copy this list")).toBeFocused();
-  await expect(page.getByLabel("Date (optional)")).toHaveValue(/^20\d\d-03-14$/);
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(/^20\d\d-03-14$/);
   await expectAccessible(page);
   await page.getByLabel("Name of the list").fill(" ");
   await button(page, "Create the copy").click();
   await expect(page.getByLabel("Name of the list")).toBeFocused();
   await page.getByLabel("Name of the list").fill("Leo turns five");
-  await page.getByLabel("Date (optional)").fill("2099-03-14");
+  await page.getByLabel("Date", { exact: true }).fill("2099-03-14");
   await button(page, "Select none").click();
   await page.getByLabel("Kite").check();
   await button(page, "Create the copy").click();
@@ -139,7 +139,7 @@ test("a list whose day has passed is closed, archived and used again", async ({ 
   await expect(heading(page, "Leo turns five")).toBeFocused();
   await expect(page.getByText("For Leo", { exact: true })).toBeVisible();
   await expect(page.getByText("March 14, 2099")).toBeVisible();
-  await expect(page.getByText("Nobody else can see this list yet.")).toBeVisible();
+  await expect(page.getByText("Only you can see this list.")).toBeVisible();
   await expect(ideaRows(page).getByRole("link")).toHaveText(["Kite"]);
   await expect(link(page, "Add with details")).toBeVisible();
 });
@@ -163,7 +163,7 @@ test("closing a shared list ends it for guests, who keep their receipt", async (
   await expect(editing.getByLabel("What is it?")).toHaveValue("One space puzzle");
   await button(page, "Close and archive").click();
   await expect(status(page, "This list is in the archive.")).toBeVisible();
-  await expect(heading(page, "Links")).toHaveCount(0);
+  await expect(heading(page, "Shared with")).toHaveCount(0);
 
   await expect(editing.getByText(/^Closed on /)).toBeVisible();
   for (const path of ["edit", "wishes/new", "order", "links/new"]) {

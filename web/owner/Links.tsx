@@ -22,10 +22,14 @@ export type OwnLink = FunctionReturnType<typeof api.owner.shares.forList>[number
 export const audience = (role: Role, list: OwnList) =>
   role === "guest" ? m.for_givers() : m.for_person({ name: list.profileName });
 
+/** Whether a name says already who the link is for. The ones that we suggest do. */
+const isNamedAs = (label: string, role: Role, { profileName }: OwnList) =>
+  label.startsWith(role === "guest" ? m.family_and_friends() : profileName);
+
 type Expiring = { expiresAt: number | null };
 export const hasEnded = ({ expiresAt }: Expiring) => expiresAt !== null && expiresAt <= Date.now();
 
-const lastDay = (expiresAt: number) => ({
+export const lastDay = (expiresAt: number) => ({
   date: formatDate(lastDayBefore(expiresAt), regionalLocale()),
 });
 export const worksUntil = (expiresAt: number) => m.link_works_until(lastDay(expiresAt));
@@ -110,39 +114,39 @@ export function Links({ list, links }: Props) {
   const total = list.wishes.length;
   const room = explainRoom("linksPerList", links.length);
   if (links.length === 0 && total === 0) return null;
-  const create = (look: "primary" | "quiet", className: string) => (
-    <Link to="links/new" className={buttonStyle(look, className)}>
-      {look === "quiet" && <Icon name="plus" className="size-4" />}
-      {m.create_link()}
-    </Link>
-  );
   return (
     <section
       aria-labelledby="links"
       className="overflow-hidden rounded-md bg-surface shadow-sheet"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 pt-2 pb-1">
-        <h2 id="links" className="py-1.5 text-xl font-extrabold">
-          {m.links()}
-        </h2>
-        {links.length > 0 &&
-          links.length < LIMITS.linksPerList &&
-          total > 0 &&
-          create("quiet", "-mr-2")}
-      </div>
-      {room && <p className="px-4 pb-3 text-muted">{room}</p>}
       {links.length === 0 ? (
-        <div className="px-4 pb-4">
-          <p>{m.no_links()}</p>
-          {create("primary", "mt-3 w-full")}
+        <div className="p-4">
+          <h2 id="links" className="flex items-center gap-2 font-bold">
+            <Icon name="lock" className="size-5 text-accent" />
+            {m.no_links()}
+          </h2>
+          <Link to="links/new" className={buttonStyle("primary", "mt-3 w-full")}>
+            <Icon name="share" />
+            {m.share_list()}
+          </Link>
         </div>
       ) : (
+        <h2 id="links" className="px-4 pt-3.5 pb-2.5 text-xl font-extrabold">
+          {m.shared_with()}
+        </h2>
+      )}
+      {room && <p className="px-4 pb-3 text-muted">{room}</p>}
+      {links.length > 0 && (
         <ul className="divide-y divide-line border-t border-line">
           {links.map(({ id, label, role, ideas, cap, ...link }, index) => (
             <li
               key={id}
-              className={`relative flex items-center gap-3 px-4 py-2.5 hover:bg-tint active:bg-tint ${showsAll || index < FEW ? "" : "max-lg:hidden"}`}
+              className={`relative flex items-center gap-3 px-4 py-3 hover:bg-tint active:bg-tint ${showsAll || index < FEW ? "" : "max-lg:hidden"}`}
             >
+              <Icon
+                name={role === "guest" ? "people" : "person"}
+                className="size-7 stroke-[1.6] text-accent"
+              />
               <div className="min-w-0 flex-1">
                 <h3 className="text-lg leading-snug font-bold wrap-anywhere">
                   <Link to={`links/${id}`} className="after:absolute after:inset-0">
@@ -150,7 +154,12 @@ export function Links({ list, links }: Props) {
                   </Link>
                 </h3>
                 <p className="text-muted">
-                  {audience(role, list)} · {m.ideas_shown({ count: ideas.length, total })}
+                  <span className={isNamedAs(label, role, list) ? "sr-only" : ""}>
+                    {audience(role, list)} ·{" "}
+                  </span>
+                  {ideas.length === total
+                    ? m.all_ideas_shown({ count: total })
+                    : m.ideas_shown({ count: ideas.length, total })}
                   {cap && ` · ${m.link_cap_short({ amount: amountOf(cap) })}`}
                 </p>
                 <State {...link} />
@@ -168,6 +177,12 @@ export function Links({ list, links }: Props) {
         >
           {m.all_links({ count: links.length })}
         </Button>
+      )}
+      {links.length > 0 && links.length < LIMITS.linksPerList && total > 0 && (
+        <Link to="links/new" className={buttonStyle("row", "border-t border-line")}>
+          <Icon name="share" />
+          {m.share_with_more()}
+        </Link>
       )}
     </section>
   );

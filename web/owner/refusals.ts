@@ -27,8 +27,6 @@ export function explain(error: unknown): string {
       return explainLimit(data.limit);
     case "not_found":
       return m.gone();
-    case "kind_locked":
-      return m.kind_locked();
     case "target_locked":
       return m.edit_conflict();
     case "links_changed":

@@ -8,7 +8,13 @@ import {
   openIdea,
   openLeosList,
   openPreview,
+  pickKind,
+  publishLink,
+  save,
+  showIdeas,
+  showOptions,
   startIdea,
+  startSharing,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -26,8 +32,9 @@ test("ideas can leave room for whoever chooses them", async ({ page, browser }) 
   // It starts as one specific thing, until the organiser notices that others would do as well.
   await page.getByRole("link", { name: "Add with details" }).click();
   await field(page, "What is it?").fill("A warm jumper");
-  await field(page, "Details (optional)").fill("Size 128");
-  await page.getByRole("radio", { name: /^Something like this/ }).check();
+  await showOptions(page);
+  await field(page, "Details").fill("Size 128");
+  await pickKind(page, "Something like this");
   await expect(field(page, "What matters")).toHaveValue("Size 128");
   await field(page, "What matters").fill("");
   await button(page, "Save").click();
@@ -39,18 +46,17 @@ test("ideas can leave room for whoever chooses them", async ({ page, browser }) 
   await expect(ideaRow(page, "A warm jumper")).toContainText("Something like this");
 
   await startIdea(page, "Something for the garden", "Surprise me");
-  await expect(button(page, "Add a shop link")).toHaveCount(0);
-  await field(page, "Please avoid (optional)").fill("Gnomes");
+  await expect(field(page, "Link from a shop")).toHaveCount(0);
+  await field(page, "Please avoid").fill("Gnomes");
   await field(page, "Budget in EUR").fill("20");
   await expectAccessible(page);
   await button(page, "Save").click();
   await expect(ideaRow(page, "Something for the garden")).toContainText("Budget €20");
 
   await startIdea(page, "A trip to the planetarium", "An experience");
-  await field(page, "Where (optional)").fill("Bucharest");
-  await field(page, "When (optional)").fill("A weekend in May");
-  await button(page, "Add a website").click();
-  await field(page, "Website 1").fill("https://planetarium.example.org/tickets");
+  await field(page, "Where").fill("Bucharest");
+  await field(page, "When").fill("A weekend in May");
+  await field(page, "Website").fill("https://planetarium.example.org/tickets");
   await expectAccessible(page);
   await button(page, "Save").click();
   const trip = ideaRow(page, "A trip to the planetarium");
@@ -59,19 +65,18 @@ test("ideas can leave room for whoever chooses them", async ({ page, browser }) 
 
   // Editing starts with what was saved.
   await openIdea(page, "A trip to the planetarium");
-  await expect(field(page, "Where (optional)")).toHaveValue("Bucharest");
-  await button(page, "Save").click();
+  await expect(field(page, "Where")).toHaveValue("Bucharest");
+  await save(page);
 
-  await page.getByRole("link", { name: "Create a link" }).click();
-  await field(page, "Name of the link").fill("Neighbours");
-  await button(page, "Select all").click();
+  await startSharing(page);
+  await showIdeas(page);
   await expectAccessible(page);
   await openPreview(page);
   await expect(card(page, "Something for the garden")).toContainText("I’ll choose something");
   await expect(card(page, "Something for the garden")).not.toContainText("Likes");
   await expect(card(page, "A warm jumper")).toContainText("No wool");
   await expectAccessible(page);
-  await button(page, "Create a link").click();
+  await publishLink(page);
   await expect(field(page, "Address of the link")).toHaveValue(/\/g\/.+#.{43}$/);
   const guest = await openAddress(browser, await field(page, "Address of the link").inputValue());
   await expect(card(guest, "A warm jumper")).toContainText("What matters");

@@ -42,7 +42,7 @@ export function Finder({ view, arranged, count, isFiltered, sorts, ...props }: P
         </Button>
       </div>
       {isOpen && (
-        <div className="grid items-end gap-4 rounded-md bg-surface p-4 shadow-sheet sm:grid-cols-2">
+        <div className="grid items-start gap-4 rounded-md bg-surface p-4 shadow-sheet sm:grid-cols-2">
           <Field label={m.sort_by()}>
             {(control) => (
               <select

@@ -20,7 +20,7 @@ export function TagsField({ value, known, error, onChange }: Props) {
   );
   return (
     <div>
-      <Field label={m.tags()} hint={m.tags_hint()} error={error}>
+      <Field label={m.tags()} example={m.tags_example()} hint={m.tags_hint()} error={error}>
         {(control) => (
           <input
             {...control}

@@ -295,20 +295,31 @@ test.each([true, false])(
   },
 );
 
-test("an idea that was on a link stays what it is, also while no link shows it", async () => {
-  const { owner, listId, list } = await withFund();
-  const links = await owner.query(api.owner.shares.forList, { listId });
-  const { id: wishId, revision } = (await list()).wishes[1]!;
-  for (const { id: shareId } of links) {
-    const hidden = { shareId, wishId, revision, shown: false };
-    await owner.mutation(api.owner.shares.showWish, hidden);
-  }
-  const fund = (await list()).wishes[1]!;
-  expect(fund.kindLocked).toBe(true);
-  const wish = { ...editable(fund), kind: "exact" as const };
-  const attempt = owner.mutation(api.owner.wishes.update, { wishId, revision, wish });
-  await expect(attempt).rejects.toMatchObject(refused("kind_locked"));
-});
+/**
+ * One person can have a gift, and many can chip in. So whoever did either keeps that, and everyone
+ * else gets to see a new idea. The organiser must not be able to tell whether anybody did.
+ */
+test.each([false, true])(
+  "a fund that becomes a gift starts anew, whether or not someone pledged (%s)",
+  async (wasPledged) => {
+    const { owner, list, pledge, grandma, uncle, view, links, mine } = await withFund();
+    if (wasPledged) await pledge(grandma, 50);
+    const before = (await list()).wishes;
+    const { id: wishId, revision } = before[1]!;
+    const wish = { ...editable(before[1]!), kind: "exact" as const };
+    const answer = await owner.mutation(api.owner.wishes.update, { wishId, revision, wish });
+    const after = (await list()).wishes;
+    expect(after.map(({ title }) => title)).toEqual(before.map(({ title }) => title));
+    expect(after[1]).toMatchObject({ id: answer, kind: "exact", revision: 1 });
+    expect(answer).not.toBe(wishId);
+
+    const seen = (await view(links.family, uncle))!;
+    expect(seen.wishes[1]).toMatchObject({ id: answer, kind: "exact", status: "available" });
+    if (!wasPledged) return;
+    const [receipt] = await mine(grandma);
+    expect(receipt).toMatchObject({ withdrawn: true, pledge: { amount: euro(50) } });
+  },
+);
 
 test("the organiser reviews what was pledged and then changes the target", async () => {
   const context = await withFund();

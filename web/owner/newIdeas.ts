@@ -12,7 +12,7 @@ export function newIdeas({ id, wishes }: OwnList): OwnWish[] {
   return known ? wishes.filter((wish) => !known.has(wish.id)) : [];
 }
 
-export function decideAbout({ id }: OwnList, wishes: OwnWish[]) {
+export function decideAbout({ id }: OwnList, wishes: Pick<OwnWish, "id">[]) {
   const known = decided.get(id) ?? new Set();
   for (const wish of wishes) known.add(wish.id);
   decided.set(id, known);

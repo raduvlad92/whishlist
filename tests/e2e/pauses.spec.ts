@@ -139,7 +139,7 @@ test("a list says when there is only room for a few more links", async ({ page }
   await page.goto(`/lists/${almost.listId}`);
   await signIn(page, almost.owner);
   await expect(page.getByText("You can add 1 more.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create a link" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Share with others" })).toBeVisible();
   await expectAccessible(page);
 
   await button(page, "Sign out").click();
@@ -149,6 +149,6 @@ test("a list says when there is only room for a few more links", async ({ page }
   await expect(
     page.getByText("A list can’t have more than 10 links. Turn one off to create another."),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create a link" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Share with others" })).toBeHidden();
   await expectAccessible(page);
 });

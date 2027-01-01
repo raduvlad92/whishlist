@@ -125,7 +125,7 @@ test("next year's list has the ideas, and nothing of what guests did", async () 
     closedAt: null,
   });
   expect(next.wishes.map(({ title }) => title)).toEqual(["One space puzzle", "Ball"]);
-  expect(next.wishes.every(({ kindLocked }) => !kindLocked)).toBe(true);
+  expect(next.wishes.every(({ wasShared }) => !wasShared)).toBe(true);
 
   // The same words and prices, under names of their own.
   const content = (wish: (typeof next.wishes)[number]) => ({

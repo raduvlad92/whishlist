@@ -8,17 +8,20 @@ import {
   expectAccessible,
   expectNothingToChoose,
   heading,
-  isWide,
   openAddress,
   openLeosList,
   openPreview,
+  publishLink,
+  quickAdd,
   returnToTab,
-  saveLink,
+  save,
   shop,
+  showIdeas,
+  showOptions,
   signIn,
   someone,
   startList,
-  submitChoices,
+  startSharing,
 } from "./page.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -38,26 +41,75 @@ async function openAsGuest(browser: Browser, address: string) {
   return page;
 }
 
+test("one press is enough to share a list, and new ideas follow", async ({ page, browser }) => {
+  await page.addInitScript(() => {
+    // Browsers differ in what a test may do with the real clipboard.
+    const write = async ([item]: ClipboardItem[]) => {
+      const copied = await (await item!.getType("text/plain")).text();
+      Object.assign(globalThis, { copied });
+    };
+    Object.defineProperty(navigator, "clipboard", { value: { write } });
+    delete (Navigator.prototype as Partial<Navigator>).share;
+  });
+  await openLeosList(page);
+  await startSharing(page);
+  await expect(heading(page, "Who do you want to share with?")).toBeFocused();
+  await expect(page.getByRole("radio", { name: "Family and friends" })).toBeChecked();
+  await expect(page.getByRole("button", { name: /^1 idea/ })).toContainText("show up by themselves");
+  await expectAccessible(page);
+  await publishLink(page);
+  await expect(heading(page, "Family and friends")).toBeFocused();
+  await expect(page.getByText("Ready to send!")).toBeVisible();
+  await expect(page.getByText("Copied. Paste it into a message.")).toBeVisible();
+  const address = await addressOn(page);
+  expect(await page.evaluate(() => (globalThis as unknown as { copied: string }).copied)).toBe(
+    address,
+  );
+  await expectAccessible(page);
+
+  const guest = await openAsGuest(browser, address);
+  for (const name of ["Moon", "Mars", "Galaxy"]) await expect(option(guest, name)).toBeVisible();
+  await backToLeosList(page);
+  await quickAdd(page).fill("A telescope");
+  await button(page, "Add").click();
+  await expect(page.getByText("Family and friends can see it")).toBeVisible();
+  await expect(page.getByText(/^Only you can see this so far/)).toHaveCount(0);
+  await returnToTab(guest);
+  await expect(heading(guest, "A telescope")).toBeVisible();
+
+  // Only a name tells two links for the same people apart, so this one asks for it.
+  await startSharing(page);
+  await expect(page.getByLabel("Name of the link")).toHaveValue("Family and friends 2");
+  // Leo may not know yet what is going to be on the list.
+  await page.getByRole("radio", { name: "Leo" }).check();
+  await expect(page.getByLabel("Name of the link")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^All 2 ideas/ })).toContainText("stay private");
+});
+
 test("a link shows exactly what the organiser previewed", async ({ page, browser }) => {
   await openLeosList(page);
-  await page.getByRole("link", { name: "Create a link" }).click();
-  await expect(heading(page, "Create a link")).toBeFocused();
-  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
-  // It already has a name, until the organiser thinks of a better one.
+  await startSharing(page);
+  // Whatever is missing can't stay behind a closed row.
+  await showOptions(page);
   const name = page.getByLabel("Name of the link");
-  await expect(name).toHaveValue("Family and friends");
-  await submitChoices(page);
+  await name.fill("");
+  await page.getByRole("button", { name: /^More options/ }).click();
+  await expect(name).toHaveCount(0);
+  await publishLink(page);
+  await expect(page.getByText("Give the link a name.")).toBeVisible();
+  await expect(name).toBeFocused();
+  await name.fill("Neighbours");
+
+  await showIdeas(page);
+  await expect(page.getByRole("checkbox", { checked: false })).toHaveCount(0);
+  await button(page, "Select none").click();
+  await publishLink(page);
   await expect(page.getByText("Select at least one idea.")).toBeVisible();
   await expect(box(page, "Moon")).toBeFocused();
   await expectAccessible(page);
 
-  await name.fill("");
   await button(page, "Select all").click();
   await box(page, "Galaxy").uncheck();
-  await submitChoices(page);
-  await expect(page.getByText("Give the link a name.")).toBeVisible();
-  await expect(name).toBeFocused();
-  await name.fill("Neighbours");
   await openPreview(page);
   const preview = page.getByRole("article", { name: "One space puzzle" });
   await expect(preview).toContainText("from €11");
@@ -65,22 +117,9 @@ test("a link shows exactly what the organiser previewed", async ({ page, browser
   await expect(preview).not.toContainText("Galaxy");
   await expectAccessible(page);
 
-  if (!isWide(page)) {
-    await expect(heading(page, "This is what they will see")).toBeFocused();
-    await expect(page.getByText("The link doesn’t exist yet.")).toBeVisible();
-    // Going back keeps what was chosen.
-    await button(page, "Back").click();
-    await expect(heading(page, "Create a link")).toBeFocused();
-    await expect(box(page, "Moon")).toBeChecked();
-    await expect(box(page, "Galaxy")).not.toBeChecked();
-    await button(page, "Preview").click();
-  }
-  await button(page, "Create a link").click();
+  await publishLink(page);
   await expect(heading(page, "Neighbours")).toBeFocused();
-  await expect(page.getByText("Your link is ready. Now send it to them.")).toBeVisible();
   const address = await addressOn(page);
-  await expectAccessible(page);
-
   const guest = await openAsGuest(browser, address);
   await expect(option(guest, "Moon")).toBeVisible();
   await expect(option(guest, "Mars")).toBeVisible();
@@ -89,30 +128,31 @@ test("a link shows exactly what the organiser previewed", async ({ page, browser
 
   await backToLeosList(page);
   await expect(page.getByRole("link", { name: "Neighbours" })).toBeVisible();
-  await expect(page.getByText("For gift givers · shows 1 of 1").first()).toBeVisible();
+  await expect(page.getByText("For gift givers · 1 idea").first()).toBeVisible();
   await expectAccessible(page);
 });
 
 test("shops can be left out of a link", async ({ page, browser }) => {
   await openLeosList(page);
-  await page.getByRole("link", { name: "Create a link" }).click();
-  await page.getByLabel("Name of the link").fill("Neighbours");
+  await startSharing(page);
+  await showIdeas(page);
+  await expect(box(page, "example.com")).toBeChecked();
+  await box(page, "Moon").uncheck();
   await expect(box(page, "example.com")).toHaveCount(0);
   await box(page, "Moon").check();
-  await expect(box(page, "example.com")).toBeChecked();
-  await expectAccessible(page);
   await box(page, "toys.example.org").uncheck();
+  await expectAccessible(page);
   await openPreview(page);
   await expect(shop(page, "example.com")).toBeVisible();
   await expect(shop(page, "toys.example.org")).toHaveCount(0);
-  await expectAccessible(page);
-  await button(page, "Create a link").click();
+  await publishLink(page);
 
   const guest = await openAsGuest(browser, await addressOn(page));
   await expect(shop(guest, "example.com")).toBeVisible();
   expect(await guest.content()).not.toContain("toys.example.org");
 
-  await page.getByRole("link", { name: "Change what it shows" }).click();
+  await page.getByRole("link", { name: "Change", exact: true }).click();
+  await showIdeas(page);
   await expect(box(page, "example.com")).toBeChecked();
   await expect(box(page, "toys.example.org")).not.toBeChecked();
 });
@@ -121,16 +161,14 @@ test("a new list can be shared from start to finish", async ({ page, browser }) 
   await startList(page);
   await button(page, "Sign in to save").click();
   await signIn(page, someone());
-  await expect(page.getByText("Nobody else can see this list yet.")).toBeVisible();
-  await page.getByRole("link", { name: "Create a link" }).click();
-  await page.getByLabel("Name of the link").fill("Leo’s own");
-  await page.getByRole("radio", { name: /^Leo/ }).check();
-  await button(page, "Select all").click();
+  await expect(page.getByText("Only you can see this list.")).toBeVisible();
+  await startSharing(page);
+  await page.getByRole("radio", { name: "Leo" }).check();
   await openPreview(page);
   await expect(page.getByRole("article", { name: "A football" })).toBeVisible();
   await expect(page.getByText("I’ll get this")).toHaveCount(0);
   await expectAccessible(page);
-  await button(page, "Create a link").click();
+  await publishLink(page);
   const address = await addressOn(page);
 
   const leo = await openAddress(browser, address);
@@ -138,6 +176,16 @@ test("a new list can be shared from start to finish", async ({ page, browser }) 
   await expect(heading(leo, "A football")).toBeVisible();
   await expectNothingToChoose(leo);
   await expectAccessible(leo);
+});
+
+test("pressing twice by accident shares only once", async ({ page }) => {
+  await openLeosList(page);
+  await startSharing(page);
+  const press = page.locator("[data-action-bar]").getByRole("button");
+  await press.dblclick({ delay: 40 });
+  await expect(heading(page, "Family and friends")).toBeVisible();
+  await backToLeosList(page);
+  await expect(page.getByRole("link", { name: /^Family and friends/ })).toHaveCount(1);
 });
 
 test("a link can be copied again", async ({ page }) => {
@@ -243,11 +291,12 @@ test("turning off one link leaves the others open", async ({ page, browser }) =>
 test("what a link shows can be changed", async ({ page, browser }) => {
   await openLeosList(page);
   const guest = await openAsGuest(browser, await createLink(page, "Neighbours", ["Moon"]));
-  await page.getByRole("link", { name: "Change what it shows" }).click();
+  await page.getByRole("link", { name: "Change", exact: true }).click();
+  await showIdeas(page);
   await expect(box(page, "Moon")).toBeChecked();
   await box(page, "Moon").uncheck();
   await box(page, "Galaxy").check();
-  await saveLink(page);
+  await save(page);
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await expect(page.getByText("One space puzzle · Galaxy")).toBeVisible();
   await returnToTab(guest);

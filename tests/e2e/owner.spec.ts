@@ -11,8 +11,11 @@ import {
   openAddress,
   openIdea,
   openLeosList,
+  quickAdd,
+  pickKind,
   returnToTab,
-  saveForLinks,
+  save,
+  showOptions,
   signIn,
   someone,
   startList,
@@ -78,7 +81,7 @@ test("a draft left by someone else is never saved without asking", async ({ page
 test("ideas can be added, edited and removed", async ({ page }) => {
   await openLeosList(page);
   await page.getByRole("link", { name: "Add with details" }).click();
-  await expect(heading(page, "Add an idea")).toBeFocused();
+  await expect(heading(page, "What would Leo like?")).toBeFocused();
   await page.getByLabel("What is it?").fill("A football");
   await page.getByLabel("Price in EUR").fill("a lot");
   await button(page, "Save").click();
@@ -101,7 +104,7 @@ test("ideas can be added, edited and removed", async ({ page }) => {
   await expect(row).not.toContainText("Saved");
 
   await openIdea(page, "A football");
-  await page.getByRole("radio", { name: "Any one of these" }).check();
+  await pickKind(page, "Any one of these");
   await page.getByLabel("Option 1", { exact: true }).last().fill("Red");
   await button(page, "Save").click();
   await expect(page.getByText("Name this option.")).toBeVisible();
@@ -128,9 +131,8 @@ test("shop links are checked before they are saved", async ({ page }) => {
   await openLeosList(page);
   await page.getByRole("link", { name: "Add with details" }).click();
   await page.getByLabel("What is it?").fill("A football");
-  await button(page, "Add a shop link").click();
-  const first = page.getByLabel("Shop link 1", { exact: true });
-  await expect(first).toBeFocused();
+  const first = page.getByLabel("Link from a shop", { exact: true });
+  await expect(button(page, "Another shop")).toHaveCount(0);
   await first.fill("http://www.example.com/football");
   await button(page, "Save").click();
   await expect(page.getByText("Paste the whole link. It starts with https://.")).toBeVisible();
@@ -138,24 +140,25 @@ test("shop links are checked before they are saved", async ({ page }) => {
   await expectAccessible(page);
 
   await first.fill("https://www.example.com/football?size=5&utm_source=chat");
-  await button(page, "Add a shop link").click();
+  await button(page, "Another shop").click();
   const second = page.getByLabel("Shop link 2", { exact: true });
+  await expect(second).toBeFocused();
   await second.fill("https://www.example.com/football?size=5");
   await button(page, "Save").click();
   await expect(page.getByText("You already added this link.")).toBeVisible();
   await second.fill("https://toys.example.org/football");
-  await page.getByLabel("Price there (EUR)").last().fill("9,50");
+  await page.getByLabel("Price there, if different").last().fill("9,50");
   // One that was added and left empty does not get in the way.
-  await button(page, "Add a shop link").click();
+  await button(page, "Another shop").click();
   await button(page, "Save").click();
   await expect(ideaRow(page, "A football")).toContainText("example.com, toys.example.org");
   await expectAccessible(page);
 
   await openIdea(page, "A football");
   await expect(first).toHaveValue("https://www.example.com/football?size=5");
-  await expect(page.getByLabel("Price there (EUR)").last()).toHaveValue("9.50");
+  await expect(page.getByLabel("Price there, if different").last()).toHaveValue("9.50");
   await button(page, "Remove shop link 1").click();
-  await expect(button(page, "Add a shop link")).toBeFocused();
+  await expect(button(page, "Another shop")).toBeFocused();
   await expect(first).toHaveValue("https://toys.example.org/football");
   await button(page, "Save").click();
   await expect(ideaRow(page, "A football")).toContainText("toys.example.org");
@@ -166,7 +169,7 @@ test("list details can be edited", async ({ page }) => {
   await openLeosList(page);
   await page.getByRole("link", { name: "Edit list details" }).click();
   await page.getByLabel("Name of the list").fill("Leo turns eight");
-  await page.getByLabel("Date (optional)").fill("2027-05-14");
+  await page.getByLabel("Date", { exact: true }).fill("2027-05-14");
   await page.getByLabel("Currency").selectOption("RON");
   await expectAccessible(page);
   await button(page, "Save").click();
@@ -175,18 +178,36 @@ test("list details can be edited", async ({ page }) => {
   await expect(page.getByText("May 14, 2027")).toBeVisible();
 });
 
+test("one pasted link opens the form of an idea, and fills it in", async ({ page }) => {
+  await openLeosList(page);
+  await quickAdd(page).fill("https://toys.example/products/space-rocket");
+  await button(page, "Add").click();
+  await expect(heading(page, "What would Leo like?")).toBeFocused();
+  const name = page.getByLabel("What is it?");
+  await expect(name).toHaveValue("Space rocket, from the shop", { timeout: 15_000 });
+  await expect(page.getByLabel("Price in EUR")).toHaveValue("19.99");
+
+  // The same happens to a link that lands where the name belongs.
+  await page.getByRole("link", { name: "Cancel" }).click();
+  await page.getByRole("link", { name: "Add with details" }).click();
+  await name.fill("https://toys.example/products/silver-ring");
+  await expect(page.getByLabel("Link from a shop")).toHaveValue(/silver-ring$/);
+  await expect(name).toHaveValue("Silver ring, from the shop", { timeout: 15_000 });
+  await showOptions(page);
+  await page.getByLabel("Details", { exact: true }).fill("Size 54");
+  await save(page);
+  await expect(ideaRow(page, "Silver ring, from the shop")).toContainText("Size 54");
+});
+
 test("two open tabs never overwrite each other silently", async ({ page, context }) => {
   await openLeosList(page);
   await openIdea(page, "One space puzzle");
-  // Its type is fixed, because Leo's list has already been shared.
-  await expect(page.getByRole("radio")).toHaveCount(1);
-  await expect(page.getByRole("radio", { name: "Any one of these" })).toBeDisabled();
   const other = await context.newPage();
   await other.goto(page.url());
   await expect(other.getByLabel("What is it?")).toHaveValue("One space puzzle");
 
   await page.getByLabel("What is it?").fill("A space puzzle");
-  await saveForLinks(page);
+  await save(page);
   await expect(ideaRow(page, "A space puzzle")).toBeVisible();
   await other.getByLabel("What is it?").fill("Any space puzzle");
   await button(other, "Save").click();
@@ -195,7 +216,7 @@ test("two open tabs never overwrite each other silently", async ({ page, context
   await button(other, "Load the latest version").click();
   await expect(other.getByLabel("What is it?")).toHaveValue("A space puzzle");
   await other.getByLabel("What is it?").fill("Any space puzzle");
-  await saveForLinks(other);
+  await save(other);
   await expect(ideaRow(other, "Any space puzzle")).toBeVisible();
   await expect(ideaRow(page, "Any space puzzle")).toBeVisible();
 });

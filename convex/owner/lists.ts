@@ -113,11 +113,12 @@ async function describeWish(ctx: QueryCtx, wish: Doc<"wishes">) {
     mostWanted: wish.mostWanted,
     terms: wish.terms,
     tags: wish.tags,
+    copies: wish.copies ?? 1,
     picture: wish.picture ?? null,
     revision: wish.revision,
     addedAt: wish._creationTime,
-    /** Its type can no longer change, because guests may have acted on it. */
-    kindLocked: await wasShared(ctx, wish),
+    /** Guests may have acted on it, whether or not they did. */
+    wasShared: await wasShared(ctx, wish),
     options: options.map(({ _id, label, price, offers }) => ({ id: _id, label, price, offers })),
   };
 }
@@ -181,7 +182,8 @@ export const create = mutation({
     if (saved) return saved._id;
     const wishes = check(firstWishes, input.wishes).map((title): WishInput => {
       const options = [{ id: null, label: "", price: null, offers: [] }];
-      return { kind: "exact", title, note: null, mostWanted: false, terms: [], tags: [], options };
+      const nothing = { note: null, mostWanted: false, terms: [], tags: [] };
+      return { kind: "exact", title, ...nothing, copies: 1, options };
     });
     return insertList(ctx, account, draftKey, check(listInput, input.list), wishes);
   },
@@ -223,14 +225,15 @@ export const copy = mutation({
 
 /** What the organiser wrote about an idea, without anything that identifies it. */
 async function contentOf(ctx: QueryCtx, wish: Doc<"wishes">): Promise<NewWish> {
-  const { kind, title, note, mostWanted, terms, tags, picture = null } = wish;
+  const { kind, title, note, mostWanted, terms, tags, copies, picture = null } = wish;
   const options = (await optionsOf(ctx, wish._id)).map(({ label, price, offers }) => ({
     id: null,
     label,
     price,
     offers: offers.map((offer) => ({ ...offer, id: null })),
   }));
-  const content = check(wishInput, { kind, title, note, mostWanted, terms, tags, options });
+  const fields = { kind, title, note, mostWanted, terms, tags, copies };
+  const content = check(wishInput, { ...fields, options });
   // Both show the same files, and whichever is there last keeps them.
   return { ...content, picture };
 }

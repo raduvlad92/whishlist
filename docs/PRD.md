@@ -82,7 +82,7 @@ A class parent reserves Mars. Another class parent and Grandma both see “Someo
 | Account | A signed-in adult who owns profiles, lists and private ideas |
 | Profile | A recipient managed by one account, including the owner themselves. A nickname is enough |
 | List | An occasion or ongoing set of wishes associated with one profile |
-| Wish | One desired outcome. A normal wish can be covered once, even if it has several alternatives |
+| Wish | One desired outcome. A normal wish can be covered once, even if it has several alternatives, unless the organiser wants several of it |
 | Option | An acceptable choice for a wish. A blue size M jumper and a red size M jumper may be separate options |
 | Offer | A retailer’s listing for an option. Two retailers selling the same jumper do not create two wishes |
 | Audience link | A revocable permission to see a selected part of one list. Anyone with the link can forward it |
@@ -101,7 +101,7 @@ A single wish belongs to one list in the MVP. All audience links reference that 
 1. The organiser opens the homepage, enters a list title and pastes links or types a wish. A local draft appears immediately.
 2. They authenticate to save online. The draft returns intact. Product extraction starts and individual cards appear as results arrive.
 3. They correct details, group equivalent products or alternatives and add personal notes. Unfinished items stay private.
-4. They choose **Share**, select wishes, optionally set a budget, preview the guest view and generate a link. A second link can expose a different subset.
+4. They choose **Share**. Who it is for, all wishes and everything else are already decided, so one press creates the link. Each of these can be changed there, and a second link can expose a different subset.
 5. They share using their preferred messaging app. The confirmation explains that anyone with the link can open it.
 
 **From a guest link to a purchase**
@@ -231,13 +231,14 @@ Mark amounts as **Entered by organiser** or **Seen on [date]**. Label unknown pr
 
 ### SHR-01 · Create the right view
 
-Each list supports multiple independently revocable links. The organiser gives each one a private label, selects the guest or recipient role, selects wishes and permitted options, and may add a custom greeting, budget cap, language or expiry. The label “Class parents” never appears to guests unless included deliberately in the greeting.
+Each list supports multiple independently revocable links. The organiser gives each one a private label, selects the guest or recipient role, can leave out wishes and options, and may add a custom greeting, budget cap, language or expiry. The label “Class parents” never appears to guests unless included deliberately in the greeting.
 
-- Start with no selected wishes. Provide **Select all current wishes**. New wishes and options remain private until selected. A new merchant offer must also be approved for the shared option before appearing.
+- Start with everything selected, for gift givers and a ready name, so that sharing needs no decision. Say in a few words what the link shows before it is created.
+- A new link for gift givers shows later wishes by itself, and the organiser can switch that off for the link or for one wish. A recipient link does not. New options and offers appear wherever their wish does. Whatever an organiser left out never comes back by itself.
 - Intersect the approved selection with the current budget rule. For exact products, include only eligible offers at or below the cap. A wish stays visible if any permitted option qualifies. If one alternative remains, offer it directly without hinting at others.
 - For open-ended wishes, use the owner’s stated upper budget. For a strict cap, exclude unpriced, ambiguous and other-currency entries. Exclude contributions by default from capped links. Explain exclusions to the organiser privately.
 - A cap reflects recorded item prices. Do not imply that shipping or later price changes are covered. An increase above the cap removes that offer. A decrease cannot add an option that was never approved.
-- Require a preview before link creation. Prevent publishing an empty selection. If later changes empty a view, show “No ideas available right now” with no hidden counts.
+- Offer the preview beside the decisions. Do not require it. Prevent publishing an empty selection. If later changes empty a view, show “No ideas available right now” with no hidden counts.
 - Generate a copyable link, native share action and a locally generated QR code. Use generic link previews with no personal details. Provide **Copy again**, **Rotate**, **Revoke** and clear expiry information.
 - Rotating invalidates the old link and sessions under its version. Revocation does not release an existing gift or grant guests broader access through receipts.
 
@@ -271,6 +272,8 @@ Use ISO currency codes and integer minor units with currency-specific precision.
 
 ### RSV-01 · One commitment per wish
 
+An organiser can say that a wish may be covered several times, by up to 20 people or by as many as want to. Each guest covers one, and each browser only one. Other guests see how many are still wanted. The recipient does not, and nothing tells the organiser before the reveal. Everything below then applies to each of these commitments, and the wish is covered once the last one is taken.
+
 A guest needs neither an account nor an email address. A guest signing up later does not gain access to any other browser’s commitments. A short display name is optional. When an available item has a store link, offer **I’ll get this** prominently and allow **View shop** for research. If leaving without reserving, ask once whether to reserve first, with a clear way to continue browsing. A shop click never creates a purchase record.
 
 | Current state | Action | Result for the guest | Result for other guests |
@@ -288,9 +291,9 @@ Reserve and release take effect only on server acknowledgement. A failed request
 
 **Stale commitments** — No automatic release after an arbitrary timeout. Someone may already have bought the gift offline. Offer a single optional reminder after 48 hours if the guest requested it, supplied an email, still holds the unconfirmed reservation and the occasion has not passed. After seven days, flag an unconfirmed commitment only in the organiser’s revealed coordination view. The organiser may void it after checking with the group and acknowledging the duplicate risk. Never void a confirmed purchase automatically.
 
-**Edits and withdrawals** — Store a snapshot of the chosen details at commitment time. Editing a shared wish never silently changes that commitment or opens another slot. A material change requires renewed audience approval and prompts the holder to review on return. A withdrawn wish disappears from all guest lists. The holder sees “This idea was withdrawn. Check with the organiser before buying.” Allow release while the list is active. Preserve a minimal receipt for an already bought item.
+**Edits and withdrawals** — Store a snapshot of the chosen details at commitment time. Editing a shared wish never silently changes that commitment or opens another slot. For a material change, the form says what holders are going to see, and it prompts them to review on return. A withdrawn wish disappears from all guest lists. The holder sees “This idea was withdrawn. Check with the organiser before buying.” Allow release while the list is active. Preserve a minimal receipt for an already bought item.
 
-**Pass when** 50 simultaneous attempts against the same puzzle through different links and options leave exactly one active holder. A retry after a lost response returns that holder’s receipt. A stale browser cannot reserve an option removed moments earlier.
+**Pass when** 50 simultaneous attempts against the same puzzle through different links and options leave exactly one active holder, or exactly three if three are wanted. A retry after a lost response returns that holder’s receipt. A stale browser cannot reserve an option removed moments earlier.
 
 ### RSV-02 · Manage without an account
 

@@ -67,9 +67,9 @@ export function GiftsPage() {
 }
 
 const isTaken = ({ taken }: Overview) => taken.length > 0;
-/** A part of a contribution does not complete it. */
-const isCovered = (wish: Overview) =>
-  wish.progress ? wish.progress.missing.amountMinor === 0 : isTaken(wish);
+/** A part of a contribution does not complete it, and neither does one of three. */
+const isCovered = ({ progress, copies, taken }: Overview) =>
+  progress ? progress.missing.amountMinor === 0 : taken.length >= (copies === "any" ? 1 : copies);
 const isLate = ({ taken }: Overview) => taken.some((gift) => gift.isLate);
 
 function Gifts({ list }: { list: OwnList }) {
@@ -158,45 +158,71 @@ type RowProps = {
 };
 
 function Row({ wish, canCancel, onNews }: RowProps) {
-  const { title, kind, progress, taken } = wish;
-  const [gift] = progress ? [] : taken;
-  const done = kind === "experience" ? m.state_arranged() : m.state_bought();
-  const details = gift && [gift.optionLabel, gift.state === "bought" ? done : m.state_reserved()];
+  const { title, progress, copies, taken } = wish;
+  const count = taken.length;
   return (
     <li className="flex gap-4 px-4 py-3">
       {isCovered(wish) && <Parcel className="mt-1 size-11" />}
       <div className="min-w-0 flex-1">
         <h3 className="text-lg leading-snug font-bold long-words">{title}</h3>
-        {details && <p className="wrap-anywhere">{details.filter(Boolean).join(" · ")}</p>}
-        {gift?.name && <p className="wrap-anywhere">{m.gift_from({ name: gift.name })}</p>}
-        {gift && gift.wishTitle !== title && (
-          <p className="text-muted wrap-anywhere">{m.chosen_as({ title: gift.wishTitle })}</p>
-        )}
-        {gift?.state === "reserved" && canCancel && (
-          <Cancel
-            gift={gift}
-            title={title}
-            action={m.free_it()}
-            question={m.free_question()}
-            consequence={
-              gift.name ? m.free_consequence_named({ name: gift.name }) : m.free_consequence()
-            }
-            yes={m.free_yes()}
-            no={m.free_no()}
-            done={m.freed({ title })}
-            onNews={onNews}
-          />
+        {copies !== 1 && (
+          <p>
+            {copies !== "any"
+              ? m.copies_taken({ count, total: copies })
+              : count > 0
+                ? m.copies_taken_any({ count })
+                : m.wanted_any()}
+          </p>
         )}
         {progress && <Goal progress={progress} />}
-        {progress && taken.length > 0 && (
-          <ul className="mt-2 divide-y divide-line border-t border-line">
-            {taken.map((pledge) => (
-              <Pledge key={pledge.id} pledge={pledge} {...{ title, canCancel, onNews }} />
-            ))}
+        {progress || copies !== 1 || count > 1 ? (
+          <ul className="mt-2 divide-y divide-line border-t border-line empty:hidden">
+            {taken.map((gift, index) =>
+              progress ? (
+                <Pledge key={gift.id} pledge={gift} {...{ title, canCancel, onNews }} />
+              ) : (
+                <li key={gift.id} className="py-2 has-[[role=group]]:pb-4">
+                  <Gift gift={gift} number={index + 1} {...{ wish, canCancel, onNews }} />
+                </li>
+              ),
+            )}
           </ul>
+        ) : (
+          taken[0] && <Gift gift={taken[0]} {...{ wish, canCancel, onNews }} />
         )}
       </div>
     </li>
+  );
+}
+
+/** What one guest took on. With several of them, the number tells two without a name apart. */
+function Gift(props: RowProps & { gift: Taken; number?: number }) {
+  const { wish, gift, number, canCancel, onNews } = props;
+  const { title, kind } = wish;
+  const { name, optionLabel, state, wishTitle } = gift;
+  const done = kind === "experience" ? m.state_arranged() : m.state_bought();
+  const details = [optionLabel, state === "bought" ? done : m.state_reserved()];
+  return (
+    <>
+      <p className="wrap-anywhere">{details.filter(Boolean).join(" · ")}</p>
+      {name && <p className="wrap-anywhere">{m.gift_from({ name })}</p>}
+      {wishTitle !== title && (
+        <p className="text-muted wrap-anywhere">{m.chosen_as({ title: wishTitle })}</p>
+      )}
+      {state === "reserved" && canCancel && (
+        <Cancel
+          gift={gift}
+          title={number ? `${title}, ${name ?? number}` : title}
+          action={m.free_it()}
+          question={m.free_question()}
+          consequence={name ? m.free_consequence_named({ name }) : m.free_consequence()}
+          yes={m.free_yes()}
+          no={m.free_no()}
+          done={m.freed({ title })}
+          onNews={onNews}
+        />
+      )}
+    </>
   );
 }
 
