@@ -5,6 +5,7 @@ import {
   named,
   type PrivateFields,
   privateFieldsOf,
+  privateWithProduct,
   type PrivateIdea,
   readPrivateFields,
 } from "../../web/owner/privateIdea.ts";
@@ -104,4 +105,23 @@ test.each(wrong)("a problem with %s is reported there", (field, fields) => {
   expect(input).toBeNull();
   const reported = Object.entries(errors).filter(([, problem]) => problem);
   expect(reported.map(([name]) => name)).toEqual([field]);
+});
+
+/** However the language of this machine writes it. */
+const AMOUNT = expect.stringMatching(/^12[.,]99$/);
+
+test("what a shop's page says goes where nothing was typed yet", () => {
+  const price = { amountMinor: 1_299, currency: "USD" as const };
+  const product = { title: "Ring", about: "It is silver.", price };
+  const empty = { ...privateFieldsOf(null, "EUR"), url: LINK };
+  expect(privateWithProduct(empty, LINK, product)).toMatchObject({
+    title: "Ring",
+    note: "It is silver.",
+    amount: AMOUNT,
+    currency: "USD",
+  });
+  const typed = { ...empty, title: "For Mum", note: "Blue box", amount: "20" };
+  expect(privateWithProduct(typed, LINK, product)).toEqual(typed);
+  const moved = { ...empty, url: "https://www.example.com/1" };
+  expect(privateWithProduct(moved, LINK, product)).toBe(moved);
 });

@@ -12,6 +12,7 @@ import { PictureField } from "./PictureField.tsx";
 import {
   type PrivateFields,
   privateFieldsOf,
+  privateWithProduct,
   type PrivateIdea,
   readPrivateFields,
 } from "./privateIdea.ts";
@@ -20,6 +21,7 @@ import { Loading, Screen, Unsaved } from "./Screen.tsx";
 import { TagsField } from "./TagsField.tsx";
 import { useForm } from "./useForm.ts";
 import { type PictureDraft, usePicture } from "./usePicture.ts";
+import { ShopPage, useShopPages } from "./useShopPages.tsx";
 import { forgetView } from "./views.ts";
 
 /** Saves something for a person, or edits the idea that the address names. */
@@ -48,6 +50,10 @@ function Editor({ idea, ideas, people }: Props) {
   const change = (changed: Partial<PrivateFields>) =>
     kept.change({ ...kept.value, fields: { ...fields, ...changed } });
   const picture = usePicture(kept, idea?.picture ?? null);
+  const shops = useShopPages(picture, (_, link, product) =>
+    kept.amend((draft) => ({ ...draft, fields: privateWithProduct(draft.fields, link, product) })),
+  );
+  const page = shops.rowFor("link");
 
   const { idea: input, errors } = readPrivateFields(fields);
   const { form, submit, showErrors, dismissConflict, ...status } = useForm(
@@ -99,17 +105,24 @@ function Editor({ idea, ideas, people }: Props) {
             />
           )}
         </Field>
-        <Field label={m.shop_link_optional()} error={shown.url}>
-          {(control) => (
-            <input
-              {...control}
-              type="url"
-              value={fields.url}
-              autoComplete="off"
-              onChange={(event) => change({ url: event.target.value })}
-            />
-          )}
-        </Field>
+        <div>
+          <Field label={m.shop_link_optional()} error={shown.url}>
+            {(control) => (
+              <input
+                {...control}
+                type="url"
+                value={fields.url}
+                autoComplete="off"
+                onChange={({ target }) => {
+                  change({ url: target.value });
+                  page.typed(target.value, fields.url);
+                }}
+                onBlur={() => page.left(fields.url, idea?.url)}
+              />
+            )}
+          </Field>
+          <ShopPage url={fields.url} row={page} />
+        </div>
         <Field label={m.private_note()} hint={m.private_note_hint()}>
           {(control) => (
             <textarea
@@ -124,6 +137,7 @@ function Editor({ idea, ideas, people }: Props) {
         <PictureField
           choice={picture}
           hint={m.private_picture_hint()}
+          onAnother={shops.another}
           title={fields.title.trim() || "…"}
         />
         <Field label={m.details()} hint={m.details_hint()}>

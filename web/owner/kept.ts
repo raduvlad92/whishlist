@@ -35,7 +35,11 @@ export function useKept<T>(form: string, initial: () => T) {
     wasKept,
     change,
     /** For an answer that arrives while someone goes on typing. */
-    amend: (how: (latest: T) => T) => change(how((kept.get(form) as T | undefined) ?? value)),
+    amend: (how: (latest: T) => T) => {
+      const latest = (kept.get(form) as T | undefined) ?? value;
+      const amended = how(latest);
+      if (amended !== latest) change(amended);
+    },
     /** After saving, or on the way out through Cancel. */
     forget,
     /** Starts again from what is saved. */

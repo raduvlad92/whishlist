@@ -1,18 +1,15 @@
-// Stands in for the shops whose pages we can read. It has whatever is asked for. A word in the
-// address says what is special about a page, such as ".../slow-toy-train-12345678/".
+// Stands in for the shops whose pages we read. It has whatever is asked for. A word in the address
+// says what is special about a page, such as ".../slow-toy-train-12345678/".
 import { createServer } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
+import { crc32, deflateSync } from "node:zlib";
 
 const PORT = 4175;
 export const SHOP_PROXY = `http://127.0.0.1:${PORT}`;
 
-const origins = {
-  hugendubel: "https://www.hugendubel.de",
-  ikea_de: "https://www.ikea.com",
-  tchibo: "https://www.tchibo.de",
-  zalando_de: "https://www.zalando.de",
-  zalando_it: "https://www.zalando.it",
-};
+/** Not shops, so they have no pages about products. Most tests only need a link that works. */
+const EMPTY = /(?:^|\.)example\.(?:com|net|org)$/;
+const ROBOTS = "User-agent: *\nDisallow: /*forbidden\n";
 
 const offer = (price) => ({
   "@type": "Offer",
@@ -23,15 +20,50 @@ const offer = (price) => ({
 
 function pageFor(words) {
   const name = `${words.filter((word) => /^[a-z]+$/.test(word)).join(" ")}, from the shop`;
+  const title = name[0].toUpperCase() + name.slice(1);
+  const about = "It comes in a box with a ribbon.";
   const prices = words.includes("sizes") ? ["19.99", "24.99"] : ["19.99"];
+  const pictures = words.includes("plain") ? [] : ["/picture-wide.png", "/picture-tall.png"];
+  if (words.includes("preview")) {
+    const meta = { title, description: about, image: pictures[0], "price:amount": "19.99" };
+    return Object.entries({ ...meta, "price:currency": "EUR" })
+      .map(([key, value]) => `<meta property="og:${key}" content="${value}">`)
+      .join("");
+  }
   const product = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: name[0].toUpperCase() + name.slice(1),
+    name: title,
+    description: about,
+    image: pictures,
     offers: words.includes("unpriced") ? [] : prices.map(offer),
   };
   const data = `<script type="application/ld+json">${JSON.stringify(product)}</script>`;
   return `<!doctype html><title>${name}</title>${words.includes("empty") ? "" : data}`;
+}
+
+/** A plain green picture. */
+function png(width, height) {
+  const chunk = (name, data) => {
+    const body = Buffer.concat([Buffer.from(name), data]);
+    const result = Buffer.alloc(body.length + 8);
+    result.writeUInt32BE(data.length, 0);
+    result.set(body, 4);
+    result.writeUInt32BE(crc32(body), body.length + 4);
+    return result;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2], 8);
+  const row = Buffer.concat([Buffer.alloc(1), Buffer.alloc(width * 3, Buffer.from([40, 140, 90]))]);
+  const rows = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 
 export function startShops() {
@@ -40,7 +72,11 @@ export function startShops() {
   const most = {};
   const server = createServer(async (request, response) => {
     if (request.url === "/most") return response.end(JSON.stringify(most));
-    const [, shop, path] = /^\/([a-z_]+)(\/.*)$/.exec(request.url);
+    const [, shop, path] = /^\/([a-z0-9.-]+)(\/.*)$/.exec(request.url);
+    if (path.startsWith("/picture")) {
+      response.writeHead(200, { "Content-Type": "image/png" });
+      return response.end(path.includes("wide") ? png(600, 400) : png(400, 600));
+    }
     const words = path
       .replace(/\/$/, "")
       .split("/")
@@ -50,10 +86,11 @@ export function startShops() {
     most[shop] = Math.max(most[shop] ?? 0, active[shop]);
     await wait(words.includes("slow") ? 4_000 : 50);
     active[shop]--;
-    if (words.includes("gone")) return response.writeHead(404).end();
+    if (path === "/robots.txt") return response.end(ROBOTS);
+    if (words.includes("gone") || EMPTY.test(shop)) return response.writeHead(404).end();
     if (words.includes("broken")) return response.writeHead(500).end();
     if (words.includes("moved")) {
-      const Location = `${origins[shop]}${path.replace("moved-", "")}`;
+      const Location = `https://${shop}${path.replace("moved-", "")}`;
       return response.writeHead(301, { Location }).end();
     }
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });

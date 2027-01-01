@@ -1,67 +1,61 @@
 import { parseShopLink, shopHost } from "./shopLink.ts";
 
 /**
- * Shops whose product pages we know how to read. Each country counts as a shop of its own. Being
- * here does not mean that a shop is switched on, see docs/shops.md.
+ * Which pages we look at for an organiser who added a link. Any shop will do, unless its terms
+ * forbid it. What a shop says in its robots.txt is checked before every visit, see
+ * convex/lib/shopPages.ts.
  */
-type Shop = {
-  /** How we call it when we say which shops we know. */
-  name: string;
-  /** Without "www.". */
-  host: string;
-  /** Pages about one product. Nothing else is ever requested. */
-  product: RegExp;
-  /** Parameters that select a variant. All others are left out, because robots.txt may forbid them. */
-  variant?: string;
+
+/** Shops that need a rule of their own. All others are read the same way. */
+type Rule = {
+  /** The only parameters that we ask for, because the shop's robots.txt forbids others. */
+  parameters: string[];
   /** Names on the page leave the brand out and show it above. */
   hasBrandApart?: true;
 };
 
-const zalando = {
-  product: /^\/[a-z0-9-]+-[a-z0-9]{9}-[a-z0-9]{3}\.html$/,
-  variant: "size",
-  hasBrandApart: true,
-} as const;
+const zalando: Rule = { parameters: ["size"], hasBrandApart: true };
 
-export const SHOPS = {
-  hugendubel: {
-    name: "hugendubel.de",
-    host: "hugendubel.de",
-    product: /^\/de\/[\w-]+\/[^/]+-\d+-produkt-details\.html$/,
-  },
-  ikea_de: {
-    name: "ikea.com/de",
-    host: "ikea.com",
-    product: /^\/de\/de\/p\/[^/]+-s?\d{8}\/?$/,
-  },
-  tchibo: {
-    name: "tchibo.de",
-    host: "tchibo.de",
-    product: /^\/products\/\d+(?:\/[^/]+)?\/?$/,
-    variant: "article_id",
-  },
-  zalando_de: { name: "zalando.de", host: "zalando.de", ...zalando },
-  zalando_it: { name: "zalando.it", host: "zalando.it", ...zalando },
-} as const satisfies Record<string, Shop>;
+/** By host, without "www.". */
+const RULES: Record<string, Rule> = {
+  "hugendubel.de": { parameters: [] },
+  "ikea.com": { parameters: [] },
+  "tchibo.de": { parameters: ["article_id"] },
+  "zalando.de": zalando,
+  "zalando.it": zalando,
+};
 
-export type ShopId = keyof typeof SHOPS;
-export const SHOP_IDS = Object.keys(SHOPS) as ShopId[];
+/** Their terms forbid it, see docs/shops.md. Links to them work, and we never open one. */
+const LEFT_ALONE = [
+  /^(?:[^/]+\.)?(?:amazon|ebay|playmobil|ravensburger)\.(?:com?\.)?[a-z]+\//,
+  /^(?:amzn\.[a-z]+|a\.co|ebay\.us|libris\.ro|ikea\.com\/ro)\//,
+];
 
-/** What to request for a link: always a product page of a shop that we know. */
-export type ProductPage = { shop: ShopId; address: string };
+/** What to ask for, and whom. The shop is its host, without "www.". */
+export type ProductPage = { shop: string; address: string };
 
-/** Null if the link leads anywhere else. Its own results always pass unchanged. */
+/**
+ * The page behind a link. Null if we don't look at it: because we leave the shop alone, or because
+ * it is a shop's first page, which is not about anything. Its own results always pass unchanged.
+ */
 export function productPage(link: string): ProductPage | null {
   const checked = parseShopLink(link);
   if (!checked) return null;
-  const { pathname, searchParams } = new URL(checked);
-  const shop = SHOP_IDS.find((id) => {
-    const { host, product }: Shop = SHOPS[id];
-    return shopHost(checked) === host && product.test(pathname);
+  const { origin, pathname, searchParams, search } = new URL(checked);
+  const shop = shopHost(checked);
+  if (LEFT_ALONE.some((place) => place.test(shop + pathname))) return null;
+  if (pathname === "/" && !search) return null;
+  const rule = ruleFor(shop);
+  if (!rule) return { shop, address: `${origin}${pathname}${search}` };
+  const kept = rule.parameters.flatMap((name) => {
+    const value = searchParams.get(name);
+    return value ? [`${name}=${encodeURIComponent(value)}`] : [];
   });
-  if (!shop) return null;
-  const { host, variant }: Shop = SHOPS[shop];
-  const selected = variant && searchParams.get(variant);
-  const query = selected ? `?${variant}=${encodeURIComponent(selected)}` : "";
-  return { shop, address: `https://www.${host}${pathname}${query}` };
+  const query = kept.length > 0 ? `?${kept.join("&")}` : "";
+  return { shop, address: `${origin}${pathname}${query}` };
 }
+
+const ruleFor = (shop: string): Rule | undefined =>
+  Object.hasOwn(RULES, shop) ? RULES[shop] : undefined;
+
+export const hasBrandApart = ({ shop }: ProductPage) => ruleFor(shop)?.hasBrandApart === true;

@@ -5,7 +5,6 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
-import { regionalLocale } from "../ui/language.ts";
 import { Missing, type OwnList } from "./ListPage.tsx";
 import { startWith } from "./newIdeas.ts";
 import { PastedRow } from "./PastedRow.tsx";
@@ -14,8 +13,6 @@ import { Loading, Notice, Screen } from "./Screen.tsx";
 
 type Batch = NonNullable<FunctionReturnType<typeof api.owner.imports.get>>;
 export type BatchRow = Batch["rows"][number];
-
-const listed = (names: string[]) => new Intl.ListFormat(regionalLocale()).format(names);
 
 /** Goes through pasted links. Everything is saved, so it can be left and continued at any time. */
 export function ReviewPage() {
@@ -92,9 +89,7 @@ function Review({ list, batch }: { list: OwnList; batch: Batch }) {
         </div>
         {waiting > 0 && <p className="mt-1 text-muted">{m.links_waiting({ count: waiting })}</p>}
         {!finished && <p className="mt-1 text-muted">{m.review_deadline()}</p>}
-        {!finished && batch.shops.length > 0 && (
-          <p className="mt-1 text-muted">{m.shops_known({ shops: listed(batch.shops) })}</p>
-        )}
+        {!finished && batch.looksAtShops && <p className="mt-1 text-muted">{m.shops_known()}</p>}
         <p role="status" className="mt-1 font-medium">
           {isLooking ? m.shops_looking() : hasLooked && !finished && m.shops_looked()}
         </p>

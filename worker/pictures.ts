@@ -6,6 +6,8 @@ import {
   PICTURE_TYPES,
   type PictureSize,
 } from "../shared/pictures.ts";
+import { USER_AGENT } from "../shared/robots.ts";
+import { parseShopLink } from "../shared/shopLink.ts";
 import { readBytes } from "./body.ts";
 import { callConvex } from "./convex.ts";
 import type { Env, Images } from "./env.ts";
@@ -30,7 +32,7 @@ const FILE_ERRORS = new Set([9402, 9412, 9516, 9520]);
 
 export type Refusal = "not_a_picture" | "too_big" | "temporary";
 type Copies = Record<PictureSize, Uint8Array<ArrayBuffer>>;
-type Processed = { copies: Copies; width: number; height: number; bytes: number };
+export type Processed = { copies: Copies; width: number; height: number; bytes: number };
 
 /** Reads the file that came with a request. Null if it is larger than we accept. */
 export const readFile = (request: Request) => readBytes(request, MAX_PICTURE_BYTES);
@@ -74,6 +76,36 @@ async function shrink(images: Images, file: Uint8Array<ArrayBuffer>, side: numbe
     .transform({ width: side, height: side, fit: "scale-down" })
     .output({ format: "image/webp", quality: 80, anim: false });
   return withoutMetadata(new Uint8Array(await copy.response().arrayBuffer()));
+}
+
+const MOST_REDIRECTS = 3;
+
+/**
+ * Gets a picture from a shop, as anyone would. Null if there is none. Where it starts was checked
+ * already. A redirect could lead anywhere, so each has to be a public address as well.
+ */
+export async function fetchFile(
+  start: string,
+  signal: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  // Whatever else a shop has, such as AVIF, we could not use.
+  const headers = { Accept: PICTURE_TYPES.join(", "), "User-Agent": USER_AGENT };
+  let address = start;
+  try {
+    for (let redirects = 0; redirects <= MOST_REDIRECTS; redirects++) {
+      const response = await fetch(address, { redirect: "manual", headers, signal });
+      const { status } = response;
+      const target = status >= 300 && status < 400 && response.headers.get("Location");
+      if (!target) return response.ok ? await readBytes(response, MAX_PICTURE_BYTES) : null;
+      await response.body?.cancel();
+      const next = parseShopLink(new URL(target, address).href);
+      if (!next) return null;
+      address = next;
+    }
+  } catch {
+    // It took too long, or there is nobody at this address.
+  }
+  return null;
 }
 
 const streamOf = (file: Uint8Array<ArrayBuffer>) => new Response(file).body!;

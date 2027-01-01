@@ -28,5 +28,5 @@ test("many links at once are all looked at, and no shop gets more than two reque
     { timeout: 60_000, interval: 500 },
   );
   const most = await (await fetch(`${SHOP_PROXY}/most`)).json();
-  expect(most).toMatchObject({ tchibo: 2, ikea_de: 2 });
+  expect(most).toMatchObject({ "www.tchibo.de": 2, "www.ikea.com": 2 });
 }, 70_000);

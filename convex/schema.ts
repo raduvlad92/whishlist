@@ -14,7 +14,6 @@ import {
   price,
   publicKind,
   reportReason,
-  shopId,
   terms,
   theme,
 } from "./lib/validators.ts";
@@ -139,8 +138,8 @@ export default defineSchema({
   }).index("by_wish_and_order", ["wishId", "order"]),
 
   /**
-   * Pictures that organisers uploaded. Their files are in a private bucket which only the Worker
-   * can reach. A row is there before its files, and goes after them. See convex/jobs/pictures.ts.
+   * Pictures that organisers uploaded, or that came from a shop's page. Their files are in a
+   * private bucket which only the Worker can reach. A row is there before its files, and goes after them. See convex/jobs/pictures.ts.
    * Several ideas can show the same one, if one of them was copied from the other.
    */
   pictures: defineTable({
@@ -156,6 +155,8 @@ export default defineSchema({
     ),
     /** Width and height of the large copy, and how much room the copies take. Null at first. */
     size: v.union(v.object({ width: v.number(), height: v.number(), bytes: v.number() }), v.null()),
+    /** Where the Worker can get it, until it has asked. Only for one from a shop's page. */
+    from: v.optional(v.array(v.string())),
     changedAt: v.number(),
   })
     .index("by_account", ["accountId"])
@@ -186,6 +187,10 @@ export default defineSchema({
     title: v.string(),
     url: v.string(),
     price: v.union(price, v.null()),
+    /** What it is. Guests will see it with the idea. */
+    note: v.optional(v.union(v.string(), v.null())),
+    /** From the shop's page. Goes to the idea once there is one. */
+    picture: v.optional(picture),
     accepted: v.boolean(),
     skipped: v.boolean(),
     wishId: v.union(v.id("wishes"), v.null()),
@@ -193,23 +198,31 @@ export default defineSchema({
     lookupId: v.optional(v.id("lookups")),
     /** When the shop's page showed this price. Missing if the organiser entered it. */
     seenAt: v.optional(v.number()),
-    /** What the organiser has to fill in, although we know the shop. */
+    /** What the organiser has to fill in or check, although we looked at the shop's page. */
     shopProblem: v.optional(
       v.union(
         v.literal("unreadable"),
+        /** If there is a price, it is the lowest of them. */
         v.literal("several_prices"),
         v.literal("no_price"),
         /** The organiser has had as many pages looked at as anyone can in a day. */
         v.literal("limit"),
       ),
     ),
-  }).index("by_batch_and_position", ["batchId", "position"]),
+  })
+    .index("by_batch_and_position", ["batchId", "position"])
+    .index("by_picture", ["picture.id"]),
 
-  /** One page of a shop, for all rows of a batch that link to it. See convex/jobs/lookups.ts. */
+  /**
+   * One page of a shop, for all rows of a batch that link to it, or for the form of one idea. See
+   * convex/jobs/lookups.ts.
+   */
   lookups: defineTable({
-    batchId: v.id("batches"),
+    /** Missing if it was for a form, which waits for the answer itself. */
+    batchId: v.optional(v.id("batches")),
     accountId: v.id("accounts"),
-    shop: shopId,
+    /** Its host, without "www.". */
+    shop: v.string(),
     address: v.string(),
     state: v.union(
       v.literal("waiting"),
@@ -224,11 +237,20 @@ export default defineSchema({
     dueAt: v.number(),
     /** Why the last attempt failed. */
     problem: v.union(v.string(), v.null()),
+    /** What the page showed, and where its pictures are. */
+    found: v.optional(
+      v.object({
+        price: v.union(price, v.null()),
+        at: v.number(),
+        pictures: v.array(v.string()),
+      }),
+    ),
   })
     .index("by_state_and_due", ["state", "dueAt"])
     .index("by_shop_and_state", ["shop", "state"])
     .index("by_batch", ["batchId"])
-    .index("by_account", ["accountId"]),
+    .index("by_account", ["accountId"])
+    .index("by_account_and_address", ["accountId", "address"]),
 
   shares: defineTable({
     listId: v.id("lists"),

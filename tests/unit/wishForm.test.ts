@@ -8,6 +8,7 @@ import {
   readFields,
   type WishFields,
   withKind,
+  withProduct,
 } from "../../web/owner/wishForm.ts";
 
 const jumper: WishFields = { ...fieldsOf(null, "EUR"), title: "Jumper" };
@@ -90,4 +91,61 @@ test("a price has its date for as long as the form says what the shop showed", (
   expect(dateWith({}, { amount: "13" })).toBeUndefined();
   expect(dateWith({}, { url: `${url}-red` })).toBeUndefined();
   expect(dateWith({}, {}, { currency: "RON" })).toBeUndefined();
+});
+
+const LINK = "https://toys.example/train";
+const train = {
+  title: "Train",
+  about: "It is red.",
+  price: { amountMinor: 1_299, currency: "USD" as const },
+};
+/** An idea with one option that has these links, each with its amount. */
+const linked = (rest: Partial<WishFields>, amount: string, ...links: [string, string][]) => {
+  const offers = links.map(([url, amount], i) => ({ ...emptyOffer(), key: `${i}`, url, amount }));
+  const fields = { ...fieldsOf(null, "EUR"), ...rest };
+  return { ...fields, options: [{ ...fields.options[0]!, amount, offers }] };
+};
+const filled = (fields: WishFields, key = "0", product = train) =>
+  withProduct(fields, key, LINK, product, 5);
+
+/** However the language of this machine writes it. */
+const AMOUNT = expect.stringMatching(/^12[.,]99$/);
+
+test("what a shop's page says goes where nothing was typed yet", () => {
+  const empty = filled(linked({}, "", [`${LINK}?utm_source=x`, ""]));
+  expect(empty).toMatchObject({ title: "Train", note: "It is red.", currency: "USD" });
+  expect(empty.options[0]).toMatchObject({ label: "", amount: AMOUNT });
+  const [offer] = empty.options[0]!.offers;
+  expect(offer).toMatchObject({ amount: "", seen: { at: 5, url: LINK, price: train.price } });
+  expect(previewOf(empty).options[0]!.offers[0]!.seenAt).toBe(5);
+
+  const typed = filled(linked({ title: "Mine", note: "Blue!" }, "10", [LINK, ""]));
+  expect(typed).toMatchObject({ title: "Mine", note: "Blue!", currency: "EUR" });
+  // An amount in another currency has no place beside the one that is there.
+  expect(typed.options[0]).toMatchObject({ amount: "10", offers: [{ amount: "" }] });
+  expect(previewOf(typed).options[0]!.offers[0]!.seenAt).toBeUndefined();
+});
+
+test("another shop only gets a price of its own if it is another one", () => {
+  const dollars = { currency: "USD" as const };
+  const two = (usual: string, own = "") =>
+    filled(linked(dollars, usual, ["https://a.example/1", ""], [LINK, own]), "1").options[0]!;
+  expect(two("12,99")).toMatchObject({ amount: "12,99", offers: [{}, { amount: "" }] });
+  expect(two("15")).toMatchObject({ amount: "15", offers: [{ amount: "" }, { amount: AMOUNT }] });
+  expect(two("15", "11").offers[1]!.amount).toBe("11");
+});
+
+test("one of several things gets a name of its own", () => {
+  const several = withKind(linked({}, "", [LINK, ""]), "any_one");
+  const named = filled(several);
+  expect(named).toMatchObject({ title: "", note: "" });
+  expect(named.options.map(({ label }) => label)).toEqual(["Train", ""]);
+});
+
+test("an answer about a link that is no longer there changes nothing", () => {
+  const fields = linked({}, "", ["https://toys.example/kite", ""]);
+  expect(filled(fields)).toBe(fields);
+  expect(filled(fields, "gone")).toBe(fields);
+  const unpriced = filled(linked({}, "", [LINK, ""]), "0", { ...train, price: null as never });
+  expect(unpriced).toMatchObject({ title: "Train", currency: "EUR", options: [{ amount: "" }] });
 });

@@ -314,3 +314,86 @@ test("if the files can't be deleted, Convex does not forget them", async () => {
   const asked = calls.filter(({ path }) => path === servicePaths.sweepPictures);
   expect(asked.map(({ body }) => body)).toEqual([{ gone: [] }]);
 });
+
+/** A Worker that is asked for a picture from these addresses, and shops that answer for it. */
+function withShop(from: string[], pages: Record<string, () => Response>, problem?: number) {
+  const { images } = imageService({ format: "image/png", width: 800, height: 600 }, problem);
+  const asked: string[] = [];
+  const answers: Record<string, () => Response> = {
+    [servicePaths.takePicture]: () =>
+      from.length > 0 ? Response.json({ key: KEY, from }) : refusal(404, "unavailable"),
+    [servicePaths.finishPicture]: () => Response.json({ id: "picture", width: 960, height: 720 }),
+  };
+  const context = startWorker({
+    images,
+    answer: ({ path }) => answers[path]!(),
+    shop: (url, init) => {
+      expect(init.redirect).toBe("manual");
+      expect(new Headers(init.headers).get("Accept")).toBe("image/jpeg, image/png, image/webp");
+      asked.push(url);
+      const page = pages[url];
+      if (!page) throw new TypeError("Nobody is there");
+      return page();
+    },
+  });
+  const carry = (body: unknown = { pictureId: "picture" }) =>
+    context.send("/service/pictures", { method: "POST", body: JSON.stringify(body) });
+  return { ...context, asked, carry };
+}
+const picture = () => new Response(pngFile(80, 60));
+const redirect = (to: string) => new Response(null, { status: 302, headers: { Location: to } });
+
+test("Convex can have a picture fetched from a shop, and the first one that works is kept", async () => {
+  const from = ["a", "b", "c", "d", "e"].map((name) => `https://toys.example/${name}.jpg`);
+  const { carry, asked, files, calls } = withShop(from, {
+    [from[1]!]: () => new Response(null, { status: 404 }),
+    [from[2]!]: () => new Response("<svg></svg>"),
+    [from[3]!]: () => redirect("//cdn.toys.example/d.jpg"),
+    "https://cdn.toys.example/d.jpg": picture,
+  });
+  const response = await carry();
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ id: "picture", width: 960, height: 720 });
+  expect(asked).toEqual([...from.slice(0, 4), "https://cdn.toys.example/d.jpg"]);
+  expect([...files.keys()]).toEqual([`${KEY}/large`, `${KEY}/small`]);
+  expect(calls.map(({ path }) => path)).toEqual([
+    servicePaths.takePicture,
+    servicePaths.finishPicture,
+  ]);
+  expect(calls[1]!.body).toMatchObject({ pictureId: "picture", width: 960, height: 720 });
+});
+
+test("a shop can't lead us anywhere that only we could reach, or keep us busy", async () => {
+  const from = ["a", "b", "c", "d"].map((name) => `https://toys.example/${name}.jpg`);
+  const targets = ["http://toys.example/x", "https://169.254.169.254/x", "https://db.internal/x"];
+  const long = { headers: { "Content-Length": String(MAX_PICTURE_BYTES + 1) } };
+  const { carry, asked, files } = withShop(from, {
+    ...Object.fromEntries(targets.map((target, i) => [from[i]!, () => redirect(target)])),
+    [from[3]!]: () => new Response(pngFile(80, 60), long),
+  });
+  expect((await carry()).status).toBe(415);
+  expect(asked).toEqual(from);
+
+  const circle = withShop([from[0]!], { [from[0]!]: () => redirect("/a.jpg") });
+  expect((await circle.carry()).status).toBe(415);
+  expect(circle.asked).toHaveLength(4);
+  expect(files.size + circle.files.size).toBe(0);
+});
+
+test("nobody but Convex can have anything fetched", async () => {
+  const { carry, asked, calls } = withShop([], {});
+  expect((await carry()).status).toBe(404);
+  expect((await carry({ pictureId: "picture", from: ["https://toys.example/a"] })).status).toBe(400);
+  expect((await carry("nonsense")).status).toBe(400);
+  expect(asked).toEqual([]);
+  expect(calls).toHaveLength(1);
+});
+
+test("once the image service is used up, no more pictures are tried", async () => {
+  const from = ["https://toys.example/a.jpg", "https://toys.example/b.jpg"];
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const { carry, asked } = withShop(from, { [from[0]!]: picture, [from[1]!]: picture }, 9422);
+  expect((await carry()).status).toBe(503);
+  expect(asked).toHaveLength(1);
+  log.mockRestore();
+});

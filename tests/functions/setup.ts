@@ -15,6 +15,8 @@ export const DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(() => {
   vi.stubEnv("APP_ENV", "test");
+  // No test may ask a real shop for anything. See lookups.test.ts for shops that are not real.
+  vi.stubEnv("PAUSED", "shops");
   vi.stubEnv("LINK_KEYS", JSON.stringify([{ id: "test", secret: randomSecret() }]));
   vi.useFakeTimers();
 });

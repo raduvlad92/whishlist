@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Kind } from "../../shared/kinds.ts";
 import type { Currency } from "../../shared/money.ts";
@@ -9,6 +9,7 @@ import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { amountOf, seenText } from "../ui/words.ts";
+import { type RowPage, ShopPage, type useShopPages } from "./useShopPages.tsx";
 import {
   emptyOffer,
   emptyOption,
@@ -26,11 +27,13 @@ import {
 type Props = {
   fields: WishFields;
   errors: WishErrors | null;
+  shops: Shops;
   onChange: (changed: Pick<WishFields, "options">) => void;
 };
+type Shops = Pick<ReturnType<typeof useShopPages>, "rowFor">;
 
 /** What exactly the idea is, or everything that would do. */
-export function OptionEditor({ fields, errors, onChange }: Props) {
+export function OptionEditor({ fields, errors, shops, onChange }: Props) {
   const rows = rowsOf(fields);
   const list = useRows(rows, (options) => onChange({ options }));
   const editor = (row: OptionRow, label: string | null, hint?: string, remove?: ReactNode) => (
@@ -41,6 +44,7 @@ export function OptionEditor({ fields, errors, onChange }: Props) {
       hint={hint}
       currency={fields.currency}
       errors={errors?.options[row.key]}
+      pages={shops}
       onChange={(changed) =>
         // All rows, not only the visible ones: the rest stays in case they switch back.
         onChange({ options: withChange(fields.options, row.key, changed) })
@@ -114,6 +118,7 @@ type OptionFieldsProps = {
   hint?: string | undefined;
   currency: Currency;
   errors: OptionErrors | undefined;
+  pages: Shops;
   onChange: (changed: Partial<OptionRow>) => void;
   /** For taking the option away. */
   children: ReactNode;
@@ -156,6 +161,7 @@ function OptionFields(props: OptionFieldsProps) {
           currency={currency}
           usualAmount={row.amount}
           errors={errors?.offers[offer.key]}
+          page={props.pages.rowFor(offer.key)}
           onChange={(changed) => onChange({ offers: withChange(row.offers, offer.key, changed) })}
           onRemove={() => shops.remove(offer.key)}
         />
@@ -191,12 +197,15 @@ type OfferFieldsProps = {
   currency: Currency;
   usualAmount: string;
   errors: OptionErrors["offers"][string] | undefined;
+  page: RowPage;
   onChange: (changed: Partial<OfferRow>) => void;
   onRemove: () => void;
 };
 
 function OfferFields(props: OfferFieldsProps) {
-  const { kind, row, number, currency, errors, onChange, onRemove } = props;
+  const { kind, row, number, currency, errors, page, onChange, onRemove } = props;
+  /** What it was when the form opened. Only a new link is looked at without being asked. */
+  const [saved] = useState(row.url);
   const isWebsite = kind === "experience";
   // Whoever has saved one already knows how it works.
   const isNew = row.id === null;
@@ -218,7 +227,11 @@ function OfferFields(props: OfferFieldsProps) {
               type="url"
               value={row.url}
               autoComplete="off"
-              onChange={(event) => onChange({ url: event.target.value })}
+              onChange={({ target }) => {
+                onChange({ url: target.value });
+                page.typed(target.value, row.url);
+              }}
+              onBlur={() => page.left(row.url, saved)}
             />
           )}
         </Field>
@@ -232,6 +245,7 @@ function OfferFields(props: OfferFieldsProps) {
         />
       </div>
       {seen && <p className="mt-2 text-muted">{seen}</p>}
+      <ShopPage url={row.url} row={page} />
       <Button look="plain" className="-ml-2" onClick={onRemove}>
         {isWebsite ? m.remove_website({ number }) : m.remove_shop({ number })}
       </Button>

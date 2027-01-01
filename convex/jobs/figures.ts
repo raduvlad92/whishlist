@@ -151,7 +151,7 @@ type Source = Infer<typeof source>;
 const added =
   <Table extends Exclude<Source, "closedLists">>(
     table: Table,
-    figureOf: (row: Doc<Table>) => Figure | null,
+    figureOf: (row: Doc<Table>, ctx: QueryCtx) => Figure | null | Promise<Figure | null>,
     /** Which list a row is about, unless that is gone by now. */
     listOf: (ctx: QueryCtx, row: Doc<Table>) => MaybeList | Promise<MaybeList>,
   ): Read =>
@@ -162,7 +162,7 @@ const added =
       .paginate(options);
     const page = rows.page.map(async (found) => {
       const row = found as unknown as Doc<Table>;
-      const figure = figureOf(row);
+      const figure = await figureOf(row, ctx);
       const listId = figure && (await listOf(ctx, row));
       return listId && (await isOperators(ctx, listId)) ? null : figure;
     });
@@ -211,7 +211,14 @@ const sources: Record<Source, Read> = {
   wishes: added("wishes", () => "ideas", itsList),
   batches: added("batches", () => "pastes", itsList),
   batchRows: added("batchRows", ({ url }) => (url ? "pastedLinks" : null), listOfBatch),
-  lookups: added("lookups", ({ state }) => pages[state], listOfBatch),
+  lookups: added(
+    "lookups",
+    async ({ state, accountId }, ctx) => {
+      const account = await ctx.db.get("accounts", accountId);
+      return account && isOperator(account) ? null : pages[state];
+    },
+    () => undefined,
+  ),
   shares: added("shares", () => "links", itsList),
   shareGrants: added(
     "shareGrants",

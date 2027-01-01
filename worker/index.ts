@@ -20,6 +20,7 @@ import {
   reportRequest,
   reserveRequest,
   servicePaths,
+  takePictureCall,
 } from "../shared/contracts.ts";
 import { randomSecret, sha256 } from "../shared/crypto.ts";
 import type { Health } from "../shared/health.ts";
@@ -29,7 +30,16 @@ import { backUp } from "./backup.ts";
 import { readBytes } from "./body.ts";
 import { callConvex, type ConvexReply } from "./convex.ts";
 import type { Env } from "./env.ts";
-import { load, makeCopies, readFile, type Refusal, store, sweep } from "./pictures.ts";
+import {
+  fetchFile,
+  load,
+  makeCopies,
+  type Processed,
+  readFile,
+  type Refusal,
+  store,
+  sweep,
+} from "./pictures.ts";
 import { guestPolicy, ownerPolicy, privacyPolicy } from "./policy.ts";
 import { addPreview } from "./preview.ts";
 import { findReleased } from "./releases.ts";
@@ -46,6 +56,8 @@ type App = { Bindings: Env; Variables: { requestId: string } };
 type Ctx = Context<App>;
 
 const MAX_BODY_BYTES = 4_096;
+/** To get a picture from a shop. */
+const PICTURE_TIMEOUT_MS = 9_000;
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
 const app = new Hono<App>();
@@ -154,6 +166,7 @@ const limitAddress: MiddlewareHandler<App> = async (c, next) => {
   await next();
 };
 app.use("/api/*", limitAddress);
+app.use("/service/*", limitAddress);
 app.use("/healthz", limitAddress);
 app.use("/assets/*", limitAddress);
 
@@ -386,11 +399,37 @@ app.post("/api/pictures", async (c) => {
   if (!file) return refusePicture(c, "too_big");
   const made = await makeCopies(c.env.IMAGES, file);
   if (typeof made === "string") return refusePicture(c, made);
+  return keepPicture(c, pictureId, key, made);
+});
+
+async function keepPicture(c: Ctx, pictureId: string, key: string, made: Processed) {
   const { copies, ...size } = made;
   await store(c.env, key, copies);
   const finished = { pictureId, ...size };
   const reply = await callConvex<Picture>(c.env, servicePaths.finishPicture, finished);
   return passOn(c, reply, (picture) => picture);
+}
+
+/**
+ * Convex calls this to have a picture fetched from a shop, see convex/jobs/shopPictures.ts. Anyone
+ * can, but all it does is to ask Convex where that picture is, and Convex answers once at most.
+ */
+app.post("/service/pictures", async (c) => {
+  const input = await readBody(c, takePictureCall);
+  if (!input) return fail(c, 400, "invalid");
+  type Wanted = { key: string; from: string[] };
+  const wanted = await callConvex<Wanted>(c.env, servicePaths.takePicture, input);
+  if (wanted.status !== 200) return fail(c, wanted.status, wanted.code as ErrorCode);
+  const { key, from } = wanted.body;
+  // For all of them together, because Convex is waiting.
+  const signal = AbortSignal.timeout(PICTURE_TIMEOUT_MS);
+  for (const address of from) {
+    const file = await fetchFile(address, signal);
+    const made = file && (await makeCopies(c.env.IMAGES, file));
+    if (made === "temporary") return refusePicture(c, made);
+    if (made && typeof made !== "string") return keepPicture(c, input.pictureId, key, made);
+  }
+  return refusePicture(c, "not_a_picture");
 });
 
 app.get("/api/pictures/:pictureId/:size", (c) => {

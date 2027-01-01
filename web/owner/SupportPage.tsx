@@ -29,6 +29,7 @@ const pauseNames: Record<Pause, string> = {
   links: "New links",
   accounts: "New accounts",
   pictures: "New pictures",
+  shops: "Looking at the pages of shops",
   mail: "Emails to guests",
 };
 

@@ -178,6 +178,9 @@ export const finishPictureCall = z.strictObject({
 });
 export const ownPictureCall = z.strictObject({ pictureId: opaque });
 
+/** A picture from a shop's page. Convex asks the Worker for it, which then asks where it is. */
+export const takePictureCall = z.strictObject({ pictureId: opaque });
+
 /** Names the pictures whose files are gone, and asks which ones are next. */
 export const sweepPicturesCall = z.strictObject({ gone: z.array(opaque).max(100) });
 
@@ -214,6 +217,7 @@ export const servicePaths = {
   beginPicture: "/service/owner/picture/begin",
   finishPicture: "/service/owner/picture/finish",
   ownPicture: "/service/owner/picture",
+  takePicture: "/service/pictures/take",
   sweepPictures: "/service/pictures/sweep",
   backup: "/service/backup",
   finishBackup: "/service/backup/finish",

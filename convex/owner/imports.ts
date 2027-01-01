@@ -1,17 +1,17 @@
 import { v } from "convex/values";
 import { readPaste } from "../../shared/paste.ts";
 import { assess, isDecided } from "../../shared/pasteReview.ts";
-import { SHOPS } from "../../shared/shops.ts";
 import { parseShopLink } from "../../shared/shopLink.ts";
 import { LIMITS, pastedRow, pastedText, type WishInput, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "../_generated/server";
 import { lookUp } from "../jobs/lookups.ts";
-import { shopsOn } from "../lib/shopPages.ts";
+import { looksAtShops } from "../lib/shopPages.ts";
 import { price } from "../lib/validators.ts";
 import { insertWish, listedWishes, optionsOf, saveOptions, wasShared } from "../lib/wishes.ts";
 import { findOwnList, requireEditableList } from "./account.ts";
 import { check, draftKeyInput, refuse, refuseMore } from "./input.ts";
+import { release } from "./pictures.ts";
 
 /**
  * Pasted links wait here until the organiser has decided about each of them. Nothing in a batch is
@@ -69,13 +69,13 @@ export const get = query({
       listId: list._id,
       /** How many more were pasted than one batch can hold. */
       waiting: readPaste(batch.rest).length,
-      /** Shops that names and prices are taken from. */
-      shops: shopsOn().map((id) => SHOPS[id].name),
+      /** Whether the pages behind the links are looked at. */
+      looksAtShops: looksAtShops(),
       rows: rows.map((row, index) => {
         const { _id: id, position, text, title, url, price } = row;
-        const { seenAt = null, shopProblem = null } = row;
-        const shown = { id, position, text, title, url, price, seenAt, shopProblem };
-        return { ...shown, ...assessed[index]! };
+        const { note = null, picture = null, seenAt = null, shopProblem = null } = row;
+        const shown = { id, position, text, title, url, price, note, picture };
+        return { ...shown, seenAt, shopProblem, ...assessed[index]! };
       }),
     };
   },
@@ -191,13 +191,16 @@ export const add = mutation({
       const wish = check(wishInput, {
         kind: "exact",
         title: row.title,
-        note: null,
+        note: row.note ?? null,
         mostWanted: false,
         terms: [],
         tags: [],
         options: [asOption(row, "")],
       });
-      await ctx.db.patch("batchRows", row._id, { wishId: await insertWish(ctx, list._id, wish) });
+      const { picture } = row;
+      const wishId = await insertWish(ctx, list._id, { ...wish, ...(picture && { picture }) });
+      // From now on, it belongs to the idea.
+      await ctx.db.patch("batchRows", row._id, { wishId, picture: undefined });
     }
     await updateDone(ctx, batch._id);
     return null;
@@ -287,7 +290,12 @@ function withOption(options: Option[], wish: Doc<"wishes">, row: Doc<"batchRows"
 export const edit = mutation({
   args: {
     rowId: v.string(),
-    row: v.object({ title: v.string(), url: v.string(), price: v.union(price, v.null()) }),
+    row: v.object({
+      title: v.string(),
+      url: v.string(),
+      price: v.union(price, v.null()),
+      note: v.optional(v.union(v.string(), v.null())),
+    }),
   },
   handler: async (ctx, { rowId, row: input }): Promise<null> => {
     const { row, batch, list } = await requireRow(ctx, rowId);
@@ -306,8 +314,11 @@ export const edit = mutation({
       lookupId: undefined,
       shopProblem: undefined,
       seenAt: isSameLink && isSamePrice ? row.seenAt : undefined,
+      // What the old link led to says nothing about the new one, and the shop can fill it in again.
+      ...(!isSameLink && { picture: undefined, note: fields.note || undefined }),
     });
-    if (!isSameLink && !fields.price) {
+    if (!isSameLink) {
+      if (row.picture) await release(ctx, row.picture.id);
       await lookUp(ctx, list, [(await ctx.db.get("batchRows", row._id))!]);
     }
     await updateDone(ctx, batch._id);

@@ -4,6 +4,7 @@ import { moveBefore } from "../../shared/order.ts";
 import { LIMITS, wishInput } from "../../shared/wishes.ts";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, type QueryCtx } from "../_generated/server";
+import { withSeen } from "../lib/seen.ts";
 import { approvedBy, isCurrent } from "../lib/shares.ts";
 import { kind, offer, pictureId, price, terms } from "../lib/validators.ts";
 import {
@@ -45,7 +46,8 @@ export const add = mutation({
     if ((await listedWishes(ctx, list._id)).length >= LIMITS.wishesPerList) {
       throw refuseMore("wishesPerList");
     }
-    const wishId = await insertWish(ctx, list._id, check(wishInput, wish));
+    const checked = await withSeen(ctx, list.accountId, check(wishInput, wish));
+    const wishId = await insertWish(ctx, list._id, checked);
     await changePicture(ctx, list.accountId, null, pictureId, (picture) =>
       ctx.db.patch("wishes", wishId, { picture }),
     );
@@ -86,7 +88,8 @@ export const update = mutation({
   },
   handler: async (ctx, { links = [], pictureId, ...args }): Promise<null> => {
     const wish = await requireWish(ctx, args.wishId, args.revision);
-    const edited = check(wishInput, args.wish);
+    const { accountId } = (await ctx.db.get("lists", wish.listId))!;
+    const edited = await withSeen(ctx, accountId, check(wishInput, args.wish));
     const { options, ...fields } = edited;
     if (await wasShared(ctx, wish)) {
       if (fields.kind !== wish.kind) throw refuse("kind_locked");
@@ -99,7 +102,6 @@ export const update = mutation({
     }
     await ctx.db.patch("wishes", wish._id, { ...fields, revision: wish.revision + 1 });
     if (pictureId !== undefined) {
-      const { accountId } = (await ctx.db.get("lists", wish.listId))!;
       await changePicture(ctx, accountId, wish.picture, pictureId, (picture) =>
         ctx.db.patch("wishes", wish._id, { picture }),
       );

@@ -13,16 +13,19 @@ export default defineApp({
     SUPPORT_OPERATORS: v.optional(v.string()),
     /** What is switched off for a while, such as "links accounts". See shared/pauses.ts. */
     PAUSED: v.optional(v.string()),
-    /** Without these three, no emails are sent, and guests are never offered any. */
+    /** Without these two and APP_URL, no emails are sent, and guests are never offered any. */
     RESEND_KEY: v.optional(v.string()),
     /** Such as "Wishlist <gifts@example.com>". */
     MAIL_FROM: v.optional(v.string()),
-    /** Where the app is, for links in emails. Without a slash at the end. */
+    /**
+     * Where the app is, for links in emails, and for asking the Worker to fetch pictures. Without a
+     * slash at the end.
+     */
     APP_URL: v.optional(v.string()),
     /** Only on machines of our own, which have a mailbox instead. See scripts/mailbox.mjs. */
     RESEND_URL: v.optional(v.string()),
-    /** Whose pages we may look at, such as "ikea_de tchibo". None if missing. See docs/shops.md. */
-    SHOPS: v.optional(v.string()),
+    /** Whose pages we don't look at, such as "ikea.com tchibo.de". See docs/shops.md. */
+    SHOPS_OFF: v.optional(v.string()),
     /** Only on machines of our own, which have small shops instead. See scripts/shops.mjs. */
     SHOP_PROXY: v.optional(v.string()),
     /** The public half of the key for backups, as a JSON Web Key. There are none without it. */

@@ -7,6 +7,7 @@ import { internalMutation, type MutationCtx } from "../_generated/server";
 import { forgetContact } from "../lib/contacts.ts";
 import { heldFor } from "../lib/held.ts";
 import { jobFinished, jobStarted } from "../lib/jobRuns.ts";
+import { release } from "../owner/pictures.ts";
 import { deleteLookups } from "./lookups.ts";
 
 /**
@@ -44,6 +45,7 @@ const task = v.union(
   v.literal("markers"),
   v.literal("finishedPastes"),
   v.literal("abandonedPastes"),
+  v.literal("lookups"),
   v.literal("removals"),
   v.literal("failures"),
   v.literal("reports"),
@@ -194,6 +196,18 @@ const sweeps: Record<Task, Sweep> = {
   finishedPastes: (ctx, now, options) => deletePastes(ctx, true, now - PASTE_LIFETIME, options),
   abandonedPastes: (ctx, now, options) => deletePastes(ctx, false, now - ABANDONED_AFTER, options),
 
+  /** Those for a form. All others go together with what was pasted. */
+  lookups: async (ctx, now, options) => {
+    const lookups = await ctx.db
+      .query("lookups")
+      .withIndex("by_batch", (q) =>
+        q.eq("batchId", undefined).lte("_creationTime", now - PASTE_LIFETIME),
+      )
+      .paginate(options);
+    for (const { _id } of lookups.page) await ctx.db.delete("lookups", _id);
+    return lookups;
+  },
+
   /** What says that an account was deleted. Unless something about it still has to be done. */
   removals: async (ctx, now, options) => {
     const removals = await ctx.db
@@ -263,6 +277,7 @@ export async function deleteBatch(ctx: MutationCtx, batchId: Id<"batches">): Pro
     .withIndex("by_batch_and_position", (q) => q.eq("batchId", batchId))
     .collect();
   for (const { _id } of rows) await ctx.db.delete("batchRows", _id);
+  for (const { picture } of rows) if (picture) await release(ctx, picture.id);
   await deleteLookups(ctx, batchId);
   await ctx.db.delete("batches", batchId);
 }
