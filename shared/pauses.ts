@@ -12,6 +12,8 @@ export const PAUSES = [
   "shops",
   /** Nobody gets an email. Guests can still delete the address that they left. */
   "mail",
+  /** No more ideas are translated. What was translated already stays. */
+  "translations",
 ] as const;
 export type Pause = (typeof PAUSES)[number];
 

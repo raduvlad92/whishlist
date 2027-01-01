@@ -10,7 +10,10 @@ export const currency = v.union(
 export const language = v.union(
   v.literal("en"),
   v.literal("de"),
+  v.literal("es"),
+  v.literal("fr"),
   v.literal("it"),
+  v.literal("nl"),
   v.literal("ro"),
 );
 

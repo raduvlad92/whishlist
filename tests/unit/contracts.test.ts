@@ -70,7 +70,7 @@ test("each thing to do about emails says only what it needs", () => {
   }
   for (const request of [
     { ...send, address: "maria@example.com" },
-    { ...leave, language: "fr" },
+    { ...leave, language: "pl" },
     { action: "forget", address: "maria@example.com" },
     { action: "remind" },
   ]) {

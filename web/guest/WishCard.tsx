@@ -12,10 +12,11 @@ import { chooseText } from "../ui/words.ts";
 import { BeforeYouGo } from "./BeforeYouGo.tsx";
 import { Commitment, ideaOf, lookOf, Progress } from "./Commitment.tsx";
 import { pictureOf } from "./picture.tsx";
+import { useAnnouncement } from "./reading.ts";
 import { SinceThen } from "./SinceThen.tsx";
 import { Uncertain } from "./Uncertain.tsx";
 import { useWrite } from "./useWrite.ts";
-import { announcement, wordsFor } from "./words.ts";
+import { wordsFor } from "./words.ts";
 
 type Props = {
   publicId: string;
@@ -37,6 +38,7 @@ type Props = {
 export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }: Props) {
   const { askFirst, isBesidePictures, onReceipt, onOutdated, announce } = props;
   const words = wordsFor(wish.kind);
+  const announcement = useAnnouncement();
   const [problem, setProblem] = useState<string | null>(null);
   const [wasReleased, setWasReleased] = useState(false);
   const [answers, setAnswers] = useState(0);

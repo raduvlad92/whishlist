@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { type MouseEvent, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
@@ -7,6 +7,7 @@ import { m } from "../paraglide/messages.js";
 import { buttonStyle } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
+import { useReadList } from "./reading.ts";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 import { Thumb } from "./Thumb.tsx";
@@ -15,7 +16,7 @@ import { useDrag } from "./useDrag.ts";
 /** Puts the ideas on a list in order. Every move is saved right away. */
 export function OrderPage() {
   const { listId } = useParams();
-  const list = useQuery(api.owner.lists.get, { listId: listId! });
+  const list = useReadList(listId!);
   if (list === undefined) return <Loading />;
   return list ? <Order list={list} /> : <Missing />;
 }

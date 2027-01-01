@@ -54,6 +54,8 @@ test("a backup has every table in it, except for what must never come back", asy
 
   const opened = await Promise.all(parts.map(open));
   const left = ["contacts", "outbox", "recoveries", "shareMarkers"];
+  // Made again as soon as somebody reads the ideas.
+  left.push("translations", "translationCounts");
   expect(opened.map(({ table }) => table).sort()).toEqual(
     Object.keys(schema.tables)
       .filter((table) => !left.includes(table))

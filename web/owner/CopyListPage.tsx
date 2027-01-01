@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
@@ -11,13 +11,14 @@ import { today } from "./dates.ts";
 import { ActionBar, Selected } from "./FormParts.tsx";
 import { Missing, type OwnList } from "./ListPage.tsx";
 import { useLook } from "./Look.tsx";
+import { useReadList } from "./reading.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 
 /** Starts a new list from an old one, usually for the same occasion a year later. */
 export function CopyListPage() {
   const { listId } = useParams();
-  const list = useQuery(api.owner.lists.get, { listId: listId! });
+  const list = useReadList(listId!);
   useLook(list?.theme);
   if (list === undefined) return <Loading />;
   return list ? <CopyListForm list={list} /> : <Missing />;

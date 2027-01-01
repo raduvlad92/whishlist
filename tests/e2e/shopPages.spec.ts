@@ -21,7 +21,9 @@ test.afterEach(async ({ browser }) => {
 const SHOP = "https://toys.example/products";
 const ABOUT = "It comes in a box with a ribbon.";
 const filled = (page: Page) =>
-  page.getByText("Filled in. Please check it.", { exact: true });
+  page.getByText("Filled in. Please check it. Everyone reads it in their own language.", {
+    exact: true,
+  });
 const pictureOf = (within: Page | Locator, title: string) =>
   within.getByRole("img", { name: `Picture of ${title}`, exact: true });
 

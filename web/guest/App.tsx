@@ -14,21 +14,27 @@ import { ContributionCard } from "./ContributionCard.tsx";
 import { PrivacyLink } from "../ui/PrivacyLink.tsx";
 import { EmptyCards } from "../ui/Skeleton.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
+import { TranslatedNotice, TranslatingHint } from "../ui/TranslatedNotice.tsx";
+import { useReader } from "../ui/translation.ts";
 import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
 import { Invitation } from "./Invitation.tsx";
 import { MyGiftsLink } from "./MyGiftsLink.tsx";
 import { Paused } from "./Paused.tsx";
 import { coverOf, pictureOf } from "./picture.tsx";
+import { listIn, ReaderContext } from "./reading.ts";
 import { Report } from "./Report.tsx";
 import { useList } from "./useList.ts";
 import { WishCard } from "./WishCard.tsx";
 
 export function App({ publicId }: { publicId: string }) {
-  const { state, stale, open, openOwnList, check, refresh, applyReceipt, applyUnlisted } =
+  const { state, stale, isTranslating, open, openOwnList, check, refresh, ...apply } =
     useList(publicId);
+  const { applyReceipt, applyUnlisted } = apply;
   const [announcement, setAnnouncement] = useState("");
-  const list = state.status === "ready" ? state.list : null;
+  const original = state.status === "ready" ? state.list : null;
+  const read = useReader(original?.translation.texts);
+  const list = original && listIn(read, original);
   const theme = list?.theme ?? DEFAULT_THEME;
   useLayoutEffect(() => dress(theme, "paper"), [theme]);
 
@@ -46,85 +52,89 @@ export function App({ publicId }: { publicId: string }) {
     const hasGifts = unlisted.length > 0 || wishes.some(({ status }) => status === "mine");
     return (
       <ThemeContext value={theme}>
-        <Page
-          title={m.share_title()}
-          announcement={announcement}
-          cover={
-            <Cover
-              title={list.title}
-              greeting={list.greeting}
-              picture={coverOf(publicId, list.cover)}
-              className="lg:min-h-full lg:[--x:4.75rem] lg:[--y:18dvh]"
-            >
-              {wishes.length > 0 && (
-                <div className="mt-4 border-t-2 border-dashed border-line pt-3">
-                  <Coverage
-                    covered={wishes.filter(isCovered).length}
-                    total={wishes.length}
-                    complete={m.all_covered()}
-                  />
-                </div>
-              )}
-              {hasGifts && <MyGiftsLink />}
-            </Cover>
-          }
-        >
-          {stale && (
-            <div className="mb-6 rounded-md bg-surface p-4 shadow-sheet">
-              <p className="font-medium">{m.stale()}</p>
-              <Button className="mt-3" onClick={() => void check()}>
-                {m.check_again()}
-              </Button>
-            </div>
-          )}
-          <Ideas
-            list={list}
-            gifts={unlisted.map((receipt) => (
-              <Gift
-                key={receipt.id}
-                receipt={receipt}
-                disabled={stale}
-                onChanged={applyUnlisted}
-                onOutdated={refresh}
-                announce={setAnnouncement}
-              />
-            ))}
+        <ReaderContext value={read}>
+          <Page
+            title={m.share_title()}
+            announcement={announcement}
+            cover={
+              <Cover
+                title={list.title}
+                greeting={list.greeting}
+                picture={coverOf(publicId, list.cover)}
+                className="lg:min-h-full lg:[--x:4.75rem] lg:[--y:18dvh]"
+              >
+                {wishes.length > 0 && (
+                  <div className="mt-4 border-t-2 border-dashed border-line pt-3">
+                    <Coverage
+                      covered={wishes.filter(isCovered).length}
+                      total={wishes.length}
+                      complete={m.all_covered()}
+                    />
+                  </div>
+                )}
+                {hasGifts && <MyGiftsLink />}
+              </Cover>
+            }
           >
-            {(wish, { upTo, isSettled, isBesidePictures }) => {
-              if (!("status" in wish)) {
-                return (
-                  <Card
-                    idea={wish}
-                    picture={pictureOf(publicId, wish)}
-                    isBesidePictures={isBesidePictures}
-                  >
-                    <Options kind={wish.kind} options={wish.options} />
-                  </Card>
+            {stale && (
+              <div className="mb-6 rounded-md bg-surface p-4 shadow-sheet">
+                <p className="font-medium">{m.stale()}</p>
+                <Button className="mt-3" onClick={() => void check()}>
+                  {m.check_again()}
+                </Button>
+              </div>
+            )}
+            <TranslatedNotice texts={list.translation.texts} className="-mt-2 mb-3" />
+            <Ideas
+              list={list}
+              gifts={unlisted.map((receipt) => (
+                <Gift
+                  key={receipt.id}
+                  receipt={receipt}
+                  disabled={stale}
+                  onChanged={applyUnlisted}
+                  onOutdated={refresh}
+                  announce={setAnnouncement}
+                />
+              ))}
+            >
+              {(wish, { upTo, isSettled, isBesidePictures }) => {
+                if (!("status" in wish)) {
+                  return (
+                    <Card
+                      idea={wish}
+                      picture={pictureOf(publicId, wish)}
+                      isBesidePictures={isBesidePictures}
+                    >
+                      <Options kind={wish.kind} options={wish.options} />
+                    </Card>
+                  );
+                }
+                const common = {
+                  publicId,
+                  isSettled,
+                  isBesidePictures,
+                  disabled: stale,
+                  onReceipt: (receipt: Receipt) => {
+                    applyReceipt(wish.id, receipt);
+                    void refresh();
+                  },
+                  onOutdated: refresh,
+                  announce: setAnnouncement,
+                };
+                return wish.progress ? (
+                  <ContributionCard wish={wish} progress={wish.progress} {...common} />
+                ) : (
+                  <WishCard wish={wish} upTo={upTo} askFirst={askFirst} {...common} />
                 );
-              }
-              const common = {
-                publicId,
-                isSettled,
-                isBesidePictures,
-                disabled: stale,
-                onReceipt: (receipt: Receipt) => {
-                  applyReceipt(wish.id, receipt);
-                  void refresh();
-                },
-                onOutdated: refresh,
-                announce: setAnnouncement,
-              };
-              return wish.progress ? (
-                <ContributionCard wish={wish} progress={wish.progress} {...common} />
-              ) : (
-                <WishCard wish={wish} upTo={upTo} askFirst={askFirst} {...common} />
-              );
-            }}
-          </Ideas>
-          {hasGifts && <Invitation />}
-          <Report publicId={publicId} wishes={list.wishes} disabled={stale} onOutdated={refresh} />
-          <PrivacyLink className="-ml-2" />
-        </Page>
+              }}
+            </Ideas>
+            {hasGifts && <Invitation />}
+            <Report publicId={publicId} wishes={list.wishes} disabled={stale} onOutdated={refresh} />
+            <PrivacyLink className="-ml-2" />
+            {isTranslating && <TranslatingHint />}
+          </Page>
+        </ReaderContext>
       </ThemeContext>
     );
   }

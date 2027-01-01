@@ -81,6 +81,7 @@ function wranglerSettings({ name, compatibilityDate, assets, env, manifest, trig
     else if (value.type === "rate-limit") {
       settings.ratelimits.push({ name: binding, namespace_id: value.namespace, simple: value.simple });
     } else if (value.type === "images") settings.images = { binding };
+    else if (value.type === "ai") settings.ai = { binding };
     else if (value.type === "r2") {
       const { name: bucket_name, jurisdiction } = value;
       settings.r2_buckets.push({ binding, bucket_name, jurisdiction });

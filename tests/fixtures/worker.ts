@@ -12,6 +12,7 @@ type Options = {
   /** What Convex says. */
   answer: (call: Call) => Response | Promise<Response>;
   images?: Env["IMAGES"];
+  translator?: Env["AI"]["run"];
   files?: Map<string, Uint8Array<ArrayBuffer>>;
   backups?: Map<string, string>;
   releases?: Map<string, string>;
@@ -23,7 +24,8 @@ const CONVEX = "https://site.example";
 
 /** Our Worker with a Convex, an image service and a bucket that do what a test wants. */
 export function startWorker(options: Options) {
-  const { answer, images, files = new Map(), backups = new Map(), releases, shop } = options;
+  const { answer, images, translator, releases, shop } = options;
+  const { files = new Map(), backups = new Map() } = options;
   const calls: Call[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (shop && !url.startsWith(CONVEX)) return shop(url, init);
@@ -50,6 +52,7 @@ export function startWorker(options: Options) {
     WRITE_LIMIT: unlimited,
     PICTURE_LIMIT: unlimited,
     IMAGES: images ?? ({} as Env["IMAGES"]),
+    AI: { run: translator ?? (() => Promise.reject(new Error("There is none"))) },
     PICTURES: {
       get: async (name) => {
         const file = files.get(name);

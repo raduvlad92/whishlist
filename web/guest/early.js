@@ -5,8 +5,14 @@
   const [, page, publicId] = location.pathname.split("/");
   if (page !== "g") return;
   const secret = location.hash.slice(1);
-  const path = secret ? "/api/guest/exchange" : `/api/guest/lists/${publicId}`;
-  const body = secret ? JSON.stringify({ publicId, secret }) : undefined;
+  let language;
+  try {
+    // What they chose themselves, see web/ui/language.ts.
+    language = localStorage.getItem("language") ?? undefined;
+  } catch {}
+  const list = `/api/guest/lists/${publicId}${language ? `?language=${language}` : ""}`;
+  const path = secret ? "/api/guest/exchange" : list;
+  const body = secret ? JSON.stringify({ publicId, secret, language }) : undefined;
   const response = fetch(path, {
     method: body ? "POST" : "GET",
     headers: body ? { "Content-Type": "application/json", "X-Wishlist": "1" } : {},

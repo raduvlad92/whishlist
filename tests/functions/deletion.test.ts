@@ -33,6 +33,11 @@ async function withAccount() {
     wishes: ["Ball"],
   });
   await stranger.mutation(privateIdeas.add, forGrandma);
+  for (const [who, list] of [[owner, listId], [stranger, theirs]] as const) {
+    for (const one of [list, null]) {
+      await who.mutation(internal.owner.translations.take, { listId: one, language: "de" });
+    }
+  }
 
   const run = async () => {
     for (let round = 0; round < 60; round++) {
@@ -64,6 +69,9 @@ const onlyTheirs = {
   options: 1,
   wishSlots: 1,
   privateIdeas: 1,
+  translations: 2,
+  // Their own, and the one for everyone together.
+  translationCounts: 2,
 };
 
 test("access ends at once, for the organiser and for guests", async () => {

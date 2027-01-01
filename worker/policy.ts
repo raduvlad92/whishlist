@@ -1,9 +1,9 @@
 type Sources = Record<string, string[]>;
 
 /** Of web/start.js, which is part of every page and not a file of its own. */
-const START_HASH = "sha256-xvtH0uzAlCIO30gf4w+49/mOZooVMaPDYqDCwE0Iupc=";
+const START_HASH = "sha256-ff/2KXisd2uwxmwpizEG2wyFaiU/LhVxtKHOzUATTNw=";
 /** Of web/guest/early.js, which is part of the guest page. */
-const EARLY_HASH = "sha256-oFlWUHZRKV2xHBpOwaBu1eC6XmMIeWtJJ1q3bcmHr7U=";
+const EARLY_HASH = "sha256-iIF9DJzK2AYINSb3Y514VZ0wDiTnaGQ0E9gU9h75XNA=";
 
 const base: Sources = {
   "default-src": ["'none'"],

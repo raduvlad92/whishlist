@@ -70,6 +70,8 @@ export async function setup(fixture: Fixture = leo) {
       publicId: link.publicId,
       sessionDigest,
       ownerDigest,
+      language: null,
+      preferred: null,
       now: Date.now(),
     });
   const view = async (link: Link, sessionDigest: string) => {
@@ -112,7 +114,8 @@ export async function setup(fixture: Fixture = leo) {
     t.mutation(internal.guest.receipts.name, { sessionDigest, receiptId, name });
   const mine = async (sessionDigest: string) => {
     const now = Date.now();
-    return (await t.query(internal.guest.receipts.mine, { sessionDigest, now })).receipts;
+    const args = { sessionDigest, language: "en" as const, now };
+    return (await t.query(internal.guest.receipts.mine, args)).receipts;
   };
 
   /** Makes a private link for the gift, and returns its secret. */

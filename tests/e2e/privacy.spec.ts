@@ -18,7 +18,7 @@ test("guests find out what happens to their data, in their language", async ({ p
   await expect(page.getByText("12345 Example Town")).toBeVisible();
   const address = page.getByRole("link", { name: "hello@wishlist.test" });
   await expect(address).toHaveAttribute("href", "mailto:hello@wishlist.test");
-  await expect(page.getByText("Stand: 26. Dezember 2026.")).toBeVisible();
+  await expect(page.getByText("Stand: 2. Januar 2027.")).toBeVisible();
 
   // The list is still open afterwards.
   await page.getByRole("link", { name: "Zurück" }).click();

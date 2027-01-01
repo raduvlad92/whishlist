@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { LANGUAGES } from "../../shared/languages.ts";
 import { guestPolicy, ownerPolicy } from "../../worker/policy.ts";
 
 const CONVEX = "https://happy-otter-1.eu-west-1.convex.cloud";
@@ -29,7 +30,7 @@ test("pages may only contain the scripts that they start with", () => {
 });
 
 test("it says the same as the app does when something can't be loaded", () => {
-  for (const language of ["en", "de", "it", "ro"]) {
+  for (const language of LANGUAGES) {
     const texts = JSON.parse(readFileSync(`messages/${language}.json`, "utf8"));
     expect(start).toContain(texts.failed_body);
     expect(start).toContain(texts.try_again);

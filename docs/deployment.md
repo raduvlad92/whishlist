@@ -20,6 +20,7 @@ It uses the sign-ins of two command-line tools. Check them with `npx convex logi
 | Files of the app, also of earlier versions | Cloudflare R2 bucket `wishlist-releases`, private and with EU jurisdiction. A rule of the bucket deletes each file 90 days after a deployment last stored it. The Worker only looks there for files that the current version does not have, see [the plan](implementation-plan.md#414-when-something-fails) |
 | Backups | Cloudflare R2 bucket `wishlist-backups`, private and with EU jurisdiction. They are encrypted, and the key is not online. A rule of the bucket deletes each one after 30 days, see [below](#restoring-a-backup) |
 | Copies of uploaded pictures | Cloudflare Images, through the Worker. No plan is needed for up to 5,000 copies a month, which is 2,500 pictures. After that, uploads fail until the next month, and nothing is charged |
+| Translations of ideas | Cloudflare Workers AI, through the Worker. 10,000 "neurons" a day are free, which is about 250,000 characters. Our own limit is below that, see [the plan](implementation-plan.md#419-ideas-in-every-language). If more were needed, the free plan refuses and a paid one charges $0.011 for each 1,000. The dashboard of Cloudflare shows how many were used, under **AI** |
 | Emails to guests | Resend, sent from the EU (`eu-west-1`) and stored in the USA. **Not set up yet**, see [below](#emails-to-guests) |
 | Organisers' sign-in | Clerk application `Wishlist`, with an email code or Google and no passwords |
 
@@ -145,6 +146,7 @@ It works at once and needs no deployment. **Always name the deployment, and not 
 | `pictures` | Uploading pictures. Those that exist stay | When people upload what they should not, or when the bucket or the image service has a problem |
 | `shops` | Looking at the pages of shops. Links to them go on working, and organisers type what is missing | When shops complain, or while pages are read wrongly |
 | `mail` | All emails. Guests who left an address can still delete it | When emails are being misused, or while something is wrong with Resend |
+| `translations` | Translating ideas. What was translated stays, and everything else is shown as it was written | When translations are wrong or too slow, or when they cost too much |
 | `accounts` | Joining with a new account. Everyone else goes on | When there are as many people as we can look after, or as the budget allows |
 
 A single shop can be switched off with the setting `SHOPS_OFF`, see [shops.md](shops.md#switching-a-shop-off).

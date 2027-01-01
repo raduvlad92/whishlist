@@ -44,6 +44,8 @@ export default defineConfig({
         simple: { limit: 3000, period: 60 },
       }),
       IMAGES: bindings.images(),
+      // Translates ideas. There is none on a developer's machine, see scripts/translator.mjs.
+      AI: bindings.ai(),
       // Private. The jurisdiction keeps the files in the EU, and can't be changed later.
       PICTURES: bindings.r2({ name: "wishlist-pictures", jurisdiction: "eu" }),
       // Copies of all data, which only somebody with the other half of BACKUP_KEY can read.

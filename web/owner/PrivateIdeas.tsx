@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import type { Idea, Sort } from "../../shared/browse.ts";
 import { formatPrice } from "../../shared/money.ts";
+import type { Translated } from "../../shared/translations.ts";
 import { LIMITS } from "../../shared/wishes.ts";
 import { m } from "../paraglide/messages.js";
 import { regionalLocale } from "../ui/language.ts";
@@ -14,9 +15,11 @@ import { Icon } from "../ui/Icon.tsx";
 import { PriceTag } from "../ui/Labels.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { Shops } from "../ui/Shops.tsx";
+import { TranslatedNotice } from "../ui/TranslatedNotice.tsx";
 import { formatDate, formatDay } from "./dates.ts";
 import { Finder } from "./Finder.tsx";
 import { named, type PrivateIdea } from "./privateIdea.ts";
+import { privateIdeaIn, usePrivateReading } from "./reading.ts";
 import { explain, explainRoom, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 import { Sections } from "./Sections.tsx";
@@ -61,7 +64,8 @@ export function MissingPrivateIdea() {
 /** What the organiser remembers for other people. No link ever leads here. */
 export function PrivateIdeas() {
   const saved = useQuery(api.owner.privateIdeas.mine);
-  if (!saved) return <Loading />;
+  const reading = usePrivateReading();
+  if (!saved || !reading) return <Loading />;
   const room = explainRoom("privateIdeas", saved.ideas.length);
   return (
     <Screen
@@ -87,7 +91,11 @@ export function PrivateIdeas() {
     >
       {room && <p className="mt-3 text-muted">{room}</p>}
       {saved.ideas.length > 0 ? (
-        <Saved ideas={saved.ideas} people={saved.people} />
+        <Saved
+          ideas={saved.ideas.map((idea) => privateIdeaIn(reading.read, idea))}
+          people={saved.people}
+          translated={reading.translated}
+        />
       ) : (
         <p className="mt-6 text-muted">{m.no_private_ideas()}</p>
       )}
@@ -95,7 +103,9 @@ export function PrivateIdeas() {
   );
 }
 
-function Saved({ ideas, people }: { ideas: PrivateIdea[]; people: string[] }) {
+type SavedProps = { ideas: PrivateIdea[]; people: string[]; translated: Translated[] };
+
+function Saved({ ideas, people, translated }: SavedProps) {
   const [announcement, setAnnouncement] = useState("");
   const [view, change] = useView(PRIVATE_IDEAS, everything);
   const openHeading = useRef<HTMLHeadingElement>(null);
@@ -169,6 +179,7 @@ function Saved({ ideas, people }: { ideas: PrivateIdea[]; people: string[] }) {
           </Field>
         )}
       </Finder>
+      <TranslatedNotice texts={translated} className="mt-3 -mb-4" />
       <h2 ref={openHeading} tabIndex={-1} className="mt-8 text-2xl font-extrabold">
         {m.open_ideas()}
       </h2>

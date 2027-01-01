@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { MyGifts as Gifts, Receipt } from "../../shared/contracts.ts";
 import { readGiftAddress } from "../../shared/mail.ts";
 import { DEFAULT_THEME } from "../../shared/themes.ts";
+import { giftIn } from "../../shared/translations.ts";
 import { m } from "../paraglide/messages.js";
+import { getLocale } from "../paraglide/runtime.js";
 import { getReceipts } from "./api.ts";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { dress } from "../ui/dress.ts";
@@ -13,10 +15,13 @@ import { lastList } from "./lastList.ts";
 import { NewLink } from "./NewLink.tsx";
 import { OpenGift } from "./OpenGift.tsx";
 import { Paused } from "./Paused.tsx";
+import { ReaderContext } from "./reading.ts";
 import { MessagePage, Page } from "../ui/Page.tsx";
 import { PrivacyLink } from "../ui/PrivacyLink.tsx";
 import { EmptyCards } from "../ui/Skeleton.tsx";
 import { ThemeContext } from "../ui/Themed.tsx";
+import { TranslatedNotice } from "../ui/TranslatedNotice.tsx";
+import { useReader } from "../ui/translation.ts";
 
 type State = { status: "loading" | "failed" | "paused" } | ({ status: "ready" } & Gifts);
 
@@ -37,15 +42,18 @@ export function MyGifts() {
   const [state, setState] = useState<State>({ status: "loading" });
   const [announcement, setAnnouncement] = useState("");
   const [list] = useState(lastList);
+  const language = getLocale();
   const load = useCallback(async () => {
-    const result = await getReceipts();
+    const result = await getReceipts(language);
     if (result.ok) setState({ status: "ready", ...result.data });
     else setState({ status: result.code === "paused" ? "paused" : "failed" });
-  }, []);
+  }, [language]);
   useEffect(() => {
     if (!isAway) void load();
   }, [isAway, load]);
   const isReady = state.status === "ready";
+  const texts = state.status === "ready" ? state.texts : undefined;
+  const read = useReader(texts);
   useLayoutEffect(() => {
     if (hasArrived && isReady) heading.current?.focus();
   }, [hasArrived, isReady]);
@@ -126,18 +134,21 @@ export function MyGifts() {
                 {m.my_gifts()}
               </h1>
               <p className="mt-1 text-lg text-muted">{m.my_gifts_intro()}</p>
-              <div className="mt-6 grid gap-4 xl:grid-cols-2">
-                {state.receipts.map((receipt) => (
-                  <Gift
-                    key={receipt.id}
-                    receipt={receipt}
-                    isAway
-                    onChanged={replace}
-                    onOutdated={load}
-                    announce={setAnnouncement}
-                  />
-                ))}
-              </div>
+              <TranslatedNotice texts={texts} className="mt-2" />
+              <ReaderContext value={read}>
+                <div className="mt-6 grid gap-4 xl:grid-cols-2">
+                  {state.receipts.map((receipt) => (
+                    <Gift
+                      key={receipt.id}
+                      receipt={giftIn(read, receipt)}
+                      isAway
+                      onChanged={replace}
+                      onOutdated={load}
+                      announce={setAnnouncement}
+                    />
+                  ))}
+                </div>
+              </ReaderContext>
               <Invitation />
               <PrivacyLink className="mt-2 -ml-2" />
             </>

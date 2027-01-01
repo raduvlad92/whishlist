@@ -110,7 +110,8 @@ There are six, in [web/ui/Button.tsx](../web/ui/Button.tsx).
 - Buttons are verbs, and the message that follows uses the same verb.
 - Errors say what to do next, and never blame anyone.
 - A **link** is what an organiser sends. Its **address** can be replaced, and the link stays the same.
-- All texts live in `messages/` in four languages. German and Romanian are longer than English, so look at every new screen in German at 320 pixels.
+- All texts live in `messages/` in seven languages. All of them are longer than English, so look at every new screen in German and French at 320 pixels.
+- What people write about ideas is shown in the language of the reader (`web/ui/translation.ts`). Wherever that happens, `TranslatedNotice` says so once and offers the original. Forms always show what was really written, because that is what gets saved.
 
 ## Accessibility
 

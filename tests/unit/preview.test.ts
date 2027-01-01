@@ -16,7 +16,10 @@ const tags = (page: string) =>
 test.each([
   ["", "en", "A list of gift ideas", "Open it to see"],
   ["?l=de", "de", "Eine Liste mit Geschenkideen", "Öffne sie"],
+  ["?l=es", "es", "Una lista de ideas de regalo", "Ábrela"],
+  ["?l=fr", "fr", "Une liste d’idées cadeaux", "Ouvre-la"],
   ["?l=it", "it", "Una lista di idee regalo", "Aprila"],
+  ["?l=nl", "nl", "Een lijst met cadeau-ideeën", "Open"],
   ["?l=ro", "ro", "O listă cu idei de cadouri", "Deschide-o"],
 ])("the preview of a link with %j is in the right language", (search, language, title, start) => {
   const page = at(search);

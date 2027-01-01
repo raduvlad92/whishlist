@@ -1,12 +1,15 @@
 import { v } from "convex/values";
 import { isHeld, nextState } from "../../shared/commitments.ts";
 import type { MyGifts, Receipt } from "../../shared/contracts.ts";
+import { textsToRead } from "../../shared/translations.ts";
 import { internalMutation, internalQuery } from "../_generated/server";
 import { forgetContact } from "../lib/contacts.ts";
 import { changeTotal, getGoal } from "../lib/pledges.ts";
 import { freeSlot } from "../lib/slots.ts";
+import { type Source, translationOf } from "../lib/translations.ts";
+import { language } from "../lib/validators.ts";
 import { mailSettings } from "../mail/settings.ts";
-import { findSession, heldGifts, openOwn } from "./access.ts";
+import { findSession, type HeldGift, heldGifts, openOwn } from "./access.ts";
 import {
   amend,
   amended,
@@ -16,13 +19,25 @@ import {
   conflict,
 } from "./attempts.ts";
 
+const agreedIn = ({ wishId, receipt }: HeldGift): Source => ({
+  of: wishId,
+  texts: textsToRead([
+    receipt.wishTitle,
+    receipt.optionLabel,
+    ...receipt.terms.map(({ text }) => text),
+  ]),
+});
+
 /** Gifts this browser has taken on, newest first. Works even after their links were turned off. */
 export const mine = internalQuery({
-  args: { sessionDigest: v.union(v.string(), v.null()), now: v.number() },
-  handler: async (ctx, { sessionDigest, now }): Promise<MyGifts> => {
+  args: { sessionDigest: v.union(v.string(), v.null()), language, now: v.number() },
+  handler: async (ctx, { sessionDigest, language, now }): Promise<MyGifts> => {
     const session = sessionDigest && (await findSession(ctx, sessionDigest, now));
     const gifts = session ? await heldGifts(ctx, session, now) : [];
-    return { receipts: gifts.map(({ receipt }) => receipt), canAsk: mailSettings() !== null };
+    // Those of the list that they saw, which are there as long as the idea says the same.
+    const { texts } = await translationOf(ctx, language, gifts.map(agreedIn));
+    const receipts = gifts.map(({ receipt }) => receipt);
+    return { receipts, texts, canAsk: mailSettings() !== null };
   },
 });
 

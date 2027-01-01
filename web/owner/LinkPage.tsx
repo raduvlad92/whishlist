@@ -18,6 +18,7 @@ import { Missing, type OwnList, type OwnWish } from "./ListPage.tsx";
 import { audience, endedOn, hasEnded, languageOf, worksUntil } from "./Links.tsx";
 import { Panel } from "./Panel.tsx";
 import { QrCode } from "./QrCode.tsx";
+import { useReadList } from "./reading.ts";
 import { explain } from "./refusals.ts";
 import { Loading, Notice, Screen, useNews } from "./Screen.tsx";
 import { Thumb } from "./Thumb.tsx";
@@ -30,7 +31,7 @@ type News = { isNew: boolean; isCopied: boolean; isChanged: boolean };
 /** One link: passing it on, what it shows, replacing it and turning it off. */
 export function LinkPage() {
   const { listId, shareId } = useParams();
-  const list = useQuery(api.owner.lists.get, { listId: listId! });
+  const list = useReadList(listId!);
   const share = useQuery(api.owner.shares.get, { shareId: shareId! });
   if (list === undefined || share === undefined) return <Loading />;
   if (list === null || share?.listId !== list.id) return <Missing />;

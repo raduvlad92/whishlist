@@ -12,6 +12,7 @@ import { amountOf } from "../ui/words.ts";
 import { FormFooter } from "./FormParts.tsx";
 import { amendKept } from "./kept.ts";
 import { Missing, type OwnWish } from "./ListPage.tsx";
+import { useReadList } from "./reading.ts";
 import { Loading, Screen } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 import { amountProblem, type Draft, draftOf } from "./wishForm.ts";
@@ -23,7 +24,7 @@ import { amountProblem, type Draft, draftOf } from "./wishForm.ts";
  */
 export function TargetPage() {
   const { listId, wishId } = useParams();
-  const list = useQuery(api.owner.lists.get, { listId: listId! });
+  const list = useReadList(listId!);
   const [agreed, setAgreed] = useState(false);
   const progress = useQuery(api.coordination.targets.review, agreed ? { wishId: wishId! } : "skip");
   if (list === undefined) return <Loading />;

@@ -4,6 +4,7 @@ import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react"
 import { Link, useParams } from "react-router";
 import { api } from "../../convex/_generated/api.js";
 import { isOpen, KEPT_AFTER_CLOSING } from "../../shared/lists.ts";
+import { giftIn } from "../../shared/translations.ts";
 import { m } from "../paraglide/messages.js";
 import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Coverage } from "../ui/Coverage.tsx";
@@ -11,10 +12,12 @@ import { Goal } from "../ui/Goal.tsx";
 import { Parcel } from "../ui/Parcel.tsx";
 import { Question, useQuestion } from "../ui/Question.tsx";
 import { regionalLocale } from "../ui/language.ts";
+import { useReader } from "../ui/translation.ts";
 import { amountOf } from "../ui/words.ts";
 import { formatDay } from "./dates.ts";
-import { Missing, type OwnList } from "./ListPage.tsx";
+import { Missing } from "./ListPage.tsx";
 import { useLook } from "./Look.tsx";
+import { type ReadList, useReadList } from "./reading.ts";
 import { explain, refusalOf } from "./refusals.ts";
 import { Loading, Notice, Screen } from "./Screen.tsx";
 
@@ -29,7 +32,7 @@ const DAY = 24 * 60 * 60 * 1000;
  */
 export function GiftsPage() {
   const { listId } = useParams();
-  const list = useQuery(api.owner.lists.get, { listId: listId! });
+  const list = useReadList(listId!);
   const count = useMutation(api.coordination.gifts.reveal);
   const [agreed, setAgreed] = useState(false);
   useLook(list?.theme);
@@ -72,13 +75,19 @@ const isCovered = ({ progress, copies, taken }: Overview) =>
   progress ? progress.missing.amountMinor === 0 : taken.length >= (copies === "any" ? 1 : copies);
 const isLate = ({ taken }: Overview) => taken.some((gift) => gift.isLate);
 
-function Gifts({ list }: { list: OwnList }) {
-  const overview = useQuery(api.coordination.gifts.review, { listId: list.id });
+function Gifts({ list }: { list: ReadList }) {
+  const answer = useQuery(api.coordination.gifts.review, { listId: list.id });
+  const read = useReader(list.translated);
+  const overview = answer?.map((wish) => ({
+    ...wish,
+    title: read(wish.title),
+    taken: wish.taken.map((gift) => giftIn(read, { ...gift, terms: [] })),
+  }));
   // An object, because the same text can be news twice.
   const [news, setNews] = useState<{ text: string } | null>(null);
   // What was pressed is gone afterwards, first the button that asked for this page.
   const top = useRef<HTMLDivElement>(null);
-  const isLoaded = overview !== undefined;
+  const isLoaded = answer !== undefined;
   useLayoutEffect(() => {
     if (isLoaded) top.current?.focus();
   }, [isLoaded, news]);
@@ -123,7 +132,7 @@ function Gifts({ list }: { list: OwnList }) {
 }
 
 /** Says until when guests' names are there, or why they are not there any more. */
-function Names({ list, overview }: { list: OwnList; overview: Overview[] }) {
+function Names({ list, overview }: { list: ReadList; overview: Overview[] }) {
   if (list.closedAt === null) return null;
   const taken = overview.flatMap((wish) => wish.taken);
   const end = list.closedAt + KEPT_AFTER_CLOSING;

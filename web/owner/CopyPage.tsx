@@ -5,6 +5,7 @@ import { api } from "../../convex/_generated/api.js";
 import { isOpen } from "../../shared/lists.ts";
 import { formatPrice } from "../../shared/money.ts";
 import { shopHost } from "../../shared/shopLink.ts";
+import type { Reader } from "../../shared/translations.ts";
 import { m } from "../paraglide/messages.js";
 import { regionalLocale } from "../ui/language.ts";
 import { Button, buttonStyle } from "../ui/Button.tsx";
@@ -14,6 +15,7 @@ import type { OwnListSummary } from "./Lists.tsx";
 import { OwnPicture } from "./OwnPicture.tsx";
 import { type Copied, copyable, type PrivateIdea } from "./privateIdea.ts";
 import { MissingPrivateIdea } from "./PrivateIdeas.tsx";
+import { usePrivateReading } from "./reading.ts";
 import { Loading, Screen } from "./Screen.tsx";
 import { useForm } from "./useForm.ts";
 
@@ -25,7 +27,8 @@ export function CopyPage() {
   const { ideaId } = useParams();
   const saved = useQuery(api.owner.privateIdeas.mine);
   const all = useQuery(api.owner.lists.mine);
-  if (!saved || !all) return <Loading />;
+  const reading = usePrivateReading();
+  if (!saved || !all || !reading) return <Loading />;
   const idea = saved.ideas.find(({ id }) => id === ideaId);
   if (!idea) return <MissingPrivateIdea />;
   const lists = all.lists.filter(isOpen);
@@ -38,20 +41,21 @@ export function CopyPage() {
       </Screen>
     );
   }
-  return <CopyForm idea={idea} lists={lists} />;
+  return <CopyForm idea={idea} lists={lists} read={reading.read} />;
 }
 
-type Props = { idea: PrivateIdea; lists: OwnListSummary[] };
+type Props = { idea: PrivateIdea; lists: OwnListSummary[]; read: Reader };
 
-function CopyForm({ idea, lists }: Props) {
+/** Shows the idea the way the organiser reads it, but copies what was written. */
+function CopyForm({ idea, lists, read }: Props) {
   const navigate = useNavigate();
   const [listId, setListId] = useState<string>(lists.length === 1 ? lists[0]!.id : "");
   // What they would spend is their own business, so the price has to be asked for.
   const [taken, setTaken] = useState<(keyof Copied)[]>(["title", "details", "url", "picture"]);
   const all = copyable(idea);
   const parts = [
-    { key: "title", name: m.copy_name(), value: all.title },
-    { key: "details", name: m.copy_details(), value: all.details },
+    { key: "title", name: m.copy_name(), value: read(all.title) },
+    { key: "details", name: m.copy_details(), value: read(all.details) },
     { key: "url", name: m.copy_link_part(), value: all.url && shopHost(all.url) },
     {
       key: "price",

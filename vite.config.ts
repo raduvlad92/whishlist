@@ -7,8 +7,12 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { localSignIn } from "./scripts/localSignIn.ts";
 
-/** All the code of the guest page, compressed. More than this, and it gets slow on a weak phone. */
-const GUEST_BUDGET_KB = 115;
+/**
+ * All the code of the guest page, compressed. More than this, and it gets slow on a weak phone. Each
+ * of the seven languages takes about 8 KB of it. The list itself does not wait for any of this, see
+ * web/guest/early.js.
+ */
+const GUEST_BUDGET_KB = 135;
 
 /**
  * Fails the build if the guest page could load sign-in code or talk to Convex directly, or if it
@@ -100,7 +104,8 @@ export default defineConfig({
     }),
     react(),
     tailwindcss(),
-    cloudflare(),
+    // Nothing on this machine may use what belongs to the app online, or need a sign-in for that.
+    cloudflare({ remoteBindings: false }),
     guestBundleGuard(),
     inlineScripts(),
     earlyLetters(),

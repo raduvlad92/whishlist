@@ -16,6 +16,8 @@ import type {
   ReportRequest,
   ReserveRequest,
 } from "../../shared/contracts.ts";
+import type { Language } from "../../shared/languages.ts";
+import type { Next } from "../../shared/translations.ts";
 
 export type Result<T> = { ok: true; data: T } | { ok: false; code: ErrorCode };
 
@@ -56,9 +58,17 @@ async function call<T>(path: string, input?: unknown): Promise<Result<T>> {
   }
 }
 
-export const exchange = (publicId: string, secret: string) =>
-  call<ListView>("/api/guest/exchange", { publicId, secret });
-export const getList = (publicId: string) => call<ListView>(`/api/guest/lists/${publicId}`);
+// Without a language, the link and the browser decide. web/guest/early.js asks in the same way.
+export const exchange = (publicId: string, secret: string, language?: Language) =>
+  call<ListView>("/api/guest/exchange", { publicId, secret, language });
+export const getList = (publicId: string, language?: Language) =>
+  call<ListView>(`/api/guest/lists/${publicId}${language ? `?language=${language}` : ""}`);
+/** Has ideas translated that are not in this language so far. */
+export async function translate(publicId: string, language: Language): Promise<Next | null> {
+  const path = `/api/guest/lists/${publicId}/translation`;
+  const result = await call<{ next: Next }>(path, { language });
+  return result.ok ? result.data.next : null;
+}
 export const getVersion = (publicId: string) =>
   call<{ marker: string }>(`/api/guest/lists/${publicId}/version`);
 /** Confirms that an organiser wants to see their own list the way guests do. */
@@ -67,7 +77,8 @@ export const reserve = (request: ReserveRequest) =>
   call<{ receipt: Receipt }>("/api/guest/reservations", request);
 export const pledge = (request: PledgeRequest) =>
   call<{ receipt: Receipt }>("/api/guest/pledges", request);
-export const getReceipts = () => call<MyGifts>("/api/receipts");
+export const getReceipts = (language: Language) =>
+  call<MyGifts>(`/api/receipts?language=${language}`);
 /** Makes a private link, with which another browser can manage this gift as well. */
 export const issueLink = (receiptId: string) =>
   call<PrivateLink>(`/api/receipts/${receiptId}/recovery`, {});

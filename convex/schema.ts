@@ -481,6 +481,34 @@ export default defineSchema({
     .index("by_wish", ["wishId"])
     .index("by_wish_and_state", ["wishId", "state"]),
 
+  /**
+   * The texts of an idea in another language, for whoever reads that one. Made when somebody first
+   * needs them, and never changed by anything that guests choose. See convex/lib/translations.ts.
+   */
+  translations: defineTable({
+    accountId: v.id("accounts"),
+    /** An idea on a list, or a private one. */
+    of: v.union(v.id("wishes"), v.id("privateIdeas")),
+    language,
+    /** Null if the text is the same in both languages. */
+    texts: v.array(v.object({ from: v.string(), to: v.union(v.string(), v.null()) })),
+    /** Whoever is translating the rest right now has this as well. */
+    ticket: v.union(v.string(), v.null()),
+    /** Nobody else starts with the rest before then. */
+    restsUntil: v.number(),
+  })
+    .index("by_of_and_language", ["of", "language"])
+    .index("by_account", ["accountId"]),
+
+  /** How much was translated today. */
+  translationCounts: defineTable({
+    /** Null for everyone together. */
+    accountId: v.union(v.id("accounts"), v.null()),
+    /** Such as "2027-03-14", in UTC. */
+    day: v.string(),
+    characters: v.number(),
+  }).index("by_account", ["accountId"]),
+
   /** Completed writes by request key, so a retry returns the first result. */
   operations: defineTable({
     sessionId: v.id("guestSessions"),
