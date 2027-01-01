@@ -4,6 +4,7 @@ import type { GuestWish, ListView, RecipientWish } from "../../shared/contracts.
 import type { Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { arrange, wholeList } from "../ui/arrange.ts";
+import type { Beside } from "../ui/Card.tsx";
 import { PriceSource } from "../ui/Options.tsx";
 import { Toggle, Tools } from "./Tools.tsx";
 
@@ -13,8 +14,8 @@ type Place = {
   upTo: Price | null;
   /** Somebody already had it when the page opened. */
   isSettled: boolean;
-  /** It has no picture itself, but the one on the same line does. */
-  isBesidePicture: boolean;
+  /** What is on the same line, if there is room for two. */
+  beside?: Beside | undefined;
 };
 type Props = {
   list: ListView;
@@ -61,10 +62,10 @@ export function Ideas({ list, gifts, children }: Props) {
   const count = ideas.filter(isShown).length;
   const text = view.text.trim();
 
-  const isBesidePicture = (wish: Wish, line: Wish[]) => {
+  const besides = (wish: Wish, line: Wish[]): Beside | undefined => {
     const place = line.indexOf(wish);
     const other = line[place % 2 === 0 ? place + 1 : place - 1];
-    return !wish.picture && Boolean(other?.picture);
+    return other && { hasPicture: Boolean(other.picture), isLong: other.options.length > 1 };
   };
   // Hidden and not left out, because a card may still be waiting for an answer.
   const cards = (some: Wish[]) => {
@@ -74,7 +75,7 @@ export function Ideas({ list, gifts, children }: Props) {
         {children(wish, {
           upTo,
           isSettled: isSettled(wish),
-          isBesidePicture: isBesidePicture(wish, visible),
+          beside: besides(wish, visible),
         })}
       </div>
     ));
@@ -91,7 +92,7 @@ export function Ideas({ list, gifts, children }: Props) {
           <div className={GRID}>
             {gifts}
             {mine.map((wish) => (
-              <div key={wish.id}>{children(wish, { upTo: null, isSettled: false, isBesidePicture: false })}</div>
+              <div key={wish.id}>{children(wish, { upTo: null, isSettled: false })}</div>
             ))}
           </div>
         </Section>

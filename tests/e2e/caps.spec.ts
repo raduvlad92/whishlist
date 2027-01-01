@@ -21,7 +21,7 @@ test.afterEach(async ({ browser }) => {
   await Promise.all(browser.contexts().map((context) => context.close()));
 });
 
-const box = (page: Page, name: string) => page.getByRole("checkbox", { name });
+const box = (page: Page, name: string | RegExp) => page.getByRole("checkbox", { name });
 const highest = (page: Page) => page.getByLabel("Highest price in EUR (optional)");
 
 /** Leo's list with a telescope fund, opened by its organiser. The class link stops at 15 euros. */
@@ -59,7 +59,7 @@ test("a link leaves out what costs more than its highest price", async ({ page, 
   await expect(box(page, "example.com")).toBeDisabled();
   await expect(box(page, "Galaxy")).toBeDisabled();
   await expect(box(page, "Galaxy")).not.toBeChecked();
-  await expect(page.getByText("€28 · Costs too much for this link")).toBeVisible();
+  await expect(box(page, /^Galaxy\s+Costs too much for this link\s+€28$/)).toBeVisible();
   await expect(page.getByText("1 of 2 selected")).toBeVisible();
   await expect(button(page, "Select none")).toBeVisible();
   await expectAccessible(page);

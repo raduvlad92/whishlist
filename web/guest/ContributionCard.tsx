@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { GuestWish, PledgeRequest, Progress, Receipt } from "../../shared/contracts.ts";
 import { m } from "../paraglide/messages.js";
 import { Button } from "../ui/Button.tsx";
-import { Card } from "../ui/Card.tsx";
+import { type Beside, Card } from "../ui/Card.tsx";
 import { Goal } from "../ui/Goal.tsx";
 import { Options } from "../ui/Options.tsx";
 import { useQuestion } from "../ui/Question.tsx";
@@ -22,7 +22,7 @@ type Props = {
   progress: Progress;
   /** It was fully pledged when the page opened. */
   isSettled: boolean;
-  isBesidePicture: boolean;
+  beside: Beside | undefined;
   /** Pledging is off while we cannot tell what is still missing. */
   disabled: boolean;
   onReceipt: (receipt: Receipt) => void;
@@ -43,7 +43,7 @@ export function ContributionCard({
   disabled,
   ...props
 }: Props) {
-  const { isBesidePicture, onReceipt, onOutdated, announce } = props;
+  const { beside, onReceipt, onOutdated, announce } = props;
   const { asking, opener, ask, close } = useQuestion();
   const [news, setNews] = useState<News | null>(null);
   const [answers, setAnswers] = useState(0);
@@ -105,7 +105,12 @@ export function ContributionCard({
   // As long as it may be this guest who pledged the rest, it is not just something others did.
   const isCovered = wish.status === "covered" && !uncertain;
   if (isCovered && isSettled) {
-    return <Card idea={wish} look="covered" />;
+    return (
+      <Card idea={wish} look="covered">
+        {/* More than the heading above it says: nobody has to chip in any more. */}
+        <p className="text-muted">{m.fully_pledged()}</p>
+      </Card>
+    );
   }
 
   const busy = disabled || pending !== null;
@@ -115,7 +120,7 @@ export function ContributionCard({
     <Card
       idea={wish}
       picture={pictureOf(publicId, wish)}
-      isBesidePicture={isBesidePicture}
+      beside={beside}
       answers={answers}
     >
       <Goal progress={progress} />

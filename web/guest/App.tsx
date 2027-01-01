@@ -7,6 +7,7 @@ import { Button, buttonStyle } from "../ui/Button.tsx";
 import { Card } from "../ui/Card.tsx";
 import { Cover } from "../ui/Cover.tsx";
 import { Coverage } from "../ui/Coverage.tsx";
+import { dress } from "../ui/dress.ts";
 import { Options } from "../ui/Options.tsx";
 import { MessagePage, Page } from "../ui/Page.tsx";
 import { ContributionCard } from "./ContributionCard.tsx";
@@ -17,7 +18,6 @@ import { Gift } from "./Gift.tsx";
 import { Ideas } from "./Ideas.tsx";
 import { Invitation } from "./Invitation.tsx";
 import { MyGiftsLink } from "./MyGiftsLink.tsx";
-import { dress } from "../ui/dress.ts";
 import { Paused } from "./Paused.tsx";
 import { coverOf, pictureOf } from "./picture.tsx";
 import { Report } from "./Report.tsx";
@@ -90,13 +90,13 @@ export function App({ publicId }: { publicId: string }) {
               />
             ))}
           >
-            {(wish, { upTo, isSettled, isBesidePicture }) => {
+            {(wish, { upTo, isSettled, beside }) => {
               if (!("status" in wish)) {
                 return (
                   <Card
                     idea={wish}
                     picture={pictureOf(publicId, wish)}
-                    isBesidePicture={isBesidePicture}
+                    beside={beside}
                   >
                     <Options kind={wish.kind} options={wish.options} />
                   </Card>
@@ -105,7 +105,7 @@ export function App({ publicId }: { publicId: string }) {
               const common = {
                 publicId,
                 isSettled,
-                isBesidePicture,
+                beside,
                 disabled: stale,
                 onReceipt: (receipt: Receipt) => {
                   applyReceipt(wish.id, receipt);

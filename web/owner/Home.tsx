@@ -226,7 +226,9 @@ export function DraftForm({ children }: { children?: ReactNode }) {
           )}
         </Field>
         <Button type="submit" disabled={saving || isLoading}>
-          <Words isBusy={saving} busy={m.saving()}>{isAuthenticated ? m.save_list() : m.sign_in_to_save()}</Words>
+          <Words isBusy={saving} busy={m.saving()}>
+            {isAuthenticated ? m.save_list() : m.sign_in_to_save()}
+          </Words>
         </Button>
         {!isEmpty(draft) && (
           <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-2 text-muted">

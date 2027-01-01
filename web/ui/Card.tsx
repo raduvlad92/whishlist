@@ -8,6 +8,13 @@ import { Parcel, Wrapping } from "./Parcel.tsx";
 import { Terms } from "./Terms.tsx";
 import { kindIcon } from "./words.ts";
 
+export type Beside = {
+  /** Then the type of an idea without one fills its place, so that the names stay in line. */
+  hasPicture: boolean;
+  /** Many options make that card long. Then the picture of this one fills what would stay empty. */
+  isLong: boolean;
+};
+
 type Props = {
   idea: {
     title: string;
@@ -21,8 +28,8 @@ type Props = {
   picture?: ((size: PictureSize) => ReactNode) | undefined;
   /** Wrapped means that somebody has it. Then nobody needs to know the details any more. */
   look?: "open" | "covered" | "mine";
-  /** Without a picture, its type fills the place of one, in line with the card beside it. */
-  isBesidePicture?: boolean;
+  /** The card in the same line, if there is room for two. */
+  beside?: Beside | undefined;
   /** Below which heading of the page it stands. */
   level?: 2 | 3;
   /** How far a gift of your own has come. */
@@ -39,7 +46,7 @@ const STAGE = "h-56 shrink-0 sm:h-64";
  * place for focus, keyboard and screen reader users would be thrown back to the top of the page.
  */
 export function Card({ idea, picture, look = "open", level = 3, ...props }: Props) {
-  const { isBesidePicture = false, status, answers = 0, children } = props;
+  const { beside, status, answers = 0, children } = props;
   const { title, kind, note, mostWanted = false, terms, options } = idea;
   const Heading = `h${level}` as const;
   const headingId = useId();
@@ -65,11 +72,16 @@ export function Card({ idea, picture, look = "open", level = 3, ...props }: Prop
         className="flex h-full items-center gap-3 rounded-md bg-surface p-3 shadow-sheet"
       >
         <Parcel className="size-11" />
-        <div className="min-w-0 flex-1">{name("text-lg")}</div>
+        <div className="min-w-0 flex-1">
+          {name("text-lg")}
+          {children}
+        </div>
       </article>
     );
   }
   const isMine = look === "mine";
+  const isStretched = beside?.isLong && options.length < 2 && (picture || beside.hasPicture);
+  const stage = `${STAGE} ${isStretched ? "xl:h-0 xl:min-h-64 xl:grow" : ""}`;
   const [only] = options;
   return (
     <article
@@ -81,17 +93,17 @@ export function Card({ idea, picture, look = "open", level = 3, ...props }: Prop
         <Wrapping isNew={answers > 0} />
       ) : picture ? (
         // As high for every picture, so that two cards side by side line up.
-        <div className={`flex items-center justify-center px-4 pt-4 empty:hidden ${STAGE}`}>
+        <div className={`flex items-center justify-center px-4 pt-4 empty:hidden ${stage}`}>
           {picture("large")}
         </div>
       ) : (
-        isBesidePicture && (
-          <div className={`hidden place-items-center bg-tint text-accent xl:grid ${STAGE}`}>
+        beside?.hasPicture && (
+          <div className={`hidden place-items-center bg-tint text-accent xl:grid ${stage}`}>
             <Icon name={kindIcon[kind]} className="size-16 stroke-[1.25]" />
           </div>
         )
       )}
-      <div className="flex grow flex-col px-5 py-4">
+      <div className={`flex flex-col px-5 py-4 ${isStretched ? "max-xl:grow" : "grow"}`}>
         <div className="flex items-start gap-4">
           <div className="min-w-0 flex-1">
             {status ?? <Labels kind={kind} mostWanted={mostWanted} />}

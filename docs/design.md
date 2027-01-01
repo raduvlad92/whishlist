@@ -14,7 +14,7 @@ The organiser's screens never show a parcel around an idea, whatever happened. T
 
 - **An open idea shows its picture large, across the top of its card,** and never cut off, because people should recognise the thing in a shop. Nothing is behind it, since most shops photograph on white.
 - **A gift of your own shows it small.** The wrapping is what matters there, and the picture only reminds you what to buy. What others have is a parcel without a picture.
-- **It looks like a photo that lies on the card,** no larger than it really is, in a stage of the same height on every card. With two cards side by side, one without a picture gets a panel with the sign of its type, so that the names stay on one line.
+- **It looks like a photo that lies on the card,** no larger than it really is, in a stage of the same height on every card. With two cards side by side, one without a picture gets a panel with the sign of its type, so that the names stay on one line. Beside an idea with several options, the picture grows instead of leaving a hole in the card.
 - **In the organiser's lists it is a small square in front of the name,** also where ideas are ticked for a link and on the page of that link. As soon as one idea has a picture, the others get the sign of their type, so that the names line up.
 - **A private idea shows it small, beside its name.** On a narrow phone the price moves below the name, so that the name never breaks into single letters.
 - **An organiser's own cover is a photo on the tag,** above the title. The paper, the ribbon and the look stay, and the photo takes nothing away from the title. In the organiser's own lists, it stands in place of the gift.

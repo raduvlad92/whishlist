@@ -46,7 +46,9 @@ for (const [what, files] of [
 test("the letters are asked for together with the page, and only once", async ({ page }) => {
   const { links } = await seedLeo();
   const asked: string[] = [];
-  page.on("request", ({ url }) => void (/gabarito-latin-wght/.test(url()) && asked.push(url())));
+  page.on("request", (request) => {
+    if (request.url().includes("gabarito-latin-wght")) asked.push(request.url());
+  });
   await page.goto(addressOf(links.class));
   await expect(heading(page, "One space puzzle")).toBeVisible();
   const early = page.locator('link[rel="preload"][as="font"]');

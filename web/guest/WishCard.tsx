@@ -5,7 +5,7 @@ import type { Price } from "../../shared/money.ts";
 import { m } from "../paraglide/messages.js";
 import { reserve } from "./api.ts";
 import { Button, Words } from "../ui/Button.tsx";
-import { Card } from "../ui/Card.tsx";
+import { type Beside, Card } from "../ui/Card.tsx";
 import { Options } from "../ui/Options.tsx";
 import { chooseText } from "../ui/words.ts";
 import { BeforeYouGo } from "./BeforeYouGo.tsx";
@@ -23,7 +23,7 @@ type Props = {
   upTo: Price | null;
   /** Somebody had it when the page opened, so nobody here was about to choose it. */
   isSettled: boolean;
-  isBesidePicture: boolean;
+  beside: Beside | undefined;
   /** Choosing is off while we cannot tell whether the gift is still free. */
   disabled: boolean;
   /** Whether to ask about reserving before a shop opens. Only true the first time. */
@@ -34,7 +34,7 @@ type Props = {
 };
 
 export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }: Props) {
-  const { isBesidePicture, askFirst, onReceipt, onOutdated, announce } = props;
+  const { beside, askFirst, onReceipt, onOutdated, announce } = props;
   const words = wordsFor(wish.kind);
   const [problem, setProblem] = useState<string | null>(null);
   const [wasReleased, setWasReleased] = useState(false);
@@ -124,7 +124,7 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
     <Card
       idea={{ ...wish, options }}
       picture={pictureOf(publicId, wish)}
-      isBesidePicture={isBesidePicture}
+      beside={beside}
       answers={answers}
     >
       {canChoose && leaving ? (
@@ -155,7 +155,9 @@ export function WishCard({ publicId, wish, upTo, isSettled, disabled, ...props }
                 disabled={busy}
                 onClick={() => choose(option)}
               >
-                <Words isBusy={pending?.request.optionId === option.id} busy={m.choosing()}>{chooseText(wish.kind)}</Words>
+                <Words isBusy={pending?.request.optionId === option.id} busy={m.choosing()}>
+                  {chooseText(wish.kind)}
+                </Words>
               </Button>
             ))
           }
